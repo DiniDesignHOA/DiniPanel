@@ -45,15 +45,26 @@ export function vacuumSlots(hass, dev) {
 }
 
 /**
- * Roborock's mopping choices as chips (A238, #145): mop intensity (the water, often with an off), mop mode and, on
- * the B01 series, the cleaning mode. From the HA source (roborock/select.py): all are config entities, taken anyway.
+ * The cleaning choices as chips, one row each, labelled by Home Assistant, in this order per integration. All are
+ * config entities and taken anyway. Checked against the sources:
+ * - Roborock (A238, #145; HA core roborock/select.py): mop intensity (often with an off), mop mode, cleaning mode (B01).
+ * - Dreame (A258; Tasshack/dreame-vacuum, translation_key = the property's name): cleaning mode (sweep, mop, both), water volume.
+ * - Ecovacs (A258; HA core ecovacs/select.py): work mode (vacuum, mop, both), water amount.
+ * Fan speed is not here: the vacuum entity's own fan_speed chips cover it.
  */
-export const ROBOROCK_SELECTS = ["mop_intensity", "mop_mode", "cleaning_mode"];
-export function roborockSelects(hass, dev) {
-  const ents = Object.values(hass.entities || {}).filter((e) => e.device_id === dev && e.platform === "roborock" && !e.disabled_by
-    && e.entity_id.startsWith("select.") && ROBOROCK_SELECTS.includes(e.translation_key) && hass.states[e.entity_id]);
-  return ROBOROCK_SELECTS.map((k) => ents.find((e) => e.translation_key === k)?.entity_id).filter(Boolean);
+export const VACUUM_SELECTS = {
+  roborock: ["mop_intensity", "mop_mode", "cleaning_mode"],
+  dreame_vacuum: ["cleaning_mode", "water_volume"],
+  ecovacs: ["work_mode", "water_amount"],
+};
+export const ROBOROCK_SELECTS = VACUUM_SELECTS.roborock;
+export function vacuumSelects(hass, dev) {
+  const ents = Object.values(hass.entities || {}).filter((e) => e.device_id === dev && VACUUM_SELECTS[e.platform] && !e.disabled_by
+    && e.entity_id.startsWith("select.") && VACUUM_SELECTS[e.platform].includes(e.translation_key) && hass.states[e.entity_id]);
+  const platform = ents[0]?.platform;
+  return platform ? VACUUM_SELECTS[platform].map((k) => ents.find((e) => e.platform === platform && e.translation_key === k)?.entity_id).filter(Boolean) : [];
 }
+export const roborockSelects = (hass, dev) => vacuumSelects(hass, dev);
 
 /** The vacuum entity for any entity of a robot vacuum's device. */
 export function vacuumFor(hass, entityId) {
@@ -168,8 +179,8 @@ export function openVacuum(ctx, entityId) {
       .then((e) => { areas = cleanAreas(ctx.hass, ctx.hass.states[entityId], e?.options); drawRooms(); })
       .catch(() => {});
   }
-  // Roborock's mopping choices (A238): one row of chips per choice, labelled by Home Assistant.
-  const pickRows = (dev ? roborockSelects(hass, dev) : []).map((id) => {
+  // The cleaning choices (A238, A258): one row of chips per choice, labelled by Home Assistant.
+  const pickRows = (dev ? vacuumSelects(hass, dev) : []).map((id) => {
     const chips = h("div", { class: "hp-modes hp-pk-chips" });
     const row = h("div", { class: "hp-vac-pick" }, h("div", { class: "hp-label" }, entityName(hass, id, name)), chips);
     row.update = (hs) => {

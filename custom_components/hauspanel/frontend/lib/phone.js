@@ -11,6 +11,29 @@ import { roomPresence, trackedOf, camerasOf, presenceSkip, cardPicture } from ".
 export const isPhoneScreen = () => Math.min(window.innerWidth, window.innerHeight) < 500;
 
 /**
+ * The layout drawn (A262): `forced` is the panel's own (the MobilePanel "phone", the SecurityPanel "security"),
+ * `dev` this screen's choices, `phoneScreen` whether the screen is phone-sized right now. The MobilePanel keeps the
+ * phone view unless this screen picked another layout for it (dev.mobileLayout, never taken over from the HausPanel):
+ * Tiles and Panel then show the phone view while the screen is small and the chosen layout once it is big, so a
+ * folding phone switches when it opens. The HausPanel as before.
+ */
+export function pickLayout({ forced, dev = {}, phoneScreen = false }) {
+  if (forced === "phone") {
+    const m = dev.mobileLayout;
+    if (m === "grid" || m === "sidebar") return phoneScreen ? "phone" : m;
+    if (m === "list") return "list";
+    return "phone";
+  }
+  if (forced) return forced;
+  const d = dev.layout;
+  if (d === "phone" || d === "security") return d;
+  // "Single room" is taken out for now: devices that used it get Tiles.
+  if (d === "focus") return phoneScreen ? "phone" : "grid";
+  if ((d === "grid" || d === "sidebar") && phoneScreen) return "phone";
+  return d;
+}
+
+/**
  * The phone's own way of showing the rooms (A202). The panel's roomsView is shared with tablets on the same
  * panel, which know other values: cards → two per line, rows → one per line, fit → compact. Without a choice:
  * the old roomsGrid switch, else one per line.

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LIB } from "./fake.mjs";
 
-const { sideFolded, sideShownOn } = await import(LIB + "sidepanel.js");
+const { sideFolded, sideShownOn, countLimit, AGENDA_MAX, TODO_MAX, SIDE_DEFAULTS } = await import(LIB + "sidepanel.js");
 
 test("A172: folding is per screen, off until it is folded (#117)", () => {
   // Nothing set: the sidebar is there, as before.
@@ -33,6 +33,28 @@ test("A207: the sidebar width per screen, automatic without a known value", asyn
   assert.equal(sideWidthOf({ sideWidth: 0 }), null);
   assert.equal(sideWidthOf({ sideWidth: 999 }), null, "only the offered widths");
   assert.equal(sideWidthOf(undefined), null);
+});
+
+test("A260: the count choice for events and reminders, old values stay usable (#184)", async () => {
+  // Events: automatic, 3, 6, all. Reminders: 3, 6, all (no automatic; 3 is the default).
+  assert.deepEqual(AGENDA_MAX, [0, 3, 6, "all"]);
+  assert.deepEqual(TODO_MAX, [3, 6, "all"]);
+  assert.equal(SIDE_DEFAULTS.todoMax, 3);
+  assert.equal(SIDE_DEFAULTS.agendaMax, 0, "automatic stays the default");
+  // Automatic: 0, unset, null, empty and nonsense all mean "fit it to the rest" (null).
+  assert.equal(countLimit(0), null);
+  assert.equal(countLimit(undefined), null);
+  assert.equal(countLimit(null), null);
+  assert.equal(countLimit(""), null);
+  assert.equal(countLimit("nonsense"), null);
+  // The offered numbers, and "all".
+  assert.equal(countLimit(3), 3);
+  assert.equal(countLimit(6), 6);
+  assert.equal(countLimit("all"), Infinity);
+  // Values saved before the change still count, they are just no longer offered.
+  assert.equal(countLimit(5), 5);
+  assert.equal(countLimit(8), 8);
+  assert.equal(countLimit(12), 12);
 });
 
 test("A210: the blocks of Home in their own order, a hidden one left out, unknown keys ignored", async () => {

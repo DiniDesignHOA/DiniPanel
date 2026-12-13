@@ -1,5 +1,9 @@
 // Polish texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Tylko dla tego ekranu. Przy Kafelkach lub Panelu MobilePanel zostaje w widoku telefonu na małym ekranie i pokazuje wybrany układ, gdy ekran jest duży, więc składany telefon przełącza się po otwarciu.",
+  printer_printing: "Drukuje",
+  printer_ready: "Gotowa",
+  intg_octoprint: "Okno drukarki 3D dla OctoPrint",
   media_in_n_rooms: "Gra w {n} pomieszczeniach",
   media_all_players: "Wszystkie odtwarzacze",
   sec_clip: "Klip",
@@ -413,7 +417,7 @@ set_tab_device: "Ten ekran",
   side_panel: "Panel boczny",
   side_panel_hint: "Dodatki w lewej kolumnie układu Panel. W Pomieszczeniach pokazuje zamiast tego listę pomieszczeń.", side_tabs: "Karty na pasku bocznym", side_tabs_hint: "Karty są na pasku bocznym, a dolny pasek znika. W trybie edycji wraca do sortowania.", side_hide_on: "Ukryj pasek boczny na", side_hide_on_hint: "Na tych stronach treść zajmuje całą szerokość, np. Zabezpieczenia dla dużych kamer.",
   side_rooms: "Lista pomieszczeń",
-  side_scenes_size: "Przyciski scen", side_scenes_small: "Małe, dwa w rzędzie", side_scenes_big: "Duże, jeden w rzędzie", side_cams_hint: "Na żywo, jedna pod drugą w tej kolejności. Dotknij jednej w panelu, aby zobaczyć ją na pełnym ekranie.", side_agenda_count: "Liczba wydarzeń", today_all: "Wszystkie", air_lim_co2: "CO₂ od", air_lim_humidity: "Wilgotność od", air_lim_pm25: "PM2,5 od", on_now_count: "Teraz włączone: pozycje", side_agenda_days: "Jak daleko naprzód", side_agenda_hint: "Automatycznie dopasowuje liczbę do pozostałych elementów. Jeśli się nie mieszczą, panel się przewija.",
+  side_scenes_size: "Przyciski scen", side_scenes_small: "Małe, dwa w rzędzie", side_scenes_big: "Duże, jeden w rzędzie", side_cams_hint: "Na żywo, jedna pod drugą w tej kolejności. Dotknij jednej w panelu, aby zobaczyć ją na pełnym ekranie.", side_agenda_count: "Liczba wydarzeń", side_todo_count: "Liczba przypomnień", today_all: "Wszystkie", air_lim_co2: "CO₂ od", air_lim_humidity: "Wilgotność od", air_lim_pm25: "PM2,5 od", on_now_count: "Teraz włączone: pozycje", side_agenda_days: "Jak daleko naprzód", side_agenda_hint: "Automatycznie dopasowuje liczbę do pozostałych elementów. Jeśli się nie mieszczą, panel się przewija.",
   cameras_order_hint: "Przeciągnij kamery w wybranej kolejności; − ukrywa kamerę.",
   tile_size: "Rozmiar kafelków",
   size_auto: "Wypełnij ekran",

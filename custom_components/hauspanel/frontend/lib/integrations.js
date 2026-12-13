@@ -16,6 +16,7 @@ export const KNOWN_INTEGRATIONS = [
   ["immich", "Immich", "media", null],
   ["waste_collection_schedule", "Waste Collection Schedule", "household", "mampfes/hacs_waste_collection_schedule"],
   ["homeconnect_ws", "Home Connect Direct", "household", "Asmir1975/homeconnect_direct"],
+  ["octoprint", "OctoPrint", "household", null],
   ["volkswagen_connect", "Volkswagen Connect", "car", "rafaelhutter/ha-volkswagen-connect"],
   ["stellantis_vehicles", "Stellantis Vehicles", "car", "andreadegiovine/homeassistant-stellantis-vehicles"],
   ["kia_uvo", "Kia Uvo / Hyundai Bluelink", "car", "Hyundai-Kia-Connect/kia_uvo"],

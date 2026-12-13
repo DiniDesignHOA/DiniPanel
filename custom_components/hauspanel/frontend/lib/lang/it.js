@@ -1,5 +1,9 @@
 // Italian texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Solo per questo schermo. Con Riquadri o Pannello il MobilePanel resta nella vista telefono finché lo schermo è piccolo e mostra il layout scelto quando è grande: un telefono pieghevole cambia aprendolo.",
+  printer_printing: "In stampa",
+  printer_ready: "Pronta",
+  intg_octoprint: "Finestra stampante 3D per OctoPrint",
   media_in_n_rooms: "In riproduzione in {n} stanze",
   media_all_players: "Tutti i lettori",
   sec_clip: "Clip",
@@ -413,7 +417,7 @@ set_tab_device: "Questo schermo",
   side_panel: "Pannello laterale",
   side_panel_hint: "Extra nella colonna a sinistra del layout Pannello. Nelle Stanze mostra invece l'elenco delle stanze.", side_tabs: "Schede nella barra laterale", side_tabs_hint: "Le schede stanno nella barra laterale e la barra in basso sparisce. In modifica torna per ordinarle.", side_hide_on: "Nascondi la barra laterale su", side_hide_on_hint: "Su queste pagine il contenuto occupa tutta la larghezza, come Sicurezza per telecamere grandi.",
   side_rooms: "Elenco stanze",
-  side_scenes_size: "Pulsanti scena", side_scenes_small: "Piccoli, due per riga", side_scenes_big: "Grandi, uno per riga", side_cams_hint: "In diretta, una sotto l'altra in quest'ordine. Tocca una nel pannello per vederla a schermo intero.", side_agenda_count: "Eventi mostrati", today_all: "Tutti", air_lim_co2: "CO₂ da", air_lim_humidity: "Umidità da", air_lim_pm25: "PM2,5 da", on_now_count: "Accesi ora: voci", side_agenda_days: "Fino a quando", side_agenda_hint: "Automatico adatta il numero agli altri elementi. Se non entrano, il pannello scorre.",
+  side_scenes_size: "Pulsanti scena", side_scenes_small: "Piccoli, due per riga", side_scenes_big: "Grandi, uno per riga", side_cams_hint: "In diretta, una sotto l'altra in quest'ordine. Tocca una nel pannello per vederla a schermo intero.", side_agenda_count: "Eventi mostrati", side_todo_count: "Promemoria mostrati", today_all: "Tutti", air_lim_co2: "CO₂ da", air_lim_humidity: "Umidità da", air_lim_pm25: "PM2,5 da", on_now_count: "Accesi ora: voci", side_agenda_days: "Fino a quando", side_agenda_hint: "Automatico adatta il numero agli altri elementi. Se non entrano, il pannello scorre.",
   cameras_order_hint: "Trascina le telecamere nell'ordine che vuoi; − ne nasconde una.",
   tile_size: "Dimensione riquadri",
   size_auto: "Riempi schermo",

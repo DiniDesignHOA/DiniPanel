@@ -480,7 +480,12 @@ function roomName(ctx, area) {
   name.fit = () => {
     name.classList.remove("one");
     name.style.fontSize = "";
-    if (!name.clientWidth || name.scrollWidth <= name.clientWidth) return;
+    if (!name.clientWidth) return;
+    // Two lines (A232): a long word breaks onto the second line, but not in a line too narrow for more than
+    // two or three letters, where "H" over "a…" says less than "Ha…".
+    if (mode !== "shrink" && mode !== "cut" && name.clientWidth < parseFloat(getComputedStyle(name).fontSize) * 3.4
+      && name.textContent.split(/\s+/).some((w) => w.length > 3)) { name.classList.add("one"); return; }
+    if (name.scrollWidth <= name.clientWidth) return;
     if (mode === "shrink") {
       const size = parseFloat(getComputedStyle(name).fontSize);
       // A little air against rounding; never below 80 %, beyond that the name is cut after all.
@@ -1301,7 +1306,7 @@ export function onNowBlock(ctx) {
   const ids = () => onNowIds(ctx);
   const count = h("span", { class: "hp-count" });
   const box = h("div", { class: "hp-onnow" });
-  const LIMIT = onNowLimit(ctx.settings.s.onNowMax, ctx._forceLayout === "phone" || ctx.narrow);
+  const LIMIT = onNowLimit(ctx.settings.s.onNowMax, ctx.isPhone || ctx.narrow);
   let all = false;
   const more = h("button", { class: "hp-chip hp-onnow-more" });
   more.addEventListener("click", () => { all = !all; sig = null; el.update(ctx.hass); });

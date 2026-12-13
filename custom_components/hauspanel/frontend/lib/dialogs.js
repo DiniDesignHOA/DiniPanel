@@ -1,4 +1,5 @@
 // Sheets and dialogs: details, confirm, text input, add device, hidden items.
+import { KEEP_DARK } from "./lightsheet.js";
 import { linkList, linkSub, createLink } from "./links.js";
 import { h, icon, domainOf, entityName, once } from "./util.js";
 import { entityIcon, stateText, buildControls, hasControls, hasTilt, openMoreInfo, HAZARD, hazardInfo } from "./domains.js";
@@ -77,7 +78,9 @@ export function openSheet(ctx, { title, subtitle, cls = "", content, onClose, ac
     // A wrapper that takes no room of its own; on an iPhone Duo it lines the head buttons up next to the X (A199).
     actions ? h("div", { class: "hp-sheet-tools" }, actions) : null,
     closeBtn);
-  const sheet = h("div", { class: `hp-sheet ${cls}`, role: "dialog", "aria-modal": "true" }, head, body);
+  // In light mode the special popups keep their dark design for now (A256); see lightsheet.js.
+  const keepDark = String(cls).split(/\s+/).some((c) => KEEP_DARK.includes(c));
+  const sheet = h("div", { class: `hp-sheet ${cls} ${keepDark ? "keep-dark" : ""}`, role: "dialog", "aria-modal": "true" }, head, body);
   const backdrop = h("div", { class: "hp-backdrop" }, sheet);
   const api = {
     el: sheet,

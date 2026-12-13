@@ -2,6 +2,10 @@ import { EN_POP, DE_POP } from "./i18n_popups.js";
 // Texts: German and English here, other languages in lang/; follows Home Assistant's language.
 
 const EN = {
+  layout_mobile_hint: "Only for this screen. With Tiles or Panel the MobilePanel keeps the phone view while the screen is small and shows the chosen layout once it is big, so a folding phone switches when you open it.",
+  printer_printing: "Printing",
+  printer_ready: "Ready",
+  intg_octoprint: "3D printer popup for OctoPrint",
   media_in_n_rooms: "Playing in {n} rooms",
   media_all_players: "All players",
   sec_clip: "Clip",
@@ -110,7 +114,7 @@ const EN = {
   pool_heater: "Pool heater", pool_ph: "pH", pool_ph_target: "pH target", pool_ph_min: "pH lower limit", pool_ph_max: "pH upper limit", pool_pick_hint: "Which sensors, pump, heater and light belong to the pool card. Automatic takes what sits on the pool's own device.",
   sec_watched_n_of_m: "{n} of {m} watched",
   cl_not_heating: "Not heating",
-  side_panel: "Sidebar panel", side_panel_hint: "Extras in the left column of the Panel layout. On Rooms it shows the room list instead.", side_tabs: "Tabs in the sidebar", side_tabs_hint: "The tabs sit in the sidebar and the bar at the bottom goes away. In edit mode it comes back for sorting.", side_hide_on: "Hide the sidebar on", side_hide_on_hint: "On these pages the content takes the full width, like Security for large cameras.", side_rooms: "Room list", side_scenes_size: "Scene buttons", side_scenes_small: "Small, two per row", side_scenes_big: "Large, one per row", side_cams_hint: "Live, one below the other in this order. Tap one in the panel to see it full screen.", side_agenda_count: "Events shown", today_all: "All", air_lim_co2: "CO₂ from", air_lim_humidity: "Humidity from", air_lim_pm25: "PM2.5 from", on_now_count: "On now: entries", side_agenda_days: "How far ahead", side_agenda_hint: "Automatic fits the number to the other parts. More events than fit make the panel scroll.", cameras_order_hint: "Drag cameras into the order you want; − hides one.",
+  side_panel: "Sidebar panel", side_panel_hint: "Extras in the left column of the Panel layout. On Rooms it shows the room list instead.", side_tabs: "Tabs in the sidebar", side_tabs_hint: "The tabs sit in the sidebar and the bar at the bottom goes away. In edit mode it comes back for sorting.", side_hide_on: "Hide the sidebar on", side_hide_on_hint: "On these pages the content takes the full width, like Security for large cameras.", side_rooms: "Room list", side_scenes_size: "Scene buttons", side_scenes_small: "Small, two per row", side_scenes_big: "Large, one per row", side_cams_hint: "Live, one below the other in this order. Tap one in the panel to see it full screen.", side_agenda_count: "Events shown", side_todo_count: "Reminders shown", today_all: "All", air_lim_co2: "CO₂ from", air_lim_humidity: "Humidity from", air_lim_pm25: "PM2.5 from", on_now_count: "On now: entries", side_agenda_days: "How far ahead", side_agenda_hint: "Automatic fits the number to the other parts. More events than fit make the panel scroll.", cameras_order_hint: "Drag cameras into the order you want; − hides one.",
   tile_size: "Tile size", size_auto: "Fill screen", tile_height: "Tile height", tile_height_hint: "Lower cards fit another row.", height_normal: "Normal", height_low: "Low", height_lower: "Lower",
   size_s: "Small", size_c: "Compact", size_m: "Medium", size_l: "Large",
   tile_size_hint: "For this device. Fill screen fits everything on one screen and makes tiles bigger when there are fewer of them. Small, Compact, Medium and Large keep that size and scroll when needed.",
@@ -152,6 +156,10 @@ const EN = {
 };
 
 const DE = {
+  layout_mobile_hint: "Nur für diesen Bildschirm. Mit Kacheln oder Panel bleibt das MobilePanel auf kleinem Bildschirm in der Handy-Ansicht und zeigt das gewählte Layout, sobald er groß ist. Ein Falt-Handy wechselt so beim Aufklappen.",
+  printer_printing: "Druckt",
+  printer_ready: "Bereit",
+  intg_octoprint: "3D-Drucker-Popup für OctoPrint",
   media_in_n_rooms: "Läuft in {n} Räumen",
   media_all_players: "Alle Player",
   sec_clip: "Clip",
@@ -260,7 +268,7 @@ const DE = {
   pool_heater: "Poolheizung", pool_ph: "pH", pool_ph_target: "pH-Sollwert", pool_ph_min: "pH untere Grenze", pool_ph_max: "pH obere Grenze", pool_pick_hint: "Welche Sensoren, Pumpe, Heizung und Licht zur Poolkarte gehören. Automatisch nimmt, was am Gerät des Pools hängt.",
   sec_watched_n_of_m: "{n} von {m} im Blick",
   cl_not_heating: "Heizt nicht",
-  side_panel: "Seitenleiste", side_panel_hint: "Extras in der linken Spalte des Layouts „Panel“. Bei Räume steht dort stattdessen die Raumliste.", side_tabs: "Reiter in der Seitenleiste", side_tabs_hint: "Die Reiter stehen in der Seitenleiste, die Leiste unten fällt weg. Im Bearbeiten-Modus kommt sie zum Sortieren zurück.", side_hide_on: "Seitenleiste ausblenden auf", side_hide_on_hint: "Auf diesen Seiten nimmt der Inhalt die volle Breite, etwa Sicherheit für große Kameras.", side_rooms: "Raumliste", side_scenes_size: "Szenen-Knöpfe", side_scenes_small: "Klein, zwei pro Zeile", side_scenes_big: "Groß, einer pro Zeile", side_cams_hint: "Live, untereinander in dieser Reihenfolge. Tippe in der Seitenleiste auf eine, um sie im Vollbild zu sehen.", side_agenda_count: "Anzahl Termine", today_all: "Alle", air_lim_co2: "CO₂ ab", air_lim_humidity: "Luftfeuchte ab", air_lim_pm25: "PM2,5 ab", on_now_count: "Gerade an: Einträge", side_agenda_days: "Zeitraum", side_agenda_hint: "Automatisch passt die Anzahl an die anderen Teile an. Passen nicht alle hin, lässt sich die Leiste scrollen.", cameras_order_hint: "Kameras in die gewünschte Reihenfolge ziehen; − blendet eine aus.",
+  side_panel: "Seitenleiste", side_panel_hint: "Extras in der linken Spalte des Layouts „Panel“. Bei Räume steht dort stattdessen die Raumliste.", side_tabs: "Reiter in der Seitenleiste", side_tabs_hint: "Die Reiter stehen in der Seitenleiste, die Leiste unten fällt weg. Im Bearbeiten-Modus kommt sie zum Sortieren zurück.", side_hide_on: "Seitenleiste ausblenden auf", side_hide_on_hint: "Auf diesen Seiten nimmt der Inhalt die volle Breite, etwa Sicherheit für große Kameras.", side_rooms: "Raumliste", side_scenes_size: "Szenen-Knöpfe", side_scenes_small: "Klein, zwei pro Zeile", side_scenes_big: "Groß, einer pro Zeile", side_cams_hint: "Live, untereinander in dieser Reihenfolge. Tippe in der Seitenleiste auf eine, um sie im Vollbild zu sehen.", side_agenda_count: "Anzahl Termine", side_todo_count: "Anzahl Erinnerungen", today_all: "Alle", air_lim_co2: "CO₂ ab", air_lim_humidity: "Luftfeuchte ab", air_lim_pm25: "PM2,5 ab", on_now_count: "Gerade an: Einträge", side_agenda_days: "Zeitraum", side_agenda_hint: "Automatisch passt die Anzahl an die anderen Teile an. Passen nicht alle hin, lässt sich die Leiste scrollen.", cameras_order_hint: "Kameras in die gewünschte Reihenfolge ziehen; − blendet eine aus.",
   tile_size: "Kachelgröße", size_auto: "Bildschirm füllen", tile_height: "Kachelhöhe", tile_height_hint: "Niedrigere Kacheln passen eine Reihe mehr.", height_normal: "Normal", height_low: "Niedrig", height_lower: "Flach",
   size_s: "Klein", size_c: "Kompakt", size_m: "Mittel", size_l: "Groß",
   tile_size_hint: "Für dieses Gerät. „Bildschirm füllen“ passt alles auf einen Bildschirm und macht die Kacheln größer, je weniger es sind. Klein, Kompakt, Mittel und Groß behalten ihre Größe und scrollen bei Bedarf.",

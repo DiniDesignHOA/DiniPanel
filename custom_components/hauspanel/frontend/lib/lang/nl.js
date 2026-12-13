@@ -1,5 +1,9 @@
 // Dutch texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Alleen voor dit scherm. Met Tegels of Paneel blijft het MobilePanel op een klein scherm in de telefoonweergave en toont het de gekozen indeling zodra het scherm groot is, zodat een vouwtelefoon wisselt bij het openen.",
+  printer_printing: "Print",
+  printer_ready: "Gereed",
+  intg_octoprint: "3D-printervenster voor OctoPrint",
   media_in_n_rooms: "Speelt in {n} kamers",
   media_all_players: "Alle spelers",
   sec_clip: "Clip",
@@ -413,7 +417,7 @@ set_tab_device: "Dit scherm",
   side_panel: "Zijpaneel",
   side_panel_hint: "Extra's in de linkerkolom van de paneelindeling. Bij Kamers toont het in plaats daarvan de kamerlijst.", side_tabs: "Tabbladen in de zijbalk", side_tabs_hint: "De tabbladen staan in de zijbalk en de balk onderaan verdwijnt. In bewerkmodus komt hij terug om te sorteren.", side_hide_on: "Zijbalk verbergen op", side_hide_on_hint: "Op deze pagina's krijgt de inhoud de volle breedte, zoals Beveiliging voor grote camera's.",
   side_rooms: "Kamerlijst",
-  side_scenes_size: "Scèneknoppen", side_scenes_small: "Klein, twee per rij", side_scenes_big: "Groot, één per rij", side_cams_hint: "Live, onder elkaar in deze volgorde. Tik er een aan in het paneel om hem schermvullend te zien.", side_agenda_count: "Aantal afspraken", today_all: "Alle", air_lim_co2: "CO₂ vanaf", air_lim_humidity: "Luchtvochtigheid vanaf", air_lim_pm25: "PM2,5 vanaf", on_now_count: "Nu aan: items", side_agenda_days: "Hoe ver vooruit", side_agenda_hint: "Automatisch past het aantal aan de andere onderdelen aan. Past het niet, dan scrollt het paneel.",
+  side_scenes_size: "Scèneknoppen", side_scenes_small: "Klein, twee per rij", side_scenes_big: "Groot, één per rij", side_cams_hint: "Live, onder elkaar in deze volgorde. Tik er een aan in het paneel om hem schermvullend te zien.", side_agenda_count: "Aantal afspraken", side_todo_count: "Aantal herinneringen", today_all: "Alle", air_lim_co2: "CO₂ vanaf", air_lim_humidity: "Luchtvochtigheid vanaf", air_lim_pm25: "PM2,5 vanaf", on_now_count: "Nu aan: items", side_agenda_days: "Hoe ver vooruit", side_agenda_hint: "Automatisch past het aantal aan de andere onderdelen aan. Past het niet, dan scrollt het paneel.",
   cameras_order_hint: "Sleep camera's in de gewenste volgorde; − verbergt er een.",
   tile_size: "Tegelgrootte",
   size_auto: "Scherm vullen",

@@ -5,7 +5,7 @@ import { carDevices, carName, carSlots, carImageUrl, carFuelCandidates } from ".
 import { openSheet, confirmDialog, addDialog } from "./dialogs.js";
 import { LAYOUTS, CAT_DEFAULTS, ONNOW_MAX, HOME_BLOCKS } from "./layouts.js";
 import { poolDevices, poolSlots, POOL_PICKS, poolCandidates } from "./pool.js";
-import { SIDE_DEFAULTS, AGENDA_MAX, AGENDA_DAYS, sideCameras } from "./sidepanel.js";
+import { SIDE_DEFAULTS, AGENDA_MAX, TODO_MAX, AGENDA_DAYS, sideCameras } from "./sidepanel.js";
 import { CAMS_PER_PAGE } from "./securitypanel.js";
 import { candidateEntities, hideMatcher, labelsOf } from "./model.js";
 import { t } from "./i18n.js";
@@ -232,7 +232,10 @@ export const groupedKeys = () => SET_GROUPS.flatMap((g) => g.keys);
 export const PAGE_ICONS = ["mdi:star-outline", "mdi:sofa-outline", "mdi:baby-face-outline", "mdi:tree-outline", "mdi:car", "mdi:flower-outline",
   "mdi:gamepad-variant-outline", "mdi:briefcase-outline", "mdi:home-outline", "mdi:bed-outline", "mdi:silverware-fork-knife", "mdi:washing-machine",
   "mdi:garage", "mdi:pool", "mdi:dog", "mdi:cat", "mdi:lightbulb-outline", "mdi:flash-outline", "mdi:solar-power", "mdi:shield-home-outline",
-  "mdi:television", "mdi:music", "mdi:chart-line", "mdi:tools"];
+  "mdi:television", "mdi:music", "mdi:chart-line", "mdi:tools",
+  // #162: appended, so the first one a page gets stays the same for pages made before.
+  "mdi:robot-vacuum", "mdi:robot-mower-outline", "mdi:weather-partly-cloudy", "mdi:thermometer", "mdi:water-outline",
+  "mdi:mailbox-outline", "mdi:printer-3d", "mdi:wrench-outline"];
 
 export function nextPageIcon(pages) {
   return PAGE_ICONS.find((ic) => !pages.some((p) => p.icon === ic)) || PAGE_ICONS[pages.length % PAGE_ICONS.length];
@@ -259,7 +262,10 @@ export function openSettings(ctx) {
     : el);
   // Which dashboard this is: HausPanel shows everything, MobilePanel and SecurityPanel only what they use.
   const panelId = ctx._panelId || "hauspanel";
-  const kind = ctx._forceLayout === "phone" ? "phone" : ctx._forceLayout === "security" ? "security" : "main";
+  // The MobilePanel with another layout than the phone view picked for this screen (A262) shows what the HausPanel shows.
+  const mobile = ctx._forceLayout === "phone";
+  const mobileMain = mobile && ["grid", "sidebar", "list"].includes(ctx.settings.device.mobileLayout);
+  const kind = mobile && !mobileMain ? "phone" : ctx._forceLayout === "security" ? "security" : "main";
   const defaultPanel = { user: undefined, system: undefined };
   Promise.all([getDefaultPanel(ctx.hass, "user"), isAdmin ? getDefaultPanel(ctx.hass, "system") : undefined]).then(([u, sys]) => {
     defaultPanel.user = u;
@@ -671,20 +677,26 @@ export function openSettings(ctx) {
       return ruled(section(t("set_cams"), h("p", { class: "hp-muted small" }, t("set_cams_hint")),
         all.length ? h("div", { class: "hp-set-sub" }, t("set_cams_page")) : null, all.length ? fold(list, "cams", t("set_cams_page")) : null, motion), "cameras");
     };
-    if (kind === "main") {
+    // The MobilePanel picks its layout under a key of its own (A262), the phone view first and no Security.
+    const layKey = mobile ? "mobileLayout" : "layout";
+    const chosen = mobile ? dev.mobileLayout || "phone" : dev.layout;
+    if (kind === "main" || mobile) {
       const lay = h("div", { class: "hp-layout-pick" });
-      for (const l of LAYOUTS) {
-        const b = h("button", { class: `hp-layout-opt ${dev.layout === l.id ? "active" : ""}` },
+      const opts = mobile ? ["phone", "grid", "sidebar", "list"].map((id) => LAYOUTS.find((l) => l.id === id)) : LAYOUTS;
+      for (const l of opts) {
+        const b = h("button", { class: `hp-layout-opt ${chosen === l.id ? "active" : ""}` },
           icon(l.icon), h("b", {}, t(`layout_${l.id}`)), h("small", {}, t(`layout_${l.id}_desc`)));
         b.addEventListener("click", () => {
-          S.setDevice("layout", l.id);
+          S.setDevice(layKey, l.id);
           draw();
         });
         lay.append(b);
       }
-      add("device", section(t("layout"), lay, h("p", { class: "hp-muted small" }, t("layout_hint"))));
+      add("device", section(t("layout"), lay, h("p", { class: "hp-muted small" }, t(mobile ? "layout_mobile_hint" : "layout_hint"))));
+    }
+    if (kind === "main") {
       // Tile size only where tiles are fitted to the screen.
-      if (["grid", "sidebar"].includes(dev.layout)) {
+      if (["grid", "sidebar"].includes(chosen)) {
         const sizes = h("div", { class: "hp-seg" }, ["auto", "s", "c", "m", "l"].map((k) => {
           const b = h("button", { class: (dev.tileSize || "auto") === k ? "active" : "" }, t(`size_${k}`));
           b.addEventListener("click", () => { S.setDevice("tileSize", k); draw(); });
@@ -723,7 +735,7 @@ export function openSettings(ctx) {
           row(t("room_rows"), roomRows, t("room_rows_hint")),
           row(t("tile_cols_room"), colsRoom)));
       }
-      if (dev.layout === "sidebar") {
+      if (chosen === "sidebar") {
         const side = { ...SIDE_DEFAULTS, ...(s.side || {}) };
         const setSide = (patch) => { S.update((x) => { x.side = { ...side, ...patch }; }); draw(); };
         const rows = [];
@@ -746,7 +758,9 @@ export function openSettings(ctx) {
               b.addEventListener("click", () => setSide({ [key]: v }));
               return b;
             }));
-            rows.push(row(t("side_agenda_count"), seg("agendaMax", AGENDA_MAX, (v) => (v ? String(v) : t("automatic"))), t("side_agenda_hint")));
+            rows.push(row(t("side_agenda_count"), seg("agendaMax", AGENDA_MAX, (v) => (v === "all" ? t("today_all") : v ? String(v) : t("automatic"))), t("side_agenda_hint")));
+            // Reminders due today get the same choice as the events (#184).
+            rows.push(row(t("side_todo_count"), seg("todoMax", TODO_MAX, (v) => (v === "all" ? t("today_all") : String(v)))));
             rows.push(row(t("side_agenda_days"), seg("agendaDays", AGENDA_DAYS, (v) => (v === 1 ? t("today") : t("maint_days", { n: v })))));
           }
           if (k === "camera" && side.camera) rows.push(sideCamsPick(side, setSide));
@@ -776,7 +790,7 @@ export function openSettings(ctx) {
         rows.push(hr);
         add("device", section(t("side_panel"), h("p", { class: "hp-muted small" }, t("side_panel_hint")), ...rows));
       }
-      add("screen", section(t("set_screen"), sidebarRow(), liteRow(), colsRow(), bandRow(), dev.layout === "security" ? camsRow() : null, ...saverRows()));
+      add("screen", section(t("set_screen"), sidebarRow(), liteRow(), colsRow(), bandRow(), chosen === "security" ? camsRow() : null, ...saverRows()));
       if (saverLayout(ctx.layout)) add("saver", section(t("nv_title"), ...nightRows()));
     } else if (kind === "security") {
       add("screen", section(t("set_screen"), camsRow(), sidebarRow(), liteRow(), colsRow(), bandRow()));
@@ -1729,7 +1743,7 @@ export function openSettings(ctx) {
      * line is honest and short: an area with nothing to say shows nothing at all.
      */
     const SUMMARY = {
-      device: () => txt(`layout_${dev.layout || "grid"}`),
+      device: () => txt(`layout_${(ctx._forceLayout === "phone" ? dev.mobileLayout || "phone" : dev.layout) || "grid"}`),
       screen: () => txt(`lite_${dev.lite || "auto"}`),
       look: () => txt(`bg_${look.background || "slate"}`),
       home: () => {

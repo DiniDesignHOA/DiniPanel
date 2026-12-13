@@ -1,5 +1,9 @@
 // Turkish texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Yalnızca bu ekran için. Döşemeler veya Panel seçiliyken MobilePanel küçük ekranda telefon görünümünde kalır, ekran büyüyünce seçilen düzeni gösterir; katlanabilir telefon açılınca geçiş yapar.",
+  printer_printing: "Yazdırıyor",
+  printer_ready: "Hazır",
+  intg_octoprint: "OctoPrint için 3B yazıcı penceresi",
   media_in_n_rooms: "{n} odada çalıyor",
   media_all_players: "Tüm oynatıcılar",
   sec_clip: "Klip",
@@ -506,7 +510,7 @@ set_tab_device: "Bu ekran",
   side_panel: "Kenar çubuğu paneli",
   side_panel_hint: "Panel düzeninin sol sütunundaki ekstralar. Odalar sayfasında onun yerine oda listesi görünür.", side_tabs: "Sekmeler kenar çubuğunda", side_tabs_hint: "Sekmeler kenar çubuğuna geçer, alttaki çubuk kaybolur. Düzenleme modunda sıralamak için geri gelir.", side_hide_on: "Kenar çubuğunu gizle", side_hide_on_hint: "Bu sayfalarda içerik tam genişliği kaplar, örneğin büyük kameralar için Güvenlik.",
   side_rooms: "Oda listesi",
-  side_scenes_size: "Sahne düğmeleri", side_scenes_small: "Küçük, satırda iki", side_scenes_big: "Büyük, satırda bir", side_cams_hint: "Canlı, bu sırayla alt alta. Tam ekran görmek için paneldekilerden birine dokun.", side_agenda_count: "Gösterilen etkinlik", today_all: "Tümü", air_lim_co2: "CO₂ şu değerden", air_lim_humidity: "Nem şu değerden", air_lim_pm25: "PM2,5 şu değerden", on_now_count: "Şu an açık: öğe", side_agenda_days: "Ne kadar ileri", side_agenda_hint: "Otomatik, sayıyı diğer bölümlere göre ayarlar. Sığmazsa panel kayar.",
+  side_scenes_size: "Sahne düğmeleri", side_scenes_small: "Küçük, satırda iki", side_scenes_big: "Büyük, satırda bir", side_cams_hint: "Canlı, bu sırayla alt alta. Tam ekran görmek için paneldekilerden birine dokun.", side_agenda_count: "Gösterilen etkinlik", side_todo_count: "Gösterilen hatırlatıcı", today_all: "Tümü", air_lim_co2: "CO₂ şu değerden", air_lim_humidity: "Nem şu değerden", air_lim_pm25: "PM2,5 şu değerden", on_now_count: "Şu an açık: öğe", side_agenda_days: "Ne kadar ileri", side_agenda_hint: "Otomatik, sayıyı diğer bölümlere göre ayarlar. Sığmazsa panel kayar.",
   cameras_order_hint: "Kameraları istediğin sıraya sürükle; − birini gizler.",
   tile_size: "Döşeme boyutu",
   size_auto: "Ekranı doldur",

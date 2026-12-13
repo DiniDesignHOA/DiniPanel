@@ -4,13 +4,13 @@ import { h, icon, formatNumber, formatTime, formatDate, sameDay, addDays, startO
 import { liveVideo, snapshotUrl, trackAspect, openCameraFull } from "./camera.js";
 import { WEATHER_ICONS } from "./domains.js";
 import { openWeather } from "./weather.js";
-import { openCalendar } from "./agenda.js";
+import { openCalendar, openReminders } from "./agenda.js";
 import { homeSecurity } from "./securityview.js";
 import { t } from "./i18n.js";
 
 // scenesBig: one large scene button per row instead of two small ones. cameras: the chosen camera.* ids, in order.
-// agendaMax: how many events (0 = as many as fit next to the rest). agendaDays: how far ahead, 1 = today only.
-export const SIDE_DEFAULTS = { weather: true, agenda: true, status: true, scenes: true, scenesBig: false, onnow: false, rooms: false, camera: false, cameras: [], agendaMax: 0, agendaDays: 14, hideOn: [], tabs: false };
+// agendaMax: how many events (0 = as many as fit next to the rest, "all" = every one). todoMax: how many reminders (#184). agendaDays: how far ahead, 1 = today only.
+export const SIDE_DEFAULTS = { weather: true, agenda: true, status: true, scenes: true, scenesBig: false, onnow: false, rooms: false, camera: false, cameras: [], agendaMax: 0, todoMax: 3, agendaDays: 14, hideOn: [], tabs: false };
 /**
  * Is the sidebar folded away on this screen? Folding is per screen and stays over a reload, so a wall
  * tablet keeps its wide view and a desk screen its sidebar (#117).
@@ -20,8 +20,17 @@ export const sideFolded = (device) => device?.sideFolded === true;
 /** Whether the Panel layout's sidebar shows on this tab (side.hideOn lists the tabs without it, #86). */
 export const sideShownOn = (side, tab) => !(side?.hideOn || []).includes(String(tab || "home").startsWith("page:") ? tab : String(tab || "home"));
 
-export const AGENDA_MAX = [0, 3, 5, 8, 12];
+export const AGENDA_MAX = [0, 3, 6, "all"];
+export const TODO_MAX = [3, 6, "all"];
 export const AGENDA_DAYS = [1, 3, 7, 14];
+
+/** How many entries a count setting allows (#184): "all" is every one, a positive number is that many
+ *  (values saved before, 5, 8 and 12, still count), 0, unset or nonsense means automatic (null). */
+export function countLimit(setting) {
+  if (setting === "all") return Infinity;
+  const n = Math.floor(Number(setting));
+  return n > 0 ? n : null;
+}
 
 /** The events the panel lists: not over yet, starting within `days` days from today, at most `max`. */
 export function sideEvents(events, now, { max = 4, days = 14 } = {}) {
@@ -93,15 +102,16 @@ function weatherWidget(ctx) {
   return el;
 }
 
-/** The next events (today, tomorrow, the days after) and reminders due today. */
-function agendaWidget(ctx, max = 4, days = 14) {
+/** The next events (today, tomorrow, the days after) and reminders due today. Events open the calendar, a tap on a
+ *  reminder or its heading opens the reminders (#184). `max` and `todoMax` are numbers or Infinity ("all"). */
+function agendaWidget(ctx, max = 4, days = 14, todoMax = 3) {
   const el = h("div", { class: "hp-side-agenda", role: "button", tabindex: "0" });
   el.addEventListener("click", (e) => !ctx.editing && openCalendar(ctx));
   el.sideRefresh = () => {
     const now = new Date();
     const today = startOfDay(now);
     const evs = sideEvents(ctx.agenda.events, now, { max, days });
-    const todos = [...ctx.agenda.overdue(), ...ctx.agenda.dueToday()].slice(0, 3);
+    const todos = [...ctx.agenda.overdue(), ...ctx.agenda.dueToday()].slice(0, Math.max(1, todoMax));
     const dayLabel = (d) => (sameDay(d, now) || d < now ? t("today") : sameDay(d, addDays(today, 1)) ? t("tomorrow") : formatDate(ctx.hass, d, { weekday: "short", day: "numeric", month: "short" }));
     const rows = [];
     let last = "";
@@ -117,8 +127,10 @@ function agendaWidget(ctx, max = 4, days = 14) {
         h("small", {}, e.allDay ? t("all_day") : formatTime(ctx.hass, e.start))));
     }
     if (todos.length) {
-      rows.push(h("div", { class: "hp-side-day" }, t("reminders")));
-      for (const i of todos) rows.push(h("div", { class: "hp-side-ev todo" }, icon("mdi:checkbox-blank-circle-outline"), h("span", {}, i.summary)));
+      // Reminders open their own popup, not the calendar: the tap stops here (#184).
+      const openTodos = (e) => { e.stopPropagation(); if (!ctx.editing) openReminders(ctx); };
+      rows.push(h("div", { class: "hp-side-day", role: "button", tabindex: "0", onclick: openTodos }, t("reminders")));
+      for (const i of todos) rows.push(h("div", { class: "hp-side-ev todo", role: "button", tabindex: "0", onclick: openTodos }, icon("mdi:checkbox-blank-circle-outline"), h("span", {}, i.summary)));
     }
     el.replaceChildren(h("div", { class: "hp-label" }, icon("mdi:calendar-blank-outline"), t("upcoming")),
       ...(rows.length ? rows : [h("div", { class: "hp-muted small" }, t("no_upcoming"))]));
@@ -137,7 +149,7 @@ export function sideWidgets(ctx, { statusBlock, roomNav, selected, scenes, onNow
   if (on.weather) parts.push(weatherWidget(ctx));
   // With the security chips under the home status there is room for three events.
   if (on.agenda && (ctx.agenda.calendars().length || ctx.agenda.todoLists().length)) parts.push(agendaWidget(ctx,
-    on.agendaMax > 0 ? on.agendaMax : on.status && on.scenes && ctx.allScenes().length ? 2 : on.status ? 3 : 4, on.agendaDays));
+    countLimit(on.agendaMax) ?? (on.status && on.scenes && ctx.allScenes().length ? 2 : on.status ? 3 : 4), on.agendaDays, countLimit(on.todoMax) ?? 3));
   if (on.status) {
     // Gates, garage, locks and doors (lights and the rest are in the categories on the right).
     const sec = homeSecurity(ctx);

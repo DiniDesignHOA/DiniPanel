@@ -40,7 +40,7 @@ import { startUpdateCheck, codeVersion } from "./lib/update.js";
 import { screensaver } from "./lib/screensaver.js";
 import { nightView } from "./lib/nightview.js";
 import { TimerClient } from "./lib/timers.js";
-import { renderPhone, isPhoneScreen, bindEdgeSwipe, roomsBand } from "./lib/phone.js";
+import { renderPhone, isPhoneScreen, pickLayout, bindEdgeSwipe, roomsBand } from "./lib/phone.js";
 import { renderSecurityPanel, securityBar, securityStatePill, securityPages, bindPageSwipe } from "./lib/securitypanel.js";
 import { openSettings, CARD_COLORS, ACCENTS, BACKGROUNDS, agendaShown } from "./lib/settings.js";
 import { guarded, showChangeButtons } from "./lib/editlock.js";
@@ -49,6 +49,7 @@ import { maybeWelcome } from "./lib/welcome.js";
 import { maybeXmasIntro } from "./lib/christmas.js";
 import { loadPrefs } from "./lib/userprefs.js";
 import { STYLES, loadFont } from "./lib/styles.js";
+import { lightSheetCss, LIGHT_SHEET_VARS } from "./lib/lightsheet.js";
 import { ruledHass, ruleOff, adminRules } from "./lib/rules.js";
 import { watchRestart, LIVE } from "./lib/restart.js";
 
@@ -171,13 +172,7 @@ class HausPanelElement extends HTMLElement {
 
   /** The layout drawn now: the panel's or the device's choice, or the iPhone layout on phones. */
   get layout() {
-    const dev = this.settings.device.layout;
-    if (this._forceLayout) return this._forceLayout;
-    if (dev === "phone" || dev === "security") return dev;
-    // "Single room" is taken out for now: devices that used it get Tiles.
-    if (dev === "focus") return isPhoneScreen() ? "phone" : "grid";
-    if ((dev === "grid" || dev === "sidebar") && isPhoneScreen()) return "phone";
-    return dev;
+    return pickLayout({ forced: this._forceLayout, dev: this.settings.device, phoneScreen: isPhoneScreen() });
   }
 
   /** Lite mode: no glass, no glow and no endless animations on this screen ("auto" follows the speed test). */
@@ -204,7 +199,8 @@ class HausPanelElement extends HTMLElement {
     await Promise.resolve();
     await setLanguage(this._hass.language);
     loadFont(new URL("./fonts/outfit-latin.woff2", import.meta.url).href);
-    const style = h("style", {}, STYLES);
+    // Light popups (A256): the light twin of the stylesheet, written once from the stylesheet itself.
+    const style = h("style", {}, STYLES + LIGHT_SHEET_VARS + lightSheetCss(STYLES));
     this._bgBase = h("div", { class: "hp-bg-base" });
     this._bgGlow = h("div", { class: "hp-bg-glow" });
     this._wfx = weatherLayer();

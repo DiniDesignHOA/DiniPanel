@@ -169,3 +169,22 @@ test("A203: Rooms fills the band itself, and the switcher is visible once it is 
   // Only a screen that reserves such a strip is asked about it.
   assert.match(setSrc, /const bandRow = \(\) => \(ctx\.railSide \? row\(t\("set_band"\)/);
 });
+
+test("A262: the MobilePanel grows with the screen when it picked Tiles or Panel; without a choice it stays the phone view", async () => {
+  const { pickLayout } = await import(LIB + "phone.js");
+  const duoShut = true; const duoOpen = false; // 466×678 is phone-sized, 626×890 and 890×626 are not
+  assert.equal(pickLayout({ forced: "phone", dev: {}, phoneScreen: duoShut }), "phone");
+  assert.equal(pickLayout({ forced: "phone", dev: {}, phoneScreen: false }), "phone", "1280×800 without a choice: as today");
+  assert.equal(pickLayout({ forced: "phone", dev: { layout: "sidebar" }, phoneScreen: false }), "phone", "the HausPanel's choice is never taken over");
+  assert.equal(pickLayout({ forced: "phone", dev: { mobileLayout: "sidebar" }, phoneScreen: duoShut }), "phone");
+  assert.equal(pickLayout({ forced: "phone", dev: { mobileLayout: "sidebar" }, phoneScreen: duoOpen }), "sidebar");
+  assert.equal(pickLayout({ forced: "phone", dev: { mobileLayout: "grid" }, phoneScreen: duoOpen }), "grid");
+  assert.equal(pickLayout({ forced: "phone", dev: { mobileLayout: "list" }, phoneScreen: duoShut }), "list", "Rows stay Rows");
+  assert.equal(pickLayout({ forced: "phone", dev: { mobileLayout: "phone" }, phoneScreen: false }), "phone");
+  // The HausPanel unchanged.
+  assert.equal(pickLayout({ dev: { layout: "sidebar" }, phoneScreen: true }), "phone");
+  assert.equal(pickLayout({ dev: { layout: "sidebar" }, phoneScreen: false }), "sidebar");
+  assert.equal(pickLayout({ dev: { layout: "focus" }, phoneScreen: false }), "grid");
+  assert.equal(pickLayout({ dev: { layout: "list" }, phoneScreen: true }), "list");
+  assert.equal(pickLayout({ forced: "security", dev: { mobileLayout: "grid" } }), "security");
+});

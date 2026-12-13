@@ -34,8 +34,43 @@ const SLOTS = [
   ["stop", "button", /_(druckvorgang_beenden|stop)$/],
   ["hms", "binary_sensor", /_(hms_fehler|hms_errors)$/],
   ["error", "binary_sensor", /_(druckfehler|print_error)$/],
+  // OctoPrint (A261, #185), checked against the sources. The core integration "octoprint" names its entities in
+  // English and never translates them ("OctoPrint Current State", "OctoPrint actual tool0 temp", buttons "Pause Job",
+  // "Resume Job", "Stop Job"). The plugin "HomeAssistant Discovery for OctoPrint" (cmroche/OctoPrint-HomeAssistant)
+  // announces fixed English names over MQTT ("Print status", "Print time left" in s, "Print file", "Tool 0 temperature",
+  // "Bed target", "Current Z", the switch "Pause print" (on = paused), the button "Cancel print").
+  ["status", "sensor", /_current_state$/],
+  ["progress", "sensor", /_job_percentage$/],
+  ["remaining", "sensor", /_print_time_left$/],
+  ["end", "sensor", /_(estimated_finish_time|approximate_completion_time)$/],
+  ["job", "sensor", /_(current_file|print_file)$/],
+  ["nozzle", "sensor", /_(actual_tool0_temp|tool_0_temperature)$/],
+  ["nozzleT", "sensor", /_(target_tool0_temp|tool_0_target)$/],
+  ["bed", "sensor", /_actual_bed_temp$/],
+  ["bedT", "sensor", /_(target_bed_temp|bed_target)$/],
+  ["z", "sensor", /_current_z$/],
+  ["pause", "button", /_pause_job$/],
+  ["resume", "button", /_resume_job$/],
+  ["stop", "button", /_(stop_job|cancel_print)$/],
+  ["pauseSw", "switch", /_pause_print$/],
 ];
 const ACTIVE = new Set(["running", "pause", "prepare", "slicing", "init"]);
+
+/**
+ * One spelling for a printer's state: Bambu Lab's own values stay, OctoPrint's ("Printing", "Paused", the core
+ * integration's "printing_sd", "operational" …) become the same phases: running, pause, idle, finish, failed.
+ */
+export function printerPhase(state) {
+  const s = String(state ?? "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  if (["running", "pause", "prepare", "slicing", "init", "finish", "failed", "idle"].includes(s)) return s;
+  if (/^(printing|starting|resuming|cancelling|sending)/.test(s)) return "running";
+  if (/^paus/.test(s)) return "pause";
+  if (/^finish/.test(s)) return "finish";
+  if (/error/.test(s)) return "failed";
+  if (s === "operational" || s === "ready") return "idle";
+  return s;
+}
+const phaseOf = (hass, p) => printerPhase(hass.states[p.status]?.state);
 
 /** Printer devices: a device with a print status sensor. Returns its slots, or null. */
 export function printerOf(hass, dev) {
@@ -44,9 +79,11 @@ export function printerOf(hass, dev) {
   const ents = Object.values(hass.entities).filter((e) => e.device_id === dev);
   for (const [slot, domain, re] of SLOTS) {
     const e = ents.find((x) => x.entity_id.startsWith(`${domain}.`) && re.test(x.entity_id) && !x.disabled_by);
-    if (e) out[slot] = e.entity_id;
+    if (e && !out[slot]) out[slot] = e.entity_id;
   }
   if (!out.status || !out.progress) return null;
+  // OctoPrint speaks English only: its state is shown in HausPanel's words (A261).
+  out.octo = ents.some((e) => e.platform === "octoprint") || /_print_status$/.test(out.status) && ents.some((e) => e.platform === "mqtt");
   // Filament slots live on the AMS, a device of its own behind the printer.
   out.ams = Object.values(hass.devices || {}).filter((d) => d.via_device_id === dev)
     .flatMap((d) => Object.values(hass.entities).filter((e) => e.device_id === d.id && /_slot_\d+$/.test(e.entity_id)).map((e) => e.entity_id))
@@ -61,7 +98,7 @@ export function printerForEntity(hass, entityId) {
 
 /** Every printer in the house that prints right now. */
 export function runningPrinters(hass, { all = false } = {}) {
-  return [...printerDevices(hass)].map((d) => printerOf(hass, d)).filter((p) => p && (all || ACTIVE.has(hass.states[p.status]?.state)));
+  return [...printerDevices(hass)].map((d) => printerOf(hass, d)).filter((p) => p && (all || ACTIVE.has(phaseOf(hass, p))));
 }
 
 const num = (hass, id) => {
@@ -84,6 +121,12 @@ const fmtState = (hass, id) => {
   try { return hass.formatEntityState ? hass.formatEntityState(st) : st.state; } catch { return st.state; }
 };
 
+/** OctoPrint's state in HausPanel's words; an unknown one as OctoPrint says it. */
+export function octoText(phase, raw) {
+  return { running: t("printer_printing"), pause: t("paused"), idle: t("printer_ready"), finish: t("printer_done"), failed: t("printer_error") }[phase]
+    || String(raw || "–");
+}
+
 export function printerName(hass, p) {
   const d = hass.devices?.[p.dev];
   return d?.name_by_user || hass.states[p.printer]?.state || d?.model || d?.name || "3D printer";
@@ -91,7 +134,7 @@ export function printerName(hass, p) {
 
 /** "15 % · 1:25 h left" while printing. */
 export function printerText(hass, p) {
-  const s = hass.states[p.status]?.state;
+  const s = phaseOf(hass, p);
   if (!ACTIVE.has(s)) return null;
   const parts = [s === "pause" ? t("paused") : s === "running" ? `${Math.round(num(hass, p.progress) || 0)} %` : t("printer_preparing")];
   const m = leftMin(hass, p);
@@ -175,8 +218,10 @@ export function openPrinter(ctx, p) {
     return b;
   };
   const press = (id) => id && ctx.hass.callService("button", "press", { entity_id: id });
-  const pauseBtn = p.pause ? confirmBtn("pause", "mdi:pause", t("printer_pause"), () => press(p.pause)) : null;
-  const resumeBtn = p.resume ? confirmBtn("resume", "mdi:play", t("printer_resume"), () => press(p.resume)) : null;
+  // OctoPrint's plugin pauses with a switch: on pauses, off resumes (A261).
+  const pauseSw = (on) => ctx.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: p.pauseSw });
+  const pauseBtn = p.pause || p.pauseSw ? confirmBtn("pause", "mdi:pause", t("printer_pause"), () => (p.pause ? press(p.pause) : pauseSw(true))) : null;
+  const resumeBtn = p.resume || p.pauseSw ? confirmBtn("resume", "mdi:play", t("printer_resume"), () => (p.resume ? press(p.resume) : pauseSw(false))) : null;
   const stopBtn = p.stop ? confirmBtn("stop", "mdi:stop", t("printer_stop"), () => press(p.stop)) : null;
   const more = h("button", { class: "hp-btn ghost" }, icon("mdi:home-assistant"), t("more_short"));
   // The printer's socket switches right here, also while the printer is off (unavailable). Switching it
@@ -194,7 +239,7 @@ export function openPrinter(ctx, p) {
   plugBtn?.addEventListener("click", () => {
     const hs = ctx.hass;
     const on = hs.states[plugSw]?.state === "on";
-    if (on && ACTIVE.has(hs.states[p.status]?.state) && !plugArmed) {
+    if (on && ACTIVE.has(phaseOf(hs, p)) && !plugArmed) {
       plugBtn.classList.add("armed");
       plugBtn.querySelector("span").textContent = t("pk_tap_again");
       plugArmed = setTimeout(disarm, 4000);
@@ -224,7 +269,7 @@ export function openPrinter(ctx, p) {
 
   let liveOn = null;
   const update = (hs) => {
-    const s = hs.states[p.status]?.state;
+    const s = phaseOf(hs, p);
     const active = ACTIVE.has(s);
     const camOk = p.camera && !["unavailable", "unknown", "idle"].includes(hs.states[p.camera]?.state);
     if (camOk !== liveOn) {
@@ -248,7 +293,7 @@ export function openPrinter(ctx, p) {
     pct.textContent = `${Math.round(s === "finish" ? 100 : prog)}`;
     pct.append(h("span", {}, "%"));
     hero.classList.toggle("active", active);
-    status.textContent = fmtState(hs, p.status);
+    status.textContent = p.octo ? octoText(s, hs.states[p.status]?.state) : fmtState(hs, p.status);
     status.dataset.phase = s === "running" ? "run" : s === "pause" ? "pause" : s === "finish" ? "done" : s === "failed" ? "fail" : active ? "run" : "off";
     const stage = hs.states[p.stage]?.state;
     job.replaceChildren(...[hs.states[p.job]?.state, active && stage && !["printing", "idle", "unknown"].includes(stage) ? fmtState(hs, p.stage) : null]
@@ -263,7 +308,9 @@ export function openPrinter(ctx, p) {
 
     const L = num(hs, p.layer);
     const LL = num(hs, p.layers);
-    sLayer.v.textContent = L != null && LL ? `${L} / ${LL}` : "–";
+    const z = num(hs, p.z);
+    // No layers reported (OctoPrint): the height instead.
+    sLayer.v.textContent = L != null && LL ? `${L} / ${LL}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "–";
     const temp = (a, b) => {
       const v = num(hs, a);
       const tg = num(hs, b);
@@ -304,8 +351,8 @@ export function openPrinter(ctx, p) {
       plugBtn.disabled = ["unavailable", "unknown"].includes(hs.states[plugSw]?.state);
     }
     const usable = (id) => id && !["unavailable"].includes(hs.states[id]?.state);
-    if (pauseBtn) pauseBtn.hidden = !(s === "running" && usable(p.pause));
-    if (resumeBtn) resumeBtn.hidden = !(s === "pause" && usable(p.resume));
+    if (pauseBtn) pauseBtn.hidden = !(s === "running" && usable(p.pause || p.pauseSw));
+    if (resumeBtn) resumeBtn.hidden = !(s === "pause" && usable(p.resume || p.pauseSw));
     if (stopBtn) stopBtn.hidden = !(active && usable(p.stop));
   };
   update(hass);

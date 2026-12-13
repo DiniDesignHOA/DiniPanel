@@ -1,5 +1,9 @@
 // Swedish texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Bara för den här skärmen. Med Rutor eller Panel behåller MobilePanel telefonvyn så länge skärmen är liten och visar den valda layouten när den är stor, så en vikbar telefon byter när du öppnar den.",
+  printer_printing: "Skriver ut",
+  printer_ready: "Redo",
+  intg_octoprint: "3D-skrivarfönster för OctoPrint",
   media_in_n_rooms: "Spelar i {n} rum",
   media_all_players: "Alla spelare",
   sec_clip: "Klipp",
@@ -413,7 +417,7 @@ set_tab_device: "Den här skärmen",
   side_panel: "Sidopanel",
   side_panel_hint: "Extra innehåll i vänsterkolumnen i panellayouten. På Rum visas rumslistan istället.", side_tabs: "Flikar i sidofältet", side_tabs_hint: "Flikarna hamnar i sidofältet och listen längst ner försvinner. I redigeringsläget kommer den tillbaka för sortering.", side_hide_on: "Dölj sidofältet på", side_hide_on_hint: "På de här sidorna tar innehållet hela bredden, som Säkerhet för stora kameror.",
   side_rooms: "Rumslista",
-  side_scenes_size: "Scenknappar", side_scenes_small: "Små, två per rad", side_scenes_big: "Stora, en per rad", side_cams_hint: "Live, under varandra i den här ordningen. Tryck på en i panelen för att se den i helskärm.", side_agenda_count: "Antal händelser", today_all: "Alla", air_lim_co2: "CO₂ från", air_lim_humidity: "Luftfuktighet från", air_lim_pm25: "PM2,5 från", on_now_count: "På nu: poster", side_agenda_days: "Hur långt fram", side_agenda_hint: "Automatiskt anpassar antalet efter de andra delarna. Får de inte plats går panelen att scrolla.",
+  side_scenes_size: "Scenknappar", side_scenes_small: "Små, två per rad", side_scenes_big: "Stora, en per rad", side_cams_hint: "Live, under varandra i den här ordningen. Tryck på en i panelen för att se den i helskärm.", side_agenda_count: "Antal händelser", side_todo_count: "Antal påminnelser", today_all: "Alla", air_lim_co2: "CO₂ från", air_lim_humidity: "Luftfuktighet från", air_lim_pm25: "PM2,5 från", on_now_count: "På nu: poster", side_agenda_days: "Hur långt fram", side_agenda_hint: "Automatiskt anpassar antalet efter de andra delarna. Får de inte plats går panelen att scrolla.",
   cameras_order_hint: "Dra kamerorna i den ordning du vill; − döljer en.",
   tile_size: "Brickstorlek",
   size_auto: "Fyll skärmen",

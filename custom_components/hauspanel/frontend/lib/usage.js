@@ -136,7 +136,8 @@ const NOT_SLOT = { state: /_(door|tur|power|connection)_state$|_(druckstatus|pri
 /** A 3D printer's print status sensor (Bambu Lab in German or English); its device is a printer, never an appliance. */
 export const PRINT_STATUS = /_(druckstatus|print_status)$/;
 /** Devices that are 3D printers: they have a print status sensor. */
-export const printerDevices = (hass) => new Set(Object.values(hass.entities || {}).filter((e) => e.device_id && PRINT_STATUS.test(e.entity_id)).map((e) => e.device_id));
+export const printerDevices = (hass) => new Set(Object.values(hass.entities || {})
+  .filter((e) => e.device_id && (PRINT_STATUS.test(e.entity_id) || (e.platform === "octoprint" && /_current_state$/.test(e.entity_id)))).map((e) => e.device_id));
 
 /**
  * The appliance's entities per slot, from its devices in order (the first wins over its twins), the same

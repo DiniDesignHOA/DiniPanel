@@ -1,5 +1,9 @@
 // Portuguese texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Só para este ecrã. Com Mosaicos ou Painel, o MobilePanel mantém a vista de telemóvel enquanto o ecrã é pequeno e mostra o esquema escolhido quando é grande, por isso um telemóvel dobrável muda ao abrir.",
+  printer_printing: "A imprimir",
+  printer_ready: "Pronta",
+  intg_octoprint: "Janela da impressora 3D para OctoPrint",
   media_in_n_rooms: "A tocar em {n} divisões",
   media_all_players: "Todos os leitores",
   sec_clip: "Clip",
@@ -413,7 +417,7 @@ set_tab_device: "Este ecrã",
   side_panel: "Barra lateral",
   side_panel_hint: "Extras na coluna esquerda do esquema Painel. Em Divisões mostra antes a lista de divisões.", side_tabs: "Separadores na barra lateral", side_tabs_hint: "Os separadores ficam na barra lateral e a barra de baixo desaparece. No modo de edição volta para ordenar.", side_hide_on: "Ocultar a barra lateral em", side_hide_on_hint: "Nestas páginas o conteúdo ocupa toda a largura, como Segurança para câmaras grandes.",
   side_rooms: "Lista de divisões",
-  side_scenes_size: "Botões de cena", side_scenes_small: "Pequenos, dois por linha", side_scenes_big: "Grandes, um por linha", side_cams_hint: "Em direto, uma por baixo da outra nesta ordem. Toca numa no painel para a ver em ecrã inteiro.", side_agenda_count: "Eventos mostrados", today_all: "Todos", air_lim_co2: "CO₂ a partir de", air_lim_humidity: "Humidade a partir de", air_lim_pm25: "PM2,5 a partir de", on_now_count: "Ligado agora: entradas", side_agenda_days: "Até quando", side_agenda_hint: "Automático ajusta o número aos outros elementos. Se não couberem, o painel rola.",
+  side_scenes_size: "Botões de cena", side_scenes_small: "Pequenos, dois por linha", side_scenes_big: "Grandes, um por linha", side_cams_hint: "Em direto, uma por baixo da outra nesta ordem. Toca numa no painel para a ver em ecrã inteiro.", side_agenda_count: "Eventos mostrados", side_todo_count: "Lembretes mostrados", today_all: "Todos", air_lim_co2: "CO₂ a partir de", air_lim_humidity: "Humidade a partir de", air_lim_pm25: "PM2,5 a partir de", on_now_count: "Ligado agora: entradas", side_agenda_days: "Até quando", side_agenda_hint: "Automático ajusta o número aos outros elementos. Se não couberem, o painel rola.",
   cameras_order_hint: "Arrasta as câmaras para a ordem que quiseres; − esconde uma.",
   tile_size: "Tamanho dos ícones",
   size_auto: "Encher o ecrã",

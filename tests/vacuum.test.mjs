@@ -80,3 +80,19 @@ test("A238: Roborock's mop intensity, mop mode and cleaning mode, config entitie
   assert.deepEqual(roborockSelects(hass, "r"), ["select.robbi_wasserstaerke", "select.robbi_wischmodus", "select.robbi_reinigungsmodus"]);
   assert.deepEqual(roborockSelects(hass, "x"), []);
 });
+
+test("A258: Dreame and Ecovacs get their cleaning mode and water as chips, by their own keys; nothing guessed from ids", async () => {
+  const { vacuumSelects } = await import(LIB + "vacuum.js");
+  const e = (dev, platform, key) => ({ device_id: dev, platform, translation_key: key, entity_category: "config" });
+  const hass = fakeHass({
+    states: { "select.l10_reinigungsmodus": "sweeping", "select.l10_wassermenge": "medium", "select.l10_saugstaerke": "standard",
+      "select.deebot_arbeitsmodus": "vacuum_and_mop", "select.deebot_wassermenge": "high", "select.x_cleaning_mode": "a" },
+    entities: { "select.l10_reinigungsmodus": e("d", "dreame_vacuum", "cleaning_mode"), "select.l10_wassermenge": e("d", "dreame_vacuum", "water_volume"),
+      "select.l10_saugstaerke": e("d", "dreame_vacuum", "suction_level"),
+      "select.deebot_arbeitsmodus": e("c", "ecovacs", "work_mode"), "select.deebot_wassermenge": e("c", "ecovacs", "water_amount"),
+      "select.x_cleaning_mode": { device_id: "x", platform: "matter" } },
+  });
+  assert.deepEqual(vacuumSelects(hass, "d"), ["select.l10_reinigungsmodus", "select.l10_wassermenge"]);
+  assert.deepEqual(vacuumSelects(hass, "c"), ["select.deebot_wassermenge", "select.deebot_arbeitsmodus"].reverse());
+  assert.deepEqual(vacuumSelects(hass, "x"), [], "an id alone is not enough");
+});

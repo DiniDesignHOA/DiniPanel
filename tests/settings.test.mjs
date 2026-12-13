@@ -19,9 +19,17 @@ test("hidden kinds: rows on top stay put when another one is switched on (A58)",
   assert.deepEqual(onTop(["A", "B", "C"], ["a", "b", "c"], new Set(["c"])), ["C", "A", "B"]);
 });
 
-test("own pages: a new page takes the first icon no page has yet (A60)", async () => {
+test("own pages: a new page takes the first icon no page has yet (A60, A259)", async () => {
   const { PAGE_ICONS, nextPageIcon } = await import(LIB + "settings.js");
-  assert.ok(PAGE_ICONS.length >= 16 && PAGE_ICONS.length <= 24);
+  // #162 (A259): eight more icons, appended at the end so the order of the old ones stays.
+  const OLD_ICONS = ["mdi:star-outline", "mdi:sofa-outline", "mdi:baby-face-outline", "mdi:tree-outline", "mdi:car", "mdi:flower-outline",
+    "mdi:gamepad-variant-outline", "mdi:briefcase-outline", "mdi:home-outline", "mdi:bed-outline", "mdi:silverware-fork-knife", "mdi:washing-machine",
+    "mdi:garage", "mdi:pool", "mdi:dog", "mdi:cat", "mdi:lightbulb-outline", "mdi:flash-outline", "mdi:solar-power", "mdi:shield-home-outline",
+    "mdi:television", "mdi:music", "mdi:chart-line", "mdi:tools"];
+  assert.deepEqual(PAGE_ICONS.slice(0, OLD_ICONS.length), OLD_ICONS);
+  assert.deepEqual(PAGE_ICONS.slice(OLD_ICONS.length), ["mdi:robot-vacuum", "mdi:robot-mower-outline", "mdi:weather-partly-cloudy",
+    "mdi:thermometer", "mdi:water-outline", "mdi:mailbox-outline", "mdi:printer-3d", "mdi:wrench-outline"]);
+  assert.ok(PAGE_ICONS.length >= 16 && PAGE_ICONS.length <= 32);
   assert.equal(new Set(PAGE_ICONS).size, PAGE_ICONS.length);
   assert.ok(PAGE_ICONS.every((ic) => ic.startsWith("mdi:")));
   assert.equal(nextPageIcon([]), PAGE_ICONS[0]);

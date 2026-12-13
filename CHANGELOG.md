@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.40.0
+
+- **Coming up in the sidebar** (*Settings → Layout & tiles → Sidebar*): events can go up to all, reminders get the same choice, and a tap on a reminder opens the reminders instead of the calendar.
+- **Robot vacuum popup**: Dreame and Ecovacs robots get their cleaning mode and water amount as chips too, so vacuum only or vacuum and mop is one tap.
+- **3D printer popup**: OctoPrint, through its Home Assistant plugin over MQTT or the OctoPrint integration, shows nozzle, time left and file, its state in your language, and pause, resume and cancel work with a second tap.
+- **Light popups** (*Settings → Look → Mode*): in light mode the settings and most popups turn light too. Camera, the big player, the night view and the screensaver stay dark, and so do weather, energy, heat pump, wallbox, car, pool, robot vacuum, Christmas and the baby monitor for now.
+- **Page icons** (*Settings → Navigation*): more icons for your own pages, like a robot vacuum, a mower and a weather station.
+- **Long room names** (*Two lines*): in a card too narrow for more than a few letters a long name is cut with … again, instead of being split letter by letter (1.39.0).
+- **MobilePanel on bigger screens** (*Settings → Layout & tiles → Layout*): the MobilePanel can pick a layout per screen now. With Tiles or Panel it shows the phone view while the screen is small and the chosen layout once it is big, so a foldable phone switches when you open it.
+- **Last movements and visitors**: pictures and clips from Frigate now load signed in, so they also work when the unauthenticated notification proxy is switched off in the Frigate integration. A clip of a car that is still parked is its first two minutes.
+
 ## 1.39.0
 
 - **Christmas popup**: lights whose room only comes from their device are sorted into Inside or Outside like the others instead of landing under Other.

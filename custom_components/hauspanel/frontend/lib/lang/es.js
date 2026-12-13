@@ -1,5 +1,9 @@
 // Spanish texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Solo para esta pantalla. Con Mosaicos o Panel, el MobilePanel mantiene la vista de móvil mientras la pantalla es pequeña y muestra el diseño elegido cuando es grande, así un móvil plegable cambia al abrirlo.",
+  printer_printing: "Imprimiendo",
+  printer_ready: "Lista",
+  intg_octoprint: "Ventana de impresora 3D para OctoPrint",
   media_in_n_rooms: "Suena en {n} habitaciones",
   media_all_players: "Todos los reproductores",
   sec_clip: "Clip",
@@ -413,7 +417,7 @@ set_tab_device: "Esta pantalla",
   side_panel: "Panel lateral",
   side_panel_hint: "Extras en la columna izquierda del diseño Panel. En Habitaciones muestra la lista de habitaciones.", side_tabs: "Pestañas en la barra lateral", side_tabs_hint: "Las pestañas pasan a la barra lateral y la barra inferior desaparece. En modo edición vuelve para ordenar.", side_hide_on: "Ocultar la barra lateral en", side_hide_on_hint: "En estas páginas el contenido ocupa todo el ancho, como Seguridad para cámaras grandes.",
   side_rooms: "Lista de habitaciones",
-  side_scenes_size: "Botones de escena", side_scenes_small: "Pequeños, dos por fila", side_scenes_big: "Grandes, uno por fila", side_cams_hint: "En directo, una debajo de otra en este orden. Toca una en el panel para verla a pantalla completa.", side_agenda_count: "Eventos mostrados", today_all: "Todos", air_lim_co2: "CO₂ desde", air_lim_humidity: "Humedad desde", air_lim_pm25: "PM2,5 desde", on_now_count: "Encendido ahora: entradas", side_agenda_days: "Hasta cuándo", side_agenda_hint: "Automático ajusta el número al resto de elementos. Si no caben, el panel se desplaza.",
+  side_scenes_size: "Botones de escena", side_scenes_small: "Pequeños, dos por fila", side_scenes_big: "Grandes, uno por fila", side_cams_hint: "En directo, una debajo de otra en este orden. Toca una en el panel para verla a pantalla completa.", side_agenda_count: "Eventos mostrados", side_todo_count: "Recordatorios mostrados", today_all: "Todos", air_lim_co2: "CO₂ desde", air_lim_humidity: "Humedad desde", air_lim_pm25: "PM2,5 desde", on_now_count: "Encendido ahora: entradas", side_agenda_days: "Hasta cuándo", side_agenda_hint: "Automático ajusta el número al resto de elementos. Si no caben, el panel se desplaza.",
   cameras_order_hint: "Arrastra las cámaras al orden que quieras; − oculta una.",
   tile_size: "Tamaño de los iconos",
   size_auto: "Llenar pantalla",

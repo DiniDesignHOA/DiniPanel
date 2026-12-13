@@ -1,5 +1,9 @@
 // French texts. Keys and {placeholders} as in English.
 export default {
+  layout_mobile_hint: "Seulement pour cet écran. Avec Tuiles ou Panneau, le MobilePanel garde la vue téléphone tant que l'écran est petit et affiche la disposition choisie dès qu'il est grand : un téléphone pliable change en s'ouvrant.",
+  printer_printing: "Impression",
+  printer_ready: "Prête",
+  intg_octoprint: "Fenêtre imprimante 3D pour OctoPrint",
   media_in_n_rooms: "Joue dans {n} pièces",
   media_all_players: "Tous les lecteurs",
   sec_clip: "Clip",
@@ -413,7 +417,7 @@ set_tab_device: "Cet écran",
   side_panel: "Panneau latéral",
   side_panel_hint: "Extras dans la colonne de gauche de la disposition Panneau. Dans Pièces, la liste des pièces s'affiche à la place.", side_tabs: "Onglets dans la barre latérale", side_tabs_hint: "Les onglets passent dans la barre latérale et la barre du bas disparaît. En mode édition, elle revient pour trier.", side_hide_on: "Masquer la barre latérale sur", side_hide_on_hint: "Sur ces pages, le contenu prend toute la largeur, comme Sécurité pour de grandes caméras.",
   side_rooms: "Liste des pièces",
-  side_scenes_size: "Boutons de scène", side_scenes_small: "Petits, deux par ligne", side_scenes_big: "Grands, un par ligne", side_cams_hint: "En direct, l'une sous l'autre dans cet ordre. Touche-en une dans le panneau pour la voir en plein écran.", side_agenda_count: "Événements affichés", today_all: "Tous", air_lim_co2: "CO₂ à partir de", air_lim_humidity: "Humidité à partir de", air_lim_pm25: "PM2,5 à partir de", on_now_count: "Allumé : entrées", side_agenda_days: "Jusqu'à", side_agenda_hint: "Automatique adapte le nombre aux autres éléments. S'il y en a trop, le panneau défile.",
+  side_scenes_size: "Boutons de scène", side_scenes_small: "Petits, deux par ligne", side_scenes_big: "Grands, un par ligne", side_cams_hint: "En direct, l'une sous l'autre dans cet ordre. Touche-en une dans le panneau pour la voir en plein écran.", side_agenda_count: "Événements affichés", side_todo_count: "Rappels affichés", today_all: "Tous", air_lim_co2: "CO₂ à partir de", air_lim_humidity: "Humidité à partir de", air_lim_pm25: "PM2,5 à partir de", on_now_count: "Allumé : entrées", side_agenda_days: "Jusqu'à", side_agenda_hint: "Automatique adapte le nombre aux autres éléments. S'il y en a trop, le panneau défile.",
   cameras_order_hint: "Glissez les caméras dans l'ordre voulu ; − en masque une.",
   tile_size: "Taille des tuiles",
   size_auto: "Remplir l'écran",

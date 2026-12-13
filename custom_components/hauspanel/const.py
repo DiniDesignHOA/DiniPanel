@@ -1,7 +1,7 @@
 """Constants for HausPanel."""
 
 DOMAIN = "hauspanel"
-VERSION = "1.39.0"
+VERSION = "1.40.0"
 PANEL_URL = "hauspanel"
 # The MobilePanel's internal name. It stays "iphonepanel" everywhere inside: the stored settings
 # (hauspanel.settings.iphonepanel and every user's own copy), the panel field of the websocket
