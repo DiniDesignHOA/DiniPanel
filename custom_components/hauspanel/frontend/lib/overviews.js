@@ -2,8 +2,8 @@
 // heat pump, then calm rows; shades as windows under the sun. Each has a "List" button to the classic view,
 // and Settings → Look can switch back to the classic popups altogether.
 import { ruleOff } from "./rules.js";
-import { h, icon, domainOf, slider, toggleSwitch, entityName, formatTime, sensorCelsius, climateCelsius, fmtState } from "./util.js";
-import { isOn, hideMatcher, roomClimate, shownAreas } from "./model.js";
+import { h, icon, domainOf, slider, toggleSwitch, entityName, formatTime, sensorCelsius, climateCelsius, fmtState, bindTapHold } from "./util.js";
+import { isOn, hideMatcher, roomClimate, shownAreas, isOutsideArea } from "./model.js";
 import { openClimateSheet } from "./catsheets.js";
 import { openSheet } from "./dialogs.js";
 import { hazardInfo, entityIcon, confirmFirst } from "./domains.js";
@@ -30,8 +30,7 @@ function listButton(onClick) {
   return b;
 }
 
-const OUTDOOR = /garten|garden|einfahrt|drive|terrasse|terrace|hof|yard|outdoor|außen|aussen|pool/i;
-const isOutside = (a) => !a || /outdoor|outside|garten|garden/i.test(a.floor?.floor_id || "") || OUTDOOR.test(`${a.id} ${a.name}`);
+const isOutside = isOutsideArea;
 
 // ---------------------------------------------------------------- shared
 
@@ -480,73 +479,110 @@ function openSmoke(ctx, ids) {
 
 // ---------------------------------------------------------------- light
 
+/**
+ * The numbers on top of the light overview (#Licht-Popup C, 14.12.): lamps on, rooms with a lamp on, average
+ * brightness of the lamps that are on (a lamp without brightness counts as 100 %).
+ */
+export function lightSummary(hass, rooms) {
+  const pct = (st) => (st?.attributes?.brightness != null ? Math.round((st.attributes.brightness / 255) * 100) : 100);
+  const on = rooms.flatMap((r) => r.ids).filter((id) => isOn(hass.states[id]));
+  return {
+    on: on.length,
+    rooms: rooms.filter((r) => r.ids.some((id) => isOn(hass.states[id]))).length,
+    avg: on.length ? Math.round(on.reduce((a, id) => a + pct(hass.states[id]), 0) / on.length) : 0,
+  };
+}
+
+/**
+ * Every room with its lamps as chips (variant C of notes/mockups/licht-popup.html, picked by the owner on
+ * 14.12.): three small numbers on top instead of the big ring, the filter and "All off" in one bar with room
+ * to breathe, then each room with a switch for all of it and a chip per lamp. A tap on a chip switches that
+ * lamp, holding it opens its details, a tap on the room's name its lamps with dimmers. Wide, two columns.
+ */
 export function openLightOverview(ctx, lights, openClassic, byRoom) {
-  const sheet = openSheet(ctx, { title: t("cat_light"), subtitle: "", cls: "appliance ov-light", duo: { page: true, hero: ".hp-ov-hero > .hp-pr-dial" }, actions: listButton(() => { sheet.close(); openClassic(); }) });
+  const sheet = openSheet(ctx, { title: t("cat_light"), subtitle: "", cls: "appliance ov-light ov-light-c", duo: { page: true },
+    actions: listButton(() => { sheet.close(); openClassic(); }) });
   const all = lights();
   const pct = (st) => (isOn(st) ? (st.attributes.brightness != null ? Math.round((st.attributes.brightness / 255) * 100) : 100) : 0);
-  // Room by room as Home counts them (byRoom), else by each light's own room.
+  // Room by room as Home counts them (byRoom), else by each light's own room; rooms with a lamp on first.
   const rooms = (byRoom ? byRoom() : ctx.model.areas.map((a) => ({ a, ids: all.filter((id) => ctx.model.areaOf[id] === a.id) }))).filter((r) => r.ids.length)
     .sort((x, y) => (y.ids.some((id) => isOn(ctx.hass.states[id])) - x.ids.some((id) => isOn(ctx.hass.states[id]))));
   let onlyOn = rooms.some((r) => r.ids.some((id) => isOn(ctx.hass.states[id])));
 
-  const hr = hero("warm");
-  const count = h("b");
-  hr.mid.append(count, h("small", {}, t("ov_lamps_on")));
-  const chips = h("div", { class: "hp-modes hp-pk-chips hp-ov-chips" });
+  const num = (cls) => { const b = h("b"); const s = h("span"); return { el: h("div", { class: `hp-lc-num ${cls}` }, b, s), b, s }; };
+  const nOn = num("warm");
+  const nRooms = num("");
+  const nAvg = num("");
+  nOn.s.textContent = t("lc_lamps_on");
+  nRooms.s.textContent = t("lc_rooms");
+  nAvg.s.textContent = t("lc_avg");
+  const strip = h("div", { class: "hp-lc-strip" }, nOn.el, nRooms.el, nAvg.el);
+
+  const chips = h("div", { class: "hp-modes hp-pk-chips hp-lc-filter" });
   const cOn = h("button", { class: "hp-chip" }, t("ov_only_on"));
-  const cAll = h("button", { class: "hp-chip" }, t("ov_all_rooms"));
+  const cAll = h("button", { class: "hp-chip" }, t("lc_all"));
   cOn.addEventListener("click", () => { onlyOn = true; draw(ctx.hass); });
   cAll.addEventListener("click", () => { onlyOn = false; draw(ctx.hass); });
   chips.append(cOn, cAll);
-  const list = h("div", { class: "hp-ov-list-rows" });
-  const rows = rooms.map((r) => {
-    const el = row({ ic: "mdi:lightbulb-group-outline", onClick: () => openRoomLights(ctx, r) });
+  const offAll = h("button", { class: "hp-lc-off" }, icon("mdi:power"), h("span", {}, t("lc_all_off")));
+  offAll.addEventListener("click", () => ctx.hass.callService("light", "turn_off", { entity_id: all }));
+  const bar = h("div", { class: "hp-lc-bar" }, chips, offAll);
+
+  const list = h("div", { class: "hp-lc-rooms" });
+  const empty = h("div", { class: "hp-qempty" }, t("no_lights_on"));
+  const blocks = rooms.map((r) => {
+    const name = h("button", { class: "hp-lc-name" }, h("b", {}, r.a.name), icon("mdi:chevron-right"));
+    name.addEventListener("click", () => openRoomLights(ctx, r));
+    const count = h("small", { class: "hp-lc-count" });
     const sw = toggleSwitch(false, () => {
       const any = r.ids.some((id) => isOn(ctx.hass.states[id]));
       ctx.hass.callService("light", any ? "turn_off" : "turn_on", { entity_id: r.ids });
     });
-    const bar = slider({ value: 0, cls: "hp-ov-bri", label: t("brightness"), onChange: (v) => {
-      if (v <= 0) ctx.hass.callService("light", "turn_off", { entity_id: r.ids });
-      else ctx.hass.callService("light", "turn_on", { entity_id: r.ids.filter((id) => isOn(ctx.hass.states[id])).length ? r.ids.filter((id) => isOn(ctx.hass.states[id])) : r.ids, brightness_pct: v });
-    } });
-    el.right.append(sw);
-    el.append(bar);
+    const lamps = r.ids.map((id) => {
+      const ic = icon("mdi:lightbulb-outline");
+      const val = h("em");
+      const chip = h("button", { class: "hp-lc-lamp" }, ic, h("span", {}, entityName(ctx.hass, id, r.a.name)), val);
+      bindTapHold(chip, {
+        tap: () => { if (confirmFirst(ctx, id)) ctx.hass.callService("light", "toggle", { entity_id: id }); },
+        hold: () => ctx.openDetails(id),
+      });
+      chip.upd = (hs) => {
+        const st = hs.states[id];
+        const on = isOn(st);
+        chip.classList.toggle("on", on);
+        chip.classList.toggle("gone", !st || st.state === "unavailable");
+        ic.icon = entityIcon(hs, st) || (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline");
+        val.textContent = on && st.attributes.brightness != null ? `${pct(st)} %` : "";
+      };
+      return chip;
+    });
+    const el = h("div", { class: "hp-lc-room" }, h("div", { class: "hp-lc-top" }, name, count, sw), h("div", { class: "hp-lc-lamps" }, ...lamps));
     el.upd = (hs) => {
-      const on = r.ids.filter((id) => isOn(hs.states[id]));
-      const avg = on.length ? Math.round(on.reduce((a, id) => a + pct(hs.states[id]), 0) / on.length) : 0;
-      el.name.textContent = r.a.name;
-      el.sub.textContent = on.length ? `${r.ids.length > 1 ? t("ov_n_of_m", { n: on.length, m: r.ids.length }) : t("on")} · ${avg} %` : r.ids.length > 1 ? t("ov_n_lamps", { n: r.ids.length }) : t("off");
-      el.classList.toggle("lit", on.length > 0);
-      el.icEl.icon = on.length ? "mdi:lightbulb-group" : "mdi:lightbulb-group-outline";
-      sw.classList.toggle("on", on.length > 0);
-      bar.update(avg);
-      bar.hidden = !on.length;
-      el.hidden = onlyOn && !on.length;
+      const on = r.ids.filter((id) => isOn(hs.states[id])).length;
+      count.textContent = r.ids.length > 1 ? t("ov_n_of_m", { n: on, m: r.ids.length }) : on ? t("on") : t("off");
+      sw.classList.toggle("on", on > 0);
+      el.classList.toggle("lit", on > 0);
+      lamps.forEach((c) => c.upd(hs));
+      el.hidden = onlyOn && !on;
     };
     return el;
   });
-  list.append(...rows);
-  const offAll = btn("mdi:power", t("all_lights_off_btn"), "primary");
-  offAll.addEventListener("click", () => ctx.hass.callService("light", "turn_off", { entity_id: all }));
-  const foot = h("div", { class: "hp-sheet-actions hp-app-foot" }, offAll);
-  sheet.body.append(hr.el, chips, list, foot);
+  list.append(...blocks, empty);
+  sheet.body.append(strip, bar, list);
 
   const draw = (hs) => {
+    const sum = lightSummary(hs, rooms);
+    // Nothing on any more: show every room, the filter would leave an empty page.
+    if (!sum.on && onlyOn) onlyOn = false;
     cOn.classList.toggle("active", onlyOn);
     cAll.classList.toggle("active", !onlyOn);
-    rows.forEach((r) => r.upd(hs));
-    const on = all.filter((id) => isOn(hs.states[id]));
-    const roomsOn = rooms.filter((r) => r.ids.some((id) => isOn(hs.states[id]))).length;
-    const avg = on.length ? Math.round(on.reduce((a, id) => a + pct(hs.states[id]), 0) / on.length) : 0;
-    hr.rg.set(on.length ? avg : 0);
-    hr.el.classList.toggle("dark", !on.length);
-    count.textContent = String(on.length);
-    hr.status.textContent = on.length ? t("on") : t("all_off");
-    hr.status.dataset.phase = on.length ? "run" : "";
-    hr.title.textContent = on.length ? t("ov_lights_sub", { n: on.length, r: roomsOn }) : t("no_lights_on");
-    hr.sub.textContent = on.length ? t("ov_avg_bri", { n: avg }) : "";
-    offAll.hidden = !on.length;
-    if (!on.length && onlyOn) { onlyOn = false; rows.forEach((r) => r.upd(hs)); cOn.classList.remove("active"); cAll.classList.add("active"); }
+    nOn.b.textContent = String(sum.on);
+    nRooms.b.textContent = String(sum.rooms);
+    nAvg.b.textContent = sum.on ? `${sum.avg} %` : "–";
+    nOn.el.classList.toggle("warm", sum.on > 0);
+    offAll.hidden = !sum.on;
+    blocks.forEach((b) => b.upd(hs));
+    empty.hidden = blocks.some((b) => !b.hidden);
   };
   draw(ctx.hass);
   sheet.updaters.push(draw);
@@ -617,15 +653,22 @@ function openRoomLights(ctx, r) {
   const rows = r.ids.map((id) => {
     const sw = toggleSwitch(isOn(ctx.hass.states[id]), () => { if (confirmFirst(ctx, id)) ctx.hass.callService("light", "toggle", { entity_id: id }); });
     const sub = h("small");
-    const el = h("div", { class: "hp-qrow", role: "button", tabindex: "0" }, h("span", { class: "hp-qrow-ic" }, icon("mdi:lightbulb-outline")),
-      h("div", { class: "hp-qrow-text" }, h("b", {}, entityName(ctx.hass, id, r.a.name)), sub), sw);
-    el.addEventListener("click", (e) => { if (!e.target.closest(".hp-toggle")) ctx.openDetails(id); });
+    // A dimmer under each lamp that can dim (the light overview's rooms have no slider of their own since variant C).
+    const dims = (ctx.hass.states[id]?.attributes.supported_color_modes || []).some((m) => m !== "onoff");
+    const bar = dims ? slider({ value: 0, cls: "hp-ov-bri", label: t("brightness"), onChange: (v) => {
+      if (v <= 0 && !confirmFirst(ctx, id)) return;
+      ctx.hass.callService("light", v <= 0 ? "turn_off" : "turn_on", { entity_id: id, ...(v > 0 ? { brightness_pct: v } : {}) });
+    } }) : null;
+    const el = h("div", { class: "hp-qrow hp-lc-qrow", role: "button", tabindex: "0" }, h("span", { class: "hp-qrow-ic" }, icon("mdi:lightbulb-outline")),
+      h("div", { class: "hp-qrow-text" }, h("b", {}, entityName(ctx.hass, id, r.a.name)), sub), sw, ...(bar ? [bar] : []));
+    el.addEventListener("click", (e) => { if (!e.target.closest(".hp-toggle, .hp-slider")) ctx.openDetails(id); });
     el.upd = (hs) => {
       const st = hs.states[id];
       const b = st?.attributes.brightness;
       sub.textContent = withSince(ctx, id, isOn(st) ? (b ? `${Math.round((b / 255) * 100)} %` : t("on")) : t("off"), st, since);
       el.classList.toggle("on", isOn(st));
       sw.classList.toggle("on", isOn(st));
+      if (bar) { bar.update(b != null ? Math.round((b / 255) * 100) : isOn(st) ? 100 : 0); bar.hidden = !isOn(st); }
     };
     return el;
   });

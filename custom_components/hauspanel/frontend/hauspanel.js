@@ -988,7 +988,8 @@ class HausPanelElement extends HTMLElement {
     const edit = h("button", { class: `hp-icon-btn hp-ph-edit ${this.editing ? "on" : ""}`, "aria-label": this.editing ? t("done") : t("edit"),
       onclick: () => this.toggleEdit() }, icon(this.editing ? "mdi:check" : "mdi:pencil-outline"));
     const gear = h("button", { class: "hp-icon-btn settings", "aria-label": t("settings"), onclick: () => this.openSettings() }, icon("mdi:cog-outline"));
-    const bar = h("div", { class: "hp-ph-bar" }, left, h("div", { class: "hp-ph-right" }, this._weatherPill, ...(showChangeButtons(this) ? [edit, gear] : [])));
+    // Calendar and reminders like on the tablet (A267, #170), behind the same switches.
+    const bar = h("div", { class: "hp-ph-bar" }, left, h("div", { class: "hp-ph-right" }, this._weatherPill, this.agendaButtons(), ...(showChangeButtons(this) ? [edit, gear] : [])));
 
     this._clock = h("div", { class: "hp-clock" });
     // The clock can be switched off for small screens (A250, #177); it keeps ticking for the date.

@@ -32,6 +32,9 @@ const KEYED = {
 };
 
 /** The sensors and buttons of a robot's device: { slot: entity_id }, by key first, English endings as before. */
+/** Home Assistant's own name for a suction level, like "Max plus" for max_plus (A270); the raw value without it. */
+export const fanLabel = (hass, st, f) => (st && hass?.formatEntityAttributeValue?.(st, "fan_speed", f)) || f;
+
 export function vacuumSlots(hass, dev) {
   const out = {};
   for (const e of Object.values(hass.entities || {})) {
@@ -120,7 +123,7 @@ export function openVacuum(ctx, entityId) {
   const fans = h("div", { class: "hp-modes hp-pk-chips" });
   const fanList = st.attributes.fan_speed_list || [];
   const fanBtns = fanList.map((f) => {
-    const b = h("button", { class: "hp-chip" }, f);
+    const b = h("button", { class: "hp-chip" }, fanLabel(ctx.hass, st, f));
     b.addEventListener("click", () => ctx.hass.callService("vacuum", "set_fan_speed", { entity_id: entityId, fan_speed: f }));
     fans.append(b);
     return b;
@@ -221,7 +224,7 @@ export function openVacuum(ctx, entityId) {
     sArea.set(ar != null && ar < 1000 ? `${fmt(hs, ar)} m²` : "–");
     const tm = durationMin(hs, s.time) ?? a["vacuum.cleaning_time"] ?? a["vacuum_extend.cleaning_time"];
     sTime.set(tm != null && tm < 600 ? `${Math.round(tm)} min` : "–");
-    sFan.set(a.fan_speed || "–");
+    sFan.set(a.fan_speed ? fanLabel(ctx.hass, ctx.hass.states[entityId], a.fan_speed) : "–");
     fanBtns.forEach((fb, i) => fb.classList.toggle("active", fanList[i] === a.fan_speed));
     for (const r of pickRows) r.update(hs);
     const list = [];

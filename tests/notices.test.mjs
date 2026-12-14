@@ -109,3 +109,20 @@ test("A197: a humidity sensor hidden under Settings → Hiding sets off no air h
   const r = airRooms(hass, undefined, { entities: ["sensor.terrace_humidity", "sensor.bath_humidity"] });
   assert.deepEqual(r.map((x) => [x.area, x.humidity]), [["bath", 75]]);
 });
+
+test("A268: a helper notice carries the tick unless it is set to show only; other domains never do", async () => {
+  const { noticeClears } = await import(LIB + "notices.js");
+  assert.equal(noticeClears("input_boolean.mail", { id: "input_boolean.mail" }), true, "default as before");
+  assert.equal(noticeClears("input_boolean.mail", undefined), true);
+  assert.equal(noticeClears("input_boolean.mail", { id: "input_boolean.mail", check: false }), false, "show only");
+  assert.equal(noticeClears("binary_sensor.mail", { id: "binary_sensor.mail", check: false }), false);
+  assert.equal(noticeClears("binary_sensor.mail", { id: "binary_sensor.mail" }), false);
+});
+
+test("A267: the phone header and the tablet header both carry the calendar and reminders buttons", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../custom_components/hauspanel/frontend/hauspanel.js", import.meta.url), "utf8");
+  const body = (name) => src.slice(src.indexOf(`  ${name}() {`), src.indexOf("\n  }\n", src.indexOf(`  ${name}() {`)));
+  assert.match(body("_renderHeader"), /this\.agendaButtons\(\)/);
+  assert.match(body("_renderPhoneHeader"), /this\.agendaButtons\(\)/);
+});

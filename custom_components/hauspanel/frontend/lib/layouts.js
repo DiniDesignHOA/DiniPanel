@@ -7,7 +7,7 @@ import { ruleOff } from "./rules.js";
 import { h, icon, formatNumber, formatTime, formatDate, bindTapHold, domainOf, entityName, isUnavailable, memo, climateCelsius, fmtState } from "./util.js";
 import { windowsOf, windowState, windowAjar, windowIcon } from "./windows.js";
 import { roomDoors, doorsOpen } from "./doors.js";
-import { isOn, roomPresence, camerasOf, presenceSkip, roomHasContent, dedupeGroups, countedLights, trackedOf, roomClimateTemp, cardPicture, shownAreas, homeRoomKeys, roomHidden, hideMatcher } from "./model.js";
+import { isOn, roomPresence, camerasOf, presenceSkip, roomHasContent, dedupeGroups, countedLights, trackedOf, roomClimateTemp, cardPicture, shownAreas, homeRoomKeys, roomHidden, hideMatcher, isOutsideArea } from "./model.js";
 import { createTile, createSeparator, createScenePill } from "./tile.js";
 import { MEDIA, entityIcon, stateText, isShade, confirmFirst } from "./domains.js";
 import { watchSepRows, watchFavCols } from "./fit.js";
@@ -610,7 +610,10 @@ export function climateSummary(ctx, hass, climates) {
     const name = a?.name || t("other");
     if (!rooms.includes(name)) rooms.push(name);
   }
-  const temps = shownAreas(m, ctx.settings.s).map((a) => roomTempNum(hass, a, ctx.settings.s.roomClimate?.[a.id])).filter((v) => { const c = climateCelsius(hass, v); return c != null && c > -25 && c < 60; });
+  // The same rooms as the climate popup (A271): none outside, and never the sensor picked for the weather.
+  const s = ctx.settings.s;
+  const temps = shownAreas(m, s).filter((a) => !isOutsideArea(a))
+    .map((a) => roomTempNum(hass, s.weatherTemp && a.temperature === s.weatherTemp ? { ...a, temperature: null } : a, s.roomClimate?.[a.id])).filter((v) => { const c = climateCelsius(hass, v); return c != null && c > -25 && c < 60; });
   const range = temps.length ? `${formatNumber(hass, Math.min(...temps), 0)}–${formatNumber(hass, Math.max(...temps), 0)}°` : "";
   return { heating: heatingIds.length, cooling: climates.filter((id) => act(id) === "cooling").length, rooms, range };
 }

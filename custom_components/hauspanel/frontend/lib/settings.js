@@ -34,7 +34,7 @@ import { fuelStations, fuelPrefs, FUEL_KINDS, FUEL_LABEL } from "./fuel.js";
 import { openDiagnostics } from "./diagnostics.js";
 import { lockMode, choosePin } from "./editlock.js";
 import { xmasPrefs, xmasDevices, xmasEnabled, openXmasEdit, openChristmas, openXmasIntro, seasonStart, seasonEnd } from "./christmas.js";
-import { modeIds, openModesEdit } from "./modes.js";
+import { allModeIds, openModesEdit } from "./modes.js";
 import { parcelsHaveOwners } from "./parcels.js";
 import { tempSensors } from "./weather.js";
 import { CAL_COLORS, haCalColor, TODAY_MAX } from "./agenda.js";
@@ -1095,7 +1095,7 @@ export function openSettings(ctx) {
           }),
         // Modes: the chip only shows once switches or helpers are picked, so the picker sits right here.
         (() => {
-          const picked = modeIds(s);
+          const picked = allModeIds(s);
           const pick = h("button", { class: "hp-btn ghost" }, icon("mdi:playlist-edit"), t("modes_pick"));
           pick.addEventListener("click", () => openModesEdit(ctx, draw));
           return row(h("span", {}, icon("mdi:toggle-switch-variant"), " ", t("modes")),

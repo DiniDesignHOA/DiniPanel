@@ -49,7 +49,7 @@ export function openSolar(ctx) {
   const svg = svgEl("svg", { viewBox: "0 0 340 150", preserveAspectRatio: "none", class: "hp-sol-svg" });
   const defs = svgEl("defs");
   const gr = svgEl("linearGradient", { id: "hpSolFill", x1: 0, y1: 0, x2: 0, y2: 1 });
-  gr.append(svgEl("stop", { offset: 0, "stop-color": "#ffd166", "stop-opacity": ".75" }), svgEl("stop", { offset: 1, "stop-color": "#ffb347", "stop-opacity": "0" }));
+  gr.append(svgEl("stop", { offset: 0, style: "stop-color: var(--hp-c-solar, #ffd166)", "stop-opacity": ".75" }), svgEl("stop", { offset: 1, "stop-color": "#ffb347", "stop-opacity": "0" }));
   defs.append(gr);
   svg.append(defs, svgEl("path", { d: "M10 140 Q170 -10 330 140", class: "arc" }));
   const yest = svgEl("path", { class: "yest" });

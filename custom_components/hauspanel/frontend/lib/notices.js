@@ -326,12 +326,18 @@ function hazardBattPill(ctx, item) {
   return el;
 }
 
+/**
+ * Whether a notice's pill carries the tick that clears it (A268, #162): only a helper switch, and not when its
+ * entry says show only (check: false). Show only uses the helper's own icon from Home Assistant.
+ */
+export const noticeClears = (id, entry) => domainOf(id) === "input_boolean" && entry?.check !== false;
+
 /** One notice as a pill: tap opens the details, a weather warning its own text; a helper switch is cleared with its icon. */
 function noticePill(ctx, id) {
   const ic = icon("mdi:bell-outline");
   const name = h("b", {});
   const sub = h("small", {});
-  const clear = domainOf(id) === "input_boolean";
+  const clear = noticeClears(id, (ctx.settings?.s?.notices || []).find((n) => n.id === id));
   const lead = clear ? h("button", { class: "hp-onpill-ic", "aria-label": t("notice_done"), title: t("notice_done") }, ic) : h("span", { class: "hp-onpill-ic" }, ic);
   const el = h("div", { class: "hp-onpill notice on", role: "button", tabindex: "0", dataset: { key: id } }, lead, h("div", { class: "hp-onpill-text" }, name, sub));
   const room = ctx.model.areaById.get(ctx.model.areaOf[id])?.name;
@@ -502,7 +508,17 @@ export function noticesSection(ctx, S, draw, state, { section, row }) {
     remove.addEventListener("click", () => change((all) => all.filter((x) => x.id !== n.id)));
     const options = st.attributes.options;
     let control;
-    if (isOnOff(n.id)) {
+    if (domainOf(n.id) === "input_boolean") {
+      // A helper is cleared with the tick on its pill, or only shown (A268).
+      control = h("select", { class: "hp-select", "aria-label": t("notice_when_on") },
+        h("option", { value: "tick", selected: n.check !== false }, t("notice_tick")),
+        h("option", { value: "show", selected: n.check === false }, t("notice_show_only")));
+      control.addEventListener("change", () => change((all) => all.map((x) => {
+        if (x.id !== n.id) return x;
+        const { check, ...rest } = x;
+        return control.value === "show" ? { ...rest, check: false } : rest;
+      })));
+    } else if (isOnOff(n.id)) {
       control = h("span", { class: "hp-muted small" }, t("notice_when_on"));
     } else if (Array.isArray(options) && options.length) {
       control = h("select", { class: "hp-select" }, h("option", { value: "" }, t("notice_pick")),

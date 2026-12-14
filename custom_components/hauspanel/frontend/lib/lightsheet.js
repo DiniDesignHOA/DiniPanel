@@ -7,8 +7,11 @@
 // the special popups that keep their dark design until they get their own light look (A257): a sheet with the class
 // keep-dark (set in openSheet). Dark mode is never touched: every new rule needs data-theme="light".
 
-/** The sheets that stay dark in light mode for now (A256), as the class their openSheet call gives them. */
-export const KEEP_DARK = ["weather", "energyflow", "solar", "heatpump", "wallbox", "car", "pool", "vacuum", "xmas", "xmas-intro", "baby", "player", "camera"];
+/**
+ * The sheets that stay dark in light mode, as the class their openSheet call gives them. Since A257 only the
+ * camera and the big player: both are pictures from edge to edge.
+ */
+export const KEEP_DARK = ["player", "camera"];
 
 /** Rules that draw on pictures or graphics keep their colours: their first class starts like one of these. */
 const PICTURE = /^\.(hp-(cam|vis-|player-art|rc-|browse-thumb|wx-|pool|sol-|app-(glass|bubble|tumble)|pr-(media|badge)|ov-sun|photo|saver|nv|camfull|wfx|bg-|roomcard|ph-room|dots|dot\b|cat\b|cat-|sumcard|onpill|root))|\.has-art\b/;

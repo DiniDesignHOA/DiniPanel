@@ -248,3 +248,12 @@ test("A149: nothing switches on a tap until it is set, one tile at a time (#97)"
   assert.equal(tapSwitches(set, "light.ceiling"), true);
   assert.equal(tapSwitches(set, "light.lamp"), false, "the setting is per tile");
 });
+
+test("Light overview (variant C, 14.12.): lamps on, rooms with a lamp on, average brightness of the lamps that are on", async () => {
+  const { lightSummary } = await import(LIB + "overviews.js");
+  const st = (state, b) => ({ state, attributes: b == null ? {} : { brightness: b } });
+  const hass = fakeHass({ states: { "light.a": st("on", 255), "light.b": st("on", 128), "light.c": st("off"), "light.d": st("on"), "light.e": st("off") } });
+  const rooms = [{ a: { name: "Wohnzimmer" }, ids: ["light.a", "light.b", "light.c"] }, { a: { name: "Büro" }, ids: ["light.d"] }, { a: { name: "Flur" }, ids: ["light.e"] }];
+  assert.deepEqual(lightSummary(hass, rooms), { on: 3, rooms: 2, avg: 83 });
+  assert.deepEqual(lightSummary(fakeHass({ states: {} }), rooms), { on: 0, rooms: 0, avg: 0 });
+});

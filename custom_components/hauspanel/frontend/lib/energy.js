@@ -4,7 +4,7 @@ import { h, icon, formatNumber, formatDate, startOfDay, addDays, firstWeekday } 
 import { t } from "./i18n.js";
 import { waterSources, waterPricePerLitre, toLitres, litresText, openWater } from "./water.js";
 import { meterReadings, readingText, readingLabel, openMeters } from "./meters.js";
-import { batteryKey, batterySoc, socText } from "./battery.js";
+import { batteryKey, batterySoc, socText, batterySources, batteryName } from "./battery.js";
 import { livePower, flowGraphic } from "./energyflow.js";
 
 const RANGES = ["day", "week", "month", "year"];
@@ -608,7 +608,23 @@ export function liveTiles(src, prefs) {
   }
   src.solar.forEach((s) => { if (s.stat_rate) items.push({ kind: "solar", ic: "mdi:solar-power-variant-outline", solar: s, id: s.stat_rate }); });
   for (const m of src.meters.slice(1)) if (m.rate) items.push({ kind: "meter", ic: "mdi:heat-pump-outline", name: m.name, id: m.rate });
+  // Each battery with a power sensor (A269, #140): how much it charges or gives and how full it is.
+  const batts = batterySources(prefs);
+  batts.forEach((b) => { if (b.rate) items.push({ kind: "battery", ic: "mdi:home-battery-outline", battery: b, several: batts.length > 1, id: b.rate }); });
   return items;
+}
+
+/**
+ * What a battery tile says (A269): the direction (negative is charging, as in livePower), the power without its
+ * sign, and the charge level when one is known. Returns { dir, w } with dir a text key and w in W, or null.
+ */
+export function batteryNow(hass, id) {
+  const st = hass?.states?.[id];
+  const v = Number(st?.state);
+  if (!st || !Number.isFinite(v)) return null;
+  const unit = st.attributes?.unit_of_measurement;
+  const w = unit === "kW" ? v * 1000 : unit === "MW" ? v * 1e6 : v;
+  return { dir: Math.abs(w) < 1 ? "ef_batt_idle" : w < 0 ? "ef_batt_charging" : "ef_batt_giving", w: Math.abs(w) };
 }
 
 function liveRow(ctx, src) {
@@ -616,18 +632,31 @@ function liveRow(ctx, src) {
     ...it,
     label: it.kind === "solar"
       ? solarName(ctx.hass, { energy: it.solar.stat_energy_from, rate: it.solar.stat_rate, name: it.solar.name }, src.solar.length > 1)
-      : it.kind === "meter" ? it.name : t(it.label),
+      : it.kind === "meter" ? it.name : it.kind === "battery" ? batteryName(ctx.hass, it.battery, it.several) : t(it.label),
   }));
   if (!items.length) return null;
   const row = h("div", { class: "hp-en-now" });
   const els = items.map((it) => {
     const val = h("b", {});
-    const el = h("div", { class: `hp-en-now-item ${it.kind === "solar" ? "solar" : ""}` }, icon(it.ic), h("div", {}, h("small", {}, it.label), val));
+    const lab = h("small", {}, it.label);
+    const el = h("div", { class: `hp-en-now-item ${it.kind === "solar" ? "solar" : it.kind === "battery" ? "battery" : ""}` }, icon(it.ic), h("div", {}, lab, val));
     el.val = val;
+    el.lab = lab;
     row.append(el);
     return el;
   });
   row.update = (hass) => items.forEach((it, i) => {
+    if (it.kind === "battery") {
+      // Battery: charging or giving and the charge level under its name, the power without its sign.
+      const now = batteryNow(hass, it.id);
+      const soc = batterySoc(hass, ctx.energyPrefs)?.parts.find((p) => p.key === it.battery.key);
+      const lab = [now ? t(now.dir) : it.label, soc ? socText(hass, soc.pct) : null].filter(Boolean).join(" · ");
+      const txt = now ? watts(ctx, { state: String(now.w), attributes: { unit_of_measurement: "W" } }) : "–";
+      if (els[i].lab.textContent !== lab) els[i].lab.textContent = lab;
+      if (els[i].val.textContent !== txt) els[i].val.textContent = txt;
+      els[i].classList.toggle("active", !!now && now.w >= 1);
+      return;
+    }
     // The house adds up grid, solar and battery like the energy chip.
     const w = it.kind === "house" ? livePower(hass, ctx.energyPrefs, it.rate).house : null;
     const st = it.kind === "house" ? (w == null ? null : { state: String(w), attributes: { unit_of_measurement: "W" } }) : hass.states[it.id];

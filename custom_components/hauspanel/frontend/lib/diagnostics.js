@@ -30,7 +30,8 @@ export function diagnosticsText(info) {
   const ver = [info.screen && `on this screen ${info.screen}`, v.running && `Home Assistant runs ${v.running}`, v.installed && v.installed !== v.running && `installed ${v.installed} (restart needed)`]
     .filter(Boolean).join(", ");
   return [
-    `HausPanel: ${ver || "unknown"}`,
+    // No colon right after the first word (A272): iOS reads "HausPanel:" as a link scheme and pastes a link.
+    `HausPanel ${ver || "version unknown"}`,
     `Home Assistant: ${info.ha || "unknown"}`,
     `Panel: ${info.panel}, layout ${info.layout}${info.tileSize ? `, tile size ${info.tileSize}` : ""}${info.lite ? ", lite" : ""}`,
     `Settings: ${info.personal ? "own (personal)" : "shared"}`,

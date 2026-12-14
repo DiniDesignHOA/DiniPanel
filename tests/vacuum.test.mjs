@@ -96,3 +96,13 @@ test("A258: Dreame and Ecovacs get their cleaning mode and water as chips, by th
   assert.deepEqual(vacuumSelects(hass, "c"), ["select.deebot_wassermenge", "select.deebot_arbeitsmodus"].reverse());
   assert.deepEqual(vacuumSelects(hass, "x"), [], "an id alone is not enough");
 });
+
+test("A270: suction levels carry Home Assistant's name, the raw value without one", async () => {
+  const { fanLabel } = await import(LIB + "vacuum.js");
+  const st = { entity_id: "vacuum.robo", state: "docked", attributes: { fan_speed: "max_plus" } };
+  const names = { max_plus: "Max plus", quiet: "Quiet" };
+  const hass = { formatEntityAttributeValue: (s, attr, v) => (attr === "fan_speed" ? names[v] : undefined) };
+  assert.equal(fanLabel(hass, st, "max_plus"), "Max plus");
+  assert.equal(fanLabel(hass, st, "turbo"), "turbo", "no name for this level");
+  assert.equal(fanLabel({}, st, "max_plus"), "max_plus", "an older Home Assistant without the helper");
+});

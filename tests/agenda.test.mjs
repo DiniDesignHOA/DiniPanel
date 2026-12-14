@@ -38,3 +38,37 @@ test("A247: a week on the water and energy pages starts on that day", () => {
   assert.equal(periodStart("week", thu, 6).getDate(), 5, "Saturday 5 Dec");
   assert.equal(periodStart("week", thu).getDate(), 7, "as before without a day");
 });
+
+test("A265: the week around a day, for Monday, Sunday and Saturday as first day, across month and year", async () => {
+  const { weekRange, dayKey } = await import(LIB + "agenda.js");
+  const keys = (r) => [dayKey(r.start), dayKey(r.end), r.days.length];
+  // Thursday 31 Dec 2026
+  const d = new Date(2026, 11, 31, 15, 30);
+  assert.deepEqual(keys(weekRange(d, 1)), ["2026-12-28", "2027-01-04", 7], "Monday");
+  assert.deepEqual(keys(weekRange(d, 0)), ["2026-12-27", "2027-01-03", 7], "Sunday");
+  assert.deepEqual(keys(weekRange(d, 6)), ["2026-12-26", "2027-01-02", 7], "Saturday");
+  // The first day itself starts its own week; month change inside the week.
+  assert.equal(dayKey(weekRange(new Date(2026, 10, 30), 1).start), "2026-11-30");
+  assert.equal(dayKey(weekRange(new Date(2026, 11, 6), 1).start), "2026-11-30", "Sunday 6 Dec belongs to the week of Monday 30 Nov");
+});
+
+test("A266: what a calendar allows and the fields for creating, changing and deleting an event", async () => {
+  const { calFeatures, createEventData, updateEventMsg, deleteEventMsg } = await import(LIB + "agenda.js");
+  assert.deepEqual(calFeatures({ attributes: { supported_features: 7 } }), { add: true, del: true, edit: true });
+  assert.deepEqual(calFeatures({ attributes: { supported_features: 1 } }), { add: true, del: false, edit: false });
+  assert.deepEqual(calFeatures({ attributes: {} }), { add: false, del: false, edit: false });
+  // All day, 24 to 26 Dec: the end is the day after.
+  assert.deepEqual(createEventData({ summary: " Trip ", allDay: true, start: new Date(2026, 11, 24), last: new Date(2026, 11, 26), location: "", description: " " }),
+    { summary: "Trip", start_date: "2026-12-24", end_date: "2026-12-27" });
+  assert.deepEqual(createEventData({ summary: "Dentist", allDay: false, start: new Date(2026, 11, 24, 9, 0), last: new Date(2026, 11, 24, 9, 45), location: "Town" }),
+    { summary: "Dentist", start_date_time: "2026-12-24 09:00:00", end_date_time: "2026-12-24 09:45:00", location: "Town" });
+  // An end before the start: one hour.
+  assert.equal(createEventData({ summary: "x", allDay: false, start: new Date(2026, 0, 1, 10, 0), last: new Date(2026, 0, 1, 9, 0) }).end_date_time, "2026-01-01 11:00:00");
+  const ev = { uid: "abc", recurrenceId: "20261224" };
+  const m = updateEventMsg("calendar.family", ev, { summary: "Trip", allDay: true, start: new Date(2026, 11, 24), last: new Date(2026, 11, 24) });
+  assert.deepEqual(m, { type: "calendar/event/update", entity_id: "calendar.family", uid: "abc", recurrence_id: "20261224",
+    event: { summary: "Trip", dtstart: "2026-12-24", dtend: "2026-12-25", location: "", description: "" } });
+  assert.equal(updateEventMsg("calendar.family", { uid: "x" }, { summary: "a", allDay: false, start: new Date(2026, 0, 2, 8, 0), last: new Date(2026, 0, 2, 9, 30) }).event.dtend, "2026-01-02T09:30:00");
+  assert.deepEqual(deleteEventMsg("calendar.family", { uid: "abc" }), { type: "calendar/event/delete", entity_id: "calendar.family", uid: "abc" });
+  assert.equal(deleteEventMsg("calendar.family", ev).recurrence_id, "20261224", "only this one of a series");
+});

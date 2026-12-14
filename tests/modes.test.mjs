@@ -78,3 +78,38 @@ test("dropdown helpers are modes too: never 'on', the chip shows their option (#
   assert.equal(modesText(hass, modesSummary(hass, ["input_select.house_mode", "input_boolean.guest"])), "Guest mode");
   assert.ok(isDropdown("select.x") && !isDropdown("switch.x"));
 });
+
+test("A264: which field a date and time helper needs, its value and the fields for set_datetime", async () => {
+  const { datetimeKind, datetimeValue, datetimeService } = await import(LIB + "modes.js");
+  const both = { state: "2026-12-20 08:30:00", attributes: { has_date: true, has_time: true } };
+  const date = { state: "2026-12-20", attributes: { has_date: true, has_time: false } };
+  const time = { state: "08:30:00", attributes: { has_date: false, has_time: true } };
+  assert.deepEqual([datetimeKind(both), datetimeKind(date), datetimeKind(time)], ["datetime-local", "date", "time"]);
+  assert.deepEqual([datetimeValue(both), datetimeValue(date), datetimeValue(time)], ["2026-12-20T08:30", "2026-12-20", "08:30"]);
+  assert.equal(datetimeValue({ state: "unknown", attributes: { has_date: true } }), "");
+  assert.deepEqual(datetimeService(both, "2026-12-24T18:00"), { datetime: "2026-12-24 18:00:00" });
+  assert.deepEqual(datetimeService(date, "2026-12-24"), { date: "2026-12-24" });
+  assert.deepEqual(datetimeService(time, "07:15"), { time: "07:15:00" });
+  assert.equal(datetimeService(both, ""), null);
+  assert.equal(datetimeService(date, "24.12.2026"), null);
+});
+
+test("A264: a date helper never counts as on, and helpers under a mode are not counted twice", async () => {
+  const { modeIds, allModeIds, modeKids, kidsShown, modesSummary: sum } = await import(LIB + "modes.js");
+  const s = {
+    modes: ["input_boolean.holiday", "input_datetime.leave", "input_datetime.back", "input_boolean.guest", "sensor.nope"],
+    modeKids: { "input_boolean.holiday": ["input_datetime.leave", "input_datetime.back", "input_datetime.ghost"], "input_datetime.leave": ["input_boolean.guest"] },
+  };
+  assert.deepEqual(allModeIds(s), ["input_boolean.holiday", "input_datetime.leave", "input_datetime.back", "input_boolean.guest"]);
+  assert.deepEqual(modeKids(s), { "input_boolean.holiday": ["input_datetime.leave", "input_datetime.back"] }, "only picked kids, only under a switch");
+  assert.deepEqual(modeIds(s), ["input_boolean.holiday", "input_boolean.guest"]);
+  const hs = fakeHass({ states: {
+    "input_boolean.holiday": { state: "on", attributes: {} },
+    "input_datetime.leave": { state: "2026-12-20 08:00:00", attributes: { has_date: true, has_time: true } },
+    "input_boolean.guest": { state: "off", attributes: {} },
+  } });
+  assert.deepEqual(sum(hs, allModeIds(s)).on, ["input_boolean.holiday"], "a date is never on");
+  assert.equal(kidsShown(true, false), true, "mode on");
+  assert.equal(kidsShown(false, false), false, "mode off, folded");
+  assert.equal(kidsShown(false, true), true, "opened with the arrow");
+});

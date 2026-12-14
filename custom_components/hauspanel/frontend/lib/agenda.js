@@ -1,6 +1,7 @@
 // Family calendar and reminders: counts by the clock, month view, reminders sheet, Today card.
 import { h, icon, sameDay, startOfDay, addDays, formatTime, formatDate, firstWeekday } from "./util.js";
 import { openSheet } from "./dialogs.js";
+import { btn, twoTap } from "./popkit.js";
 import { t } from "./i18n.js";
 
 export const CAL_COLORS = ["#ffb547", "#5ac8fa", "#ff6b8b", "#7bd88f", "#b48cff", "#ff8f4d", "#4dd4c6", "#f5d547"];
@@ -126,7 +127,9 @@ export class Agenda {
             const s = parseCalDate(ev.start);
             const e = parseCalDate(ev.end);
             if (!s) continue;
-            out.push({ cal, summary: ev.summary || "", location: ev.location, start: s.date, end: e?.date || s.date, allDay: s.allDay });
+            // uid and recurrence_id to change or delete it later (A266); description to show it in the window.
+            out.push({ cal, summary: ev.summary || "", location: ev.location, description: ev.description, uid: ev.uid, recurrenceId: ev.recurrence_id,
+              rrule: ev.rrule, start: s.date, end: e?.date || s.date, allDay: s.allDay });
           }
         } catch (err) {
           console.warn("HausPanel: calendar", cal, err);
@@ -198,12 +201,144 @@ export class Agenda {
   }
 }
 
-function eventRow(ctx, ev) {
+function eventRow(ctx, ev, onTap) {
   const hass = ctx.hass;
   const time = ev.allDay ? t("all_day") : `${formatTime(hass, ev.start)} – ${formatTime(hass, ev.end)}`;
-  return h("div", { class: "hp-ev" },
+  const el = h("div", { class: `hp-ev${onTap ? " tap" : ""}`, ...(onTap ? { role: "button", tabindex: "0" } : {}) },
     h("span", { class: "hp-ev-dot", style: { background: ctx.agenda.color(ev.cal) } }),
     h("div", { class: "hp-ev-text" }, h("div", { class: "hp-ev-title" }, ev.summary), h("small", {}, [time, ev.location].filter(Boolean).join(" · "))));
+  if (onTap) el.addEventListener("click", (e) => { e.stopPropagation(); onTap(ev); });
+  return el;
+}
+
+// ---------------------------------------------------------------- week view and events (A265, A266, #174)
+
+/** The week that holds `date`, starting on `firstDay` (0 Sunday … 6 Saturday): { start, end (exclusive), days }. */
+export function weekRange(date, firstDay = 1) {
+  const d = startOfDay(date);
+  const start = addDays(d, -((d.getDay() - firstDay + 7) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return { start, end: addDays(start, 7), days };
+}
+
+/** What a calendar lets HausPanel do, from its supported_features: add (1), delete (2), change (4). */
+export function calFeatures(st) {
+  const f = Number(st?.attributes?.supported_features) || 0;
+  return { add: !!(f & 1), del: !!(f & 2), edit: !!(f & 4) };
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+/** A day as Home Assistant wants it: "2026-12-24", in local time. */
+export const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localStamp = (d) => `${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+const isoLocal = (d) => `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+
+/**
+ * The fields for calendar.create_event (A266). All day: start_date and end_date, the end one day after the last
+ * day (Home Assistant counts it exclusive); else start_date_time and end_date_time. Empty texts are left out.
+ * `last` is the last day for all-day events, the end time otherwise.
+ */
+export function createEventData({ summary, allDay, start, last, location, description }) {
+  const out = { summary: String(summary || "").trim() };
+  if (allDay) Object.assign(out, { start_date: dayKey(start), end_date: dayKey(addDays(startOfDay(last < start ? start : last), 1)) });
+  else Object.assign(out, { start_date_time: localStamp(start), end_date_time: localStamp(last > start ? last : new Date(start.getTime() + 3600000)) });
+  if (location?.trim()) out.location = location.trim();
+  if (description?.trim()) out.description = description.trim();
+  return out;
+}
+
+/**
+ * The websocket message to change an event (calendar/event/update): only this event, also in a series
+ * (recurrence_id). The same rules for the dates as createEventData.
+ */
+export function updateEventMsg(calId, ev, fields) {
+  const d = createEventData(fields);
+  const event = { summary: d.summary,
+    dtstart: fields.allDay ? d.start_date : isoLocal(fields.start),
+    dtend: fields.allDay ? d.end_date : isoLocal(new Date(d.end_date_time.replace(" ", "T"))),
+    location: d.location || "", description: d.description || "" };
+  return { type: "calendar/event/update", entity_id: calId, uid: ev.uid, ...(ev.recurrenceId ? { recurrence_id: ev.recurrenceId } : {}), event };
+}
+
+/** The websocket message to delete an event; in a series only this one. */
+export const deleteEventMsg = (calId, ev) => ({ type: "calendar/event/delete", entity_id: calId, uid: ev.uid, ...(ev.recurrenceId ? { recurrence_id: ev.recurrenceId } : {}) });
+
+/**
+ * The window to add or change an event. ev: the event to change, or null for a new one on `day`.
+ * onDone: called after saving or deleting, to load the calendar again.
+ */
+function openEventEditor(ctx, { ev = null, day = new Date(), onDone = () => {} } = {}) {
+  const hass = ctx.hass;
+  const cals = ctx.agenda.calendars();
+  const canAdd = cals.filter((c) => calFeatures(hass.states[c]).add);
+  const feats = ev ? calFeatures(hass.states[ev.cal]) : { add: true, edit: true, del: false };
+  const editable = !ev || feats.edit;
+  const sheet = openSheet(ctx, { title: ev ? (editable ? t("cal_edit_event") : ev.summary) : t("cal_new_event"), subtitle: t("calendar"), cls: "tall" });
+  const start0 = ev ? ev.start : (() => { const d = startOfDay(day); d.setHours(new Date().getHours() + 1); return d; })();
+  // An all-day event ends the day before its exclusive end.
+  const last0 = ev ? (ev.allDay ? addDays(ev.end, -1) : ev.end) : new Date(start0.getTime() + 3600000);
+  let allDay = ev ? ev.allDay : false;
+
+  const title = h("input", { class: "hp-input", placeholder: t("cal_title"), value: ev?.summary || "" });
+  const calSel = h("select", { class: "hp-select" }, ...(ev ? [ev.cal] : canAdd).map((c) => h("option", { value: c, selected: ev?.cal === c }, hass.states[c]?.attributes.friendly_name || c)));
+  if (ev) calSel.disabled = true;
+  const allBtn = h("button", { class: "hp-chip" }, t("all_day"));
+  const from = h("input", { class: "hp-input" });
+  const to = h("input", { class: "hp-input" });
+  const setKind = () => {
+    const keepS = from.value;
+    const keepE = to.value;
+    from.type = to.type = allDay ? "date" : "datetime-local";
+    allBtn.classList.toggle("active", allDay);
+    // Carry the day over when switching, the time comes back as it was.
+    const sDay = keepS ? keepS.slice(0, 10) : dayKey(start0);
+    const eDay = keepE ? keepE.slice(0, 10) : dayKey(last0);
+    from.value = allDay ? sDay : `${sDay}T${keepS.slice(11, 16) || `${pad(start0.getHours())}:${pad(start0.getMinutes())}`}`;
+    to.value = allDay ? eDay : `${eDay}T${keepE.slice(11, 16) || `${pad(last0.getHours())}:${pad(last0.getMinutes())}`}`;
+  };
+  setKind();
+  allBtn.addEventListener("click", () => { allDay = !allDay; setKind(); });
+  const loc = h("input", { class: "hp-input", placeholder: t("cal_location"), value: ev?.location || "" });
+  const desc = h("textarea", { class: "hp-input hp-ev-desc", placeholder: t("cal_description"), rows: 3 }, ev?.description || "");
+  const err = h("div", { class: "hp-muted small hp-ev-err" });
+  const parse = (v) => (allDay ? (() => { const [y, m, d] = v.split("-").map(Number); return new Date(y, m - 1, d); })() : new Date(v));
+  const fields = () => ({ summary: title.value, allDay, start: parse(from.value), last: parse(to.value), location: loc.value, description: desc.value });
+
+  const label = (txt, el) => h("label", { class: "hp-ev-field" }, h("small", {}, txt), el);
+  const form = h("div", { class: "hp-ev-form" }, title, ...(ev ? [] : [label(t("calendar"), calSel)]), h("div", { class: "hp-ev-allday" }, allBtn),
+    label(t("cal_from"), from), label(t("cal_to"), to), loc, desc, err);
+  if (!editable) [title, from, to, loc, desc, allBtn].forEach((x) => { x.disabled = true; });
+  const save = btn("mdi:check", t("save"), "primary");
+  save.addEventListener("click", async () => {
+    const f = fields();
+    if (!f.summary.trim()) { err.textContent = t("cal_need_title"); title.focus(); return; }
+    if (Number.isNaN(f.start.getTime()) || Number.isNaN(f.last.getTime())) { err.textContent = t("cal_need_time"); return; }
+    save.disabled = true;
+    try {
+      if (ev) await hass.callWS(updateEventMsg(ev.cal, ev, f));
+      else await hass.callService("calendar", "create_event", { entity_id: calSel.value, ...createEventData(f) });
+      sheet.close();
+      ctx.agenda._refreshSoon?.();
+      onDone();
+    } catch (e) {
+      save.disabled = false;
+      err.textContent = e?.message || String(e);
+    }
+  });
+  const del = ev && feats.del ? btn("mdi:delete-outline", t("remove"), "danger") : null;
+  if (del) twoTap(del, async () => {
+    try {
+      await hass.callWS(deleteEventMsg(ev.cal, ev));
+      sheet.close();
+      ctx.agenda._refreshSoon?.();
+      onDone();
+    } catch (e) {
+      err.textContent = e?.message || String(e);
+    }
+  });
+  sheet.body.append(form, h("div", { class: "hp-sheet-actions" }, ...(del ? [del] : []), ...(editable ? [save] : [])));
+  if (!ev) setTimeout(() => title.focus(), 50);
+  return sheet;
 }
 
 function itemRow(ctx, item, onDone) {
@@ -226,7 +361,9 @@ function itemRow(ctx, item, onDone) {
   return row;
 }
 
-/** Full-screen month with the agenda of the chosen day. */
+const VIEW_KEY = "hauspanel.calView";
+
+/** Full-screen month (or week, A265) with the agenda of the chosen day. */
 export function openCalendar(ctx) {
   const hass = ctx.hass;
   let month = new Date();
@@ -241,15 +378,54 @@ export function openCalendar(ctx) {
   const next = h("button", { class: "hp-round ghost", "aria-label": t("next") }, icon("mdi:chevron-right"));
   const todayBtn = h("button", { class: "hp-chip" }, t("today"));
   const firstDay = firstWeekday(hass);
+  // Month or week (A265), kept per screen.
+  let view = (() => { try { return localStorage.getItem(VIEW_KEY) === "week" ? "week" : "month"; } catch { return "month"; } })();
+  // The chips sit in the head on a wide screen, above the calendar on a narrow one (only CSS decides).
+  const viewChips = (cls) => {
+    const m = h("button", { class: "hp-chip", dataset: { v: "month" } }, t("cal_month"));
+    const w = h("button", { class: "hp-chip", dataset: { v: "week" } }, t("cal_week"));
+    m.addEventListener("click", () => setView("month"));
+    w.addEventListener("click", () => setView("week"));
+    return h("div", { class: `hp-modes hp-pk-chips hp-cal-views ${cls}` }, m, w);
+  };
+  const views = viewChips("head");
+  const viewsBody = viewChips("body");
+  const week = h("div", { class: "hp-week" });
+  const layout = h("div", { class: "hp-cal-layout" }, grid, dayList);
+  const canAdd = () => ctx.agenda.calendars().some((c) => calFeatures(hass.states[c]).add);
+  const canTouch = (e) => { const f = calFeatures(hass.states[e.cal]); return !!e.uid && (f.edit || f.del); };
+  const reload = () => load();
+  const tapEvent = (e) => (canTouch(e) ? openEventEditor(ctx, { ev: e, onDone: reload }) : null);
+  const addOn = (day) => openEventEditor(ctx, { day, onDone: reload });
+  const plusBtn = (day) => {
+    const b = h("button", { class: "hp-round ghost small hp-cal-add", "aria-label": t("cal_new_event") }, icon("mdi:plus"));
+    b.addEventListener("click", (e) => { e.stopPropagation(); addOn(day); });
+    return b;
+  };
+  let weekStart = weekRange(new Date(), firstDay).start;
+  const drawWeek = () => {
+    const r = weekRange(weekStart, firstDay);
+    title.textContent = `${formatDate(hass, r.start, { day: "numeric", month: "short" })} – ${formatDate(hass, addDays(r.end, -1), { day: "numeric", month: "short" })}`;
+    week.replaceChildren(...r.days.map((day) => {
+      const evs = events.filter((e) => sameDay(e.start, day) || (e.start < day && e.end > day));
+      return h("div", { class: `hp-wk-day ${sameDay(day, new Date()) ? "today" : ""}` },
+        h("div", { class: "hp-wk-head" }, h("small", {}, formatDate(hass, day, { weekday: "short" })), h("b", {}, String(day.getDate())), ...(canAdd() ? [plusBtn(day)] : [])),
+        h("div", { class: "hp-wk-evs" }, ...(evs.length ? evs.map((e) => eventRow(ctx, e, canTouch(e) ? tapEvent : null)) : [h("div", { class: "hp-wk-free" }, "–")])));
+    }));
+  };
 
   const drawDay = () => {
     dayList.replaceChildren(
-      h("div", { class: "hp-day-head" }, formatDate(hass, selected, { weekday: "long", day: "numeric", month: "long" })));
+      h("div", { class: "hp-day-head" }, h("span", {}, formatDate(hass, selected, { weekday: "long", day: "numeric", month: "long" })), ...(canAdd() ? [plusBtn(selected)] : [])));
     const list = events.filter((e) => sameDay(e.start, selected) || (e.start < selected && e.end > selected));
     if (!list.length) dayList.append(h("div", { class: "hp-empty" }, t("no_events")));
-    list.forEach((e) => dayList.append(eventRow(ctx, e)));
+    list.forEach((e) => dayList.append(eventRow(ctx, e, canTouch(e) ? tapEvent : null)));
   };
   const draw = () => {
+    for (const b of [...views.children, ...viewsBody.children]) b.classList.toggle("active", b.dataset.v === view);
+    layout.hidden = view !== "month";
+    week.hidden = view !== "week";
+    if (view === "week") { drawWeek(); return; }
     title.textContent = formatDate(hass, month, { month: "long", year: "numeric" });
     grid.replaceChildren();
     const base = new Date(2024, 0, 1 + ((firstDay + 6) % 7)); // the week starts here: Monday, Sunday or another day
@@ -271,21 +447,52 @@ export function openCalendar(ctx) {
     }
     drawDay();
   };
+  let loadNo = 0;
   const load = async () => {
-    const offset = (month.getDay() - firstDay + 7) % 7;
-    const start = addDays(month, -offset);
-    events = await ctx.agenda.fetchEvents(start, addDays(start, 42));
+    const no = ++loadNo;
+    let start;
+    let end;
+    if (view === "week") ({ start, end } = weekRange(weekStart, firstDay));
+    else {
+      start = addDays(month, -((month.getDay() - firstDay + 7) % 7));
+      end = addDays(start, 42);
+    }
+    const got = await ctx.agenda.fetchEvents(start, end);
+    // Only the last one counts when someone taps through quickly.
+    if (no !== loadNo) return;
+    events = got;
     draw();
   };
-  prev.addEventListener("click", () => { month = new Date(month.getFullYear(), month.getMonth() - 1, 1); load(); });
-  next.addEventListener("click", () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); load(); });
-  todayBtn.addEventListener("click", () => { month = new Date(); month.setDate(1); month = startOfDay(month); selected = startOfDay(new Date()); load(); });
-  const sheet = openSheet(ctx, { title: t("calendar"), cls: "full", actions: h("div", { class: "hp-month-nav" }, todayBtn, prev, title, next) });
+  prev.addEventListener("click", () => {
+    if (view === "week") weekStart = addDays(weekStart, -7);
+    else month = new Date(month.getFullYear(), month.getMonth() - 1, 1);
+    load();
+  });
+  next.addEventListener("click", () => {
+    if (view === "week") weekStart = addDays(weekStart, 7);
+    else month = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+    load();
+  });
+  todayBtn.addEventListener("click", () => {
+    month = new Date(); month.setDate(1); month = startOfDay(month); selected = startOfDay(new Date());
+    weekStart = weekRange(new Date(), firstDay).start;
+    load();
+  });
+  const setView = (v) => {
+    if (v === view) return;
+    view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ }
+    // The week of the chosen day, the month of the shown week.
+    if (v === "week") weekStart = weekRange(selected, firstDay).start;
+    else { month = new Date(weekStart.getFullYear(), weekStart.getMonth(), 1); }
+    load();
+  };
+  const sheet = openSheet(ctx, { title: t("calendar"), cls: "full", actions: h("div", { class: "hp-month-nav" }, views, todayBtn, prev, title, next) });
   if (!ctx.agenda.calendars().length) {
     sheet.body.append(h("div", { class: "hp-empty" }, t("no_calendars")));
     return;
   }
-  sheet.body.append(h("div", { class: "hp-cal-layout" }, grid, dayList));
+  sheet.body.append(viewsBody, layout, week);
   draw();
   load();
 }

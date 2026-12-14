@@ -31,5 +31,6 @@ test("A256: the whole stylesheet: every new rule needs light mode, pictures and 
   for (const r of rules) assert.match(r, /data-theme="light"/);
   assert.doesNotMatch(css, /\.hp-cam|\.hp-wx-|\.hp-player-art|has-art|\.hp-app-glass/);
   assert.ok(css.includes(".hp-sheet:not(.keep-dark)) .hp-qrow-text small"));
-  assert.ok(KEEP_DARK.includes("weather") && KEEP_DARK.includes("player") && KEEP_DARK.includes("camera"));
+  // A257: only the camera and the big player stay dark; the special popups follow light mode.
+  assert.deepEqual(KEEP_DARK, ["player", "camera"]);
 });

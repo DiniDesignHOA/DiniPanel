@@ -942,3 +942,18 @@ test("A248: On now shows the room first and the name below; a name that holds th
   assert.deepEqual(onLabel("kitchen ceiling", "Kitchen"), { top: "kitchen ceiling", sub: "" });
   assert.deepEqual(onLabel("Lamp", null), { top: "Lamp", sub: "" });
 });
+
+test("A271: the climate chip and card leave outdoor rooms and the weather sensor out", async () => {
+  const { climateSummary } = await import(LIB + "layouts.js");
+  const temp = (v) => ({ state: String(v), attributes: { device_class: "temperature", unit_of_measurement: "°C" } });
+  const hass = fakeHass({
+    areas: { living: { area_id: "living", name: "Living" }, bed: { area_id: "bed", name: "Bed" }, garden: { area_id: "garden", name: "Garden" }, hall: { area_id: "hall", name: "Hall" } },
+    entities: { "sensor.t_living": { area_id: "living" }, "sensor.t_bed": { area_id: "bed" }, "sensor.t_garden": { area_id: "garden" }, "sensor.t_hall": { area_id: "hall" } },
+    states: { "sensor.t_living": temp(19), "sensor.t_bed": temp(22), "sensor.t_garden": temp(5), "sensor.t_hall": temp(2) },
+  });
+  const model = buildModel(hass, {});
+  let c = climateSummary({ model, settings: { s: { weatherTemp: "sensor.t_hall" } } }, hass, []);
+  assert.equal(c.range, "19–22°", "no garden, no weather sensor");
+  c = climateSummary({ model, settings: { s: {} } }, hass, []);
+  assert.equal(c.range, "2–22°", "an indoor sensor counts when it is not the weather's");
+});

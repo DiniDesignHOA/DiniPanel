@@ -158,6 +158,13 @@ export const OUTSIDE = /au(ß|ss)en|outdoor|outside|exterior/i;
 // Not a lookbehind: Safari parses those only from 16.4, and an iPad left on iPadOS 15
 // would fail to read this file at all, which takes the whole panel down with it.
 const WINTER_GARDEN = /winter[ _-]?(?:garten|garden)/gi;
+/**
+ * Rooms outside the house as the climate popup leaves them out (moved here from overviews.js for A271, so
+ * the climate chip and card count the same rooms): by the floor's id or by the room's id and name.
+ */
+const OUTSIDE_AREA = /garten|garden|einfahrt|drive|terrasse|terrace|hof|yard|outdoor|außen|aussen|pool/i;
+export const isOutsideArea = (a) => !a || /outdoor|outside|garten|garden/i.test(a.floor?.floor_id || "") || OUTSIDE_AREA.test(`${a.id} ${a.name}`);
+
 const OUTDOOR_ROOM = /garten|garden|terrasse|terrace|patio|balkon|balcony|einfahrt|driveway|hof|yard|outdoor|au(ß|ss)en|pool|carport/i;
 const PREFERRED = /heizung|thermostat|raum|room|zimmer|klima|wandthermostat|bwth|climate/i;
 

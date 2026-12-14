@@ -28,6 +28,11 @@ export function duoSheet(ctx, api, backdrop, opts = {}) {
   if ([...OUT].some((c) => sheet.classList.contains(c))) return null;
   const box = h("div", { class: "duo-hero" });
   let step = 0;
+  let clear = false; // see setClear below
+  // The tall head (X on top, title at the bottom, as high as the status bar) only where the page reaches up
+  // next to the status bar or carries its picture up there. A page with little in it that fits below the
+  // status bar keeps the head of a window, else a gap the height of the status bar sat above its title.
+  const syncHead = () => head.classList.toggle("duo-head", step >= 2 || (step === 1 && !clear));
   let hero = null; // the moved picture
   let mark = null; // where it came from
   let from = null; // the element it came from
@@ -43,7 +48,7 @@ export function duoSheet(ctx, api, backdrop, opts = {}) {
     if (s === step) return;
     step = s;
     backdrop.classList.toggle("duo-page", s >= 1);
-    head.classList.toggle("duo-head", s >= 1);
+    syncHead();
     opts.onStep?.(s);
   };
   const unhide = () => body.querySelectorAll(".duo-hidden").forEach((el) => el.classList.remove("duo-hidden"));
@@ -92,11 +97,11 @@ export function duoSheet(ctx, api, backdrop, opts = {}) {
     head.classList.toggle("duo-hero-on", !away);
   };
   // A page that fits below the status bar stays below it, without the gap for it in the head (duo-clear).
-  let clear = false;
   const setClear = (c) => {
     if (c === clear) return;
     clear = c;
     backdrop.classList.toggle("duo-clear", c);
+    syncHead();
   };
   const reset = () => {
     putBack();

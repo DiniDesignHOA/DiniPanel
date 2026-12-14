@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.41.0
+
+- **Light popup** (*Light chip*): three small numbers on top instead of the big ring, the filter and *All off* in one bar, and every room with its lamps as chips: a tap switches a lamp, holding it opens its details, a tap on the room's name shows its lamps with a dimmer each. Two columns where there is room.
+- **iPhone Duo**: a popup page with little in it, like the light popup with one lamp on, keeps the header of a window instead of a tall one with a gap above its title.
+- **Robot vacuum popup**: suction power and its chips show Home Assistant's name for each level, like Max plus, instead of the raw value.
+- **Climate chip and card**: the temperature span leaves outdoor rooms and the outside sensor out, like the climate popup.
+- **Info for a bug report** (*Settings → System*): pasted from an iPhone it stays plain text instead of turning into a link.
+- **Phone layout and MobilePanel**: the calendar and reminders buttons show in the header too, like on the tablet, and follow the same switches (*Settings → Home → Header*).
+- **Notices** (*Settings → Home → Notices*): a helper can be shown only, without the tick to clear it, and then uses its own icon from Home Assistant.
+- **Energy page**: the live row at the top shows the battery too, with its power and charge level, next to house, grid and solar.
+- **Modes** (*Settings → Home → Status chips*): date and time helpers can be modes too, and helpers can sit under a mode, folded away until that mode is on or you open them.
+- **Calendar**: a week view next to the month, switched with the chips at the top and kept per screen.
+- **Calendar**: add an event on the chosen day with the plus button, and edit or delete one where the calendar allows it in Home Assistant.
+- **Light popups**: weather, energy, solar, heat pump, wallbox, car, pool, robot vacuum, Christmas and the baby monitor follow light mode too, with line colours a little stronger so they read on white.
+
 ## 1.40.0
 
 - **Coming up in the sidebar** (*Settings → Layout & tiles → Sidebar*): events can go up to all, reminders get the same choice, and a tap on a reminder opens the reminders instead of the calendar.
