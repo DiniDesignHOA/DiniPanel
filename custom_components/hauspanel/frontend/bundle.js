@@ -9300,7 +9300,7 @@ function openWallbox(ctx, dev) {
   const sFull = stat("mdi:clock-check-outline", t("wb_full"));
   const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sPow, sSess, sRange, sFull);
   const hints = h("div", { class: "hp-app-hints" });
-  const modeLabel = h("div", { class: "hp-group-label" }, t("wb_mode"));
+  const modeLabel2 = h("div", { class: "hp-group-label" }, t("wb_mode"));
   const modeBox = h("div", { class: "hp-modes hp-pk-chips hp-wb-modes" });
   let modeSig = null;
   const paintModes = (hs) => {
@@ -9319,7 +9319,7 @@ function openWallbox(ctx, dev) {
     }
     for (const b of modeBox.children) b.disabled = !list;
     modeBox.hidden = !modeBox.children.length;
-    modeLabel.hidden = modeBox.hidden;
+    modeLabel2.hidden = modeBox.hidden;
   };
   const limit = s.vlimit ? stepRow(ctx, s.vlimit, t("wb_limit"), "%") : null;
   const amps = s.amps ? stepRow(ctx, s.amps, t("wb_current"), "A") : null;
@@ -9341,7 +9341,7 @@ function openWallbox(ctx, dev) {
     h("div", { class: "hp-wb-head" }, status, line),
     stats,
     hints,
-    ...s.usemode ? [modeLabel, modeBox] : [],
+    ...s.usemode ? [modeLabel2, modeBox] : [],
     ...limit ? [limit.label, limit.row] : [],
     ...amps ? [amps.label, amps.row] : [],
     h("div", { class: "hp-sheet-actions hp-app-foot" }, ...chargeB ? [chargeB] : [], more)
@@ -10875,6 +10875,124 @@ init_meals();
 init_util();
 init_dialogs();
 
+// custom_components/hauspanel/frontend/lib/vacuumrooms.js
+init_util();
+var MODES = {
+  "Sweeping": "Nur saugen",
+  "Mopping": "Nur wischen",
+  "Sweeping and mopping": "Saugen + Wischen",
+  "Mopping after sweeping": "Saugen, dann wischen"
+};
+var modeLabel = (o) => MODES[o] || o;
+function roomList(attrs, cfg = {}, all = false) {
+  const maps = attrs?.rooms && typeof attrs.rooms === "object" ? attrs.rooms : {};
+  const list = maps[attrs?.selected_map] || Object.values(maps)[0] || [];
+  const hidden = new Set(cfg.hidden || []);
+  return list.filter((r) => r && r.id != null && (all || !hidden.has(r.id))).map((r) => ({ id: r.id, name: (cfg.names || {})[r.id] || r.name || `Raum ${r.id}`, original: r.name, icon: r.icon || "mdi:home-outline", hidden: hidden.has(r.id) }));
+}
+function roomState(attrs, id) {
+  const has = (v) => Array.isArray(v) && v.includes(id);
+  if (attrs?.current_segment === id && attrs?.running) return "active";
+  if (has(attrs?.completed_segments)) return "done";
+  if (has(attrs?.active_segments)) return "queued";
+  return "";
+}
+var picked = /* @__PURE__ */ new Set();
+function roomsBox(ctx, vac) {
+  const box = h("div", { class: "hp-card hp-vacrooms" });
+  const grid = h("div", { class: "hp-vacrooms-grid" });
+  const modes = h("div", { class: "hp-seg hp-vacrooms-modes" });
+  const sum2 = h("div", { class: "hp-vacrooms-sum" });
+  const start = h("button", { class: "hp-chip hp-vacrooms-start" }, icon("mdi:play"), "Starten");
+  let repeats = 1;
+  const rep = h("button", { class: "hp-chip", "aria-label": "Durchg\xE4nge" });
+  rep.addEventListener("click", () => {
+    repeats = repeats % 3 + 1;
+    draw(ctx.hass);
+  });
+  const cfg = () => ctx.settings.s.vacuumRooms || {};
+  const modeSel = findEntity(ctx.hass, vac, ["cleaning_mode"]);
+  start.addEventListener("click", async () => {
+    if (!picked.size) return;
+    const segments = [...picked];
+    try {
+      await ctx.hass.callService("dreame_vacuum", "vacuum_clean_segment", { entity_id: vac, segments, repeats });
+      picked.clear();
+      draw(ctx.hass);
+    } catch (e) {
+      sum2.textContent = `Start nicht m\xF6glich: ${e.message || e}`;
+    }
+  });
+  function draw(hass) {
+    const attrs = hass.states[vac]?.attributes;
+    const rooms = roomList(attrs, cfg(), ctx.editing);
+    const hiddenN = roomList(attrs, cfg(), true).filter((r) => r.hidden).length;
+    for (const id of [...picked]) if (!rooms.some((r) => r.id === id)) picked.delete(id);
+    grid.replaceChildren(...rooms.map((r) => {
+      const st2 = roomState(attrs, r.id);
+      const b = h(
+        "button",
+        { class: `hp-vacroom ${picked.has(r.id) ? "sel" : ""} ${st2} ${r.hidden ? "off" : ""}`, dataset: { id: String(r.id) } },
+        icon(r.icon),
+        h("span", {}, r.name),
+        st2 === "active" ? h("small", {}, "saugt gerade") : st2 === "done" ? h("small", {}, "fertig") : null
+      );
+      b.addEventListener("click", async () => {
+        if (ctx.editing) {
+          const name = await ctx.prompt("Raumname", r.name);
+          if (name === null) return;
+          ctx.settings.update((x) => {
+            const c = x.vacuumRooms ||= {};
+            c.names = { ...c.names || {} };
+            if (name.trim() && name.trim() !== r.original) c.names[r.id] = name.trim();
+            else delete c.names[r.id];
+          });
+          return;
+        }
+        if (picked.has(r.id)) picked.delete(r.id);
+        else picked.add(r.id);
+        draw(ctx.hass);
+      });
+      if (ctx.editing) {
+        const m = h("span", { class: "hp-edit-minus" + (r.hidden ? " plus" : ""), role: "button", "aria-label": r.hidden ? "Einblenden" : "Ausblenden" }, icon(r.hidden ? "mdi:plus" : "mdi:minus"));
+        m.addEventListener("pointerdown", (e) => e.stopPropagation());
+        m.addEventListener("click", (e) => {
+          e.stopPropagation();
+          ctx.settings.update((x) => {
+            const c = x.vacuumRooms ||= {};
+            const set = new Set(c.hidden || []);
+            if (set.has(r.id)) set.delete(r.id);
+            else set.add(r.id);
+            c.hidden = [...set];
+          });
+        });
+        b.append(m);
+      }
+      return b;
+    }));
+    const st = modeSel && hass.states[modeSel];
+    const options = st?.attributes?.options || [];
+    modes.hidden = !options.length;
+    modes.replaceChildren(...options.map((o) => {
+      const b = h("button", { class: st.state === o ? "active" : "" }, modeLabel(o));
+      b.addEventListener("click", () => hass.callService("select", "select_option", { entity_id: modeSel, option: o }));
+      return b;
+    }));
+    rep.replaceChildren(icon("mdi:repeat"), `${repeats}\xD7`);
+    const n = picked.size;
+    sum2.textContent = n ? `${n} ${n === 1 ? "Raum" : "R\xE4ume"} ausgew\xE4hlt` : rooms.length ? "Tippe die R\xE4ume an, die geputzt werden sollen." : "Keine R\xE4ume gefunden.";
+    start.disabled = !n || !hass.services?.dreame_vacuum?.vacuum_clean_segment;
+    box.hidden = !rooms.length && !ctx.editing;
+    box.querySelector(".hp-vacrooms-restore")?.remove();
+    if (ctx.editing && hiddenN) box.append(h("small", { class: "hp-muted hp-vacrooms-restore" }, `${hiddenN} ausgeblendet (grau, mit + wieder einblenden)`));
+  }
+  box.append(h("div", { class: "hp-label" }, "Putzen"), grid, sum2, modes, h("div", { class: "hp-vacrooms-actions" }, rep, start));
+  box.update = draw;
+  draw(ctx.hass);
+  ctx.live.push(box);
+  return box;
+}
+
 // custom_components/hauspanel/frontend/lib/vacuumpage.js
 init_util();
 var vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
@@ -11028,6 +11146,19 @@ function vacuumPage(ctx, cards) {
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
   const root = h("div", { class: "hp-vacpage" });
   const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
+  const pct = Math.min(100, Math.max(30, Number(ctx.settings.s.vacuumMapSize) || 100));
+  mapBox.style.width = `${pct}%`;
+  const resize = (d) => ctx.settings.update((x) => {
+    x.vacuumMapSize = Math.min(100, Math.max(30, pct + d));
+  });
+  const sizeBar = h(
+    "div",
+    { class: "hp-vacpage-size" },
+    h("span", {}, "Kartengr\xF6\xDFe"),
+    h("button", { class: "hp-round ghost small", "aria-label": "Kleiner", onclick: () => resize(-10) }, icon("mdi:minus")),
+    h("b", {}, `${pct} %`),
+    h("button", { class: "hp-round ghost small", "aria-label": "Gr\xF6\xDFer", onclick: () => resize(10) }, icon("mdi:plus"))
+  );
   const status = h("div", { class: "hp-vacpage-status" });
   const battery = h("div", { class: "hp-vacpage-battery" });
   const wear = h("div", { class: "hp-vacpage-wear" });
@@ -11048,7 +11179,7 @@ function vacuumPage(ctx, cards) {
     ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
   );
-  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, cards || null), info);
+  root.append(h("div", { class: "hp-vacpage-left" }, ctx.editing ? sizeBar : null, mapBox, roomsBox(ctx, vac), cards || null), info);
   let card2 = null;
   const pick = async () => {
     mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
@@ -11373,8 +11504,8 @@ function fuelStations(hass) {
 }
 function fuelPrefs(s) {
   const f = s?.fuel || {};
-  const picked = new Set((Array.isArray(f.kinds) ? f.kinds : []).filter((k) => FUEL_KINDS.includes(k)));
-  const kinds = picked.size ? FUEL_KINDS.filter((k) => picked.has(k)) : [FUEL_KINDS.includes(f.kind) ? f.kind : "e10"];
+  const picked2 = new Set((Array.isArray(f.kinds) ? f.kinds : []).filter((k) => FUEL_KINDS.includes(k)));
+  const kinds = picked2.size ? FUEL_KINDS.filter((k) => picked2.has(k)) : [FUEL_KINDS.includes(f.kind) ? f.kind : "e10"];
   return { kinds, kind: kinds[0], stations: Array.isArray(f.stations) && f.stations.length ? f.stations : null };
 }
 var pickedStations = (hass, prefs) => fuelStations(hass).filter((s) => !prefs.stations || prefs.stations.includes(s.dev));
@@ -16074,14 +16205,14 @@ function noticesSection(ctx, S, draw, state, { section: section2, row: row3 }) {
     r.classList.add("stack");
     return r;
   });
-  const picked = new Set(list.map((n) => n.id));
+  const picked2 = new Set(list.map((n) => n.id));
   const results = h("div", {});
   const search = h("input", { class: "hp-input", type: "search", placeholder: t("search_entities"), value: state.noticeQuery || "" });
   const drawResults = () => {
     const q = (state.noticeQuery || "").trim().toLowerCase();
     results.replaceChildren();
     if (!q) return;
-    const hits = candidateEntities(hass, { hidden: true }).filter((id) => !picked.has(id) && (id.toLowerCase().includes(q) || name(id).toLowerCase().includes(q))).sort((a, b) => name(a).localeCompare(name(b)));
+    const hits = candidateEntities(hass, { hidden: true }).filter((id) => !picked2.has(id) && (id.toLowerCase().includes(q) || name(id).toLowerCase().includes(q))).sort((a, b) => name(a).localeCompare(name(b)));
     for (const id of hits.slice(0, 12)) {
       const add = h("button", { class: "hp-round ghost", "aria-label": t("add") }, icon("mdi:plus"));
       add.addEventListener("click", () => {
@@ -16191,10 +16322,10 @@ function leaveItems(ctx, hass) {
   const cars2 = new Set(carDevices(hass));
   const notCar = (id) => !cars2.has(hass.entities?.[id]?.device_id) && !/(^|\.|_)(car|auto)_/i.test(id);
   const all = Object.keys(hass.states);
-  const picked = extraIds(ctx.settings?.s);
-  const extra = picked.filter((id) => !isAction(id) && keep(id) && !hass.entities?.[id]?.hidden && !(domainOf(id) === "switch" && ctx.settings?.s?.meters?.[id]) && extraOn(hass, id));
-  const actions = picked.filter((id) => isAction(id) && hass.states[id] && hass.states[id].state !== "unavailable");
-  const isExtra = new Set(picked);
+  const picked2 = extraIds(ctx.settings?.s);
+  const extra = picked2.filter((id) => !isAction(id) && keep(id) && !hass.entities?.[id]?.hidden && !(domainOf(id) === "switch" && ctx.settings?.s?.meters?.[id]) && extraOn(hass, id));
+  const actions = picked2.filter((id) => isAction(id) && hass.states[id] && hass.states[id].state !== "unavailable");
+  const isExtra = new Set(picked2);
   const lights = countedLights(ctx.settings?.s, m.lights).filter((id) => keep(id) && inHouse(id) && isOn(hass.states[id]));
   const media = all.filter((id) => keep(id) && !isExtra.has(id) && domainOf(id) === "media_player" && hass.states[id].state === "playing" && !hass.entities?.[id]?.hidden);
   const openOk = (id) => keep(id) && notCar(id) && inHouse(id) && !hass.entities?.[id]?.hidden && !isWarningPlatform(hass, id);
@@ -17846,7 +17977,7 @@ var ALARM_LOOK = {
   pending: ["mdi:shield-alert-outline", "wait"],
   triggered: ["mdi:bell-ring", "alarm"]
 };
-var MODES = [
+var MODES2 = [
   ["disarm", "disarmed", "mdi:shield-off-outline", "ov_mode_off", 0],
   ["arm_home", "armed_home", "mdi:shield-home", "ov_mode_home", 1],
   ["arm_away", "armed_away", "mdi:shield-lock", "ov_mode_away", 2],
@@ -17927,7 +18058,7 @@ function openSecurityOverview(ctx, openClassic) {
   const modeBox = h("div", { class: "hp-ov-modes" });
   const blockers = h("div", { class: "hp-app-hints" });
   const supported = alarmId ? hass.states[alarmId].attributes.supported_features || 0 : 0;
-  const modes = MODES.filter(([, , , , bit]) => bit === 0 || supported & bit);
+  const modes = MODES2.filter(([, , , , bit]) => bit === 0 || supported & bit);
   const modeBtns = modes.map(([svc, state, ic, label]) => {
     const b = h("button", { class: "hp-ov-mode" }, icon(ic), h("span", {}, t(label)));
     b.dataset.state = state;
@@ -20791,8 +20922,8 @@ function openChristmas(ctx) {
   const sSun = stat("mdi:weather-sunset-down", t("ov_sunset"));
   const sPower = stat("mdi:flash-outline", t("xm_power_now"));
   const stats = h("div", { class: "hp-app-stats hp-xm-stats" }, sAdvent, sSun, sPower);
-  const MODES2 = [["all", "mdi:creation-outline", "xm_all_on"], ["out", "mdi:pine-tree", "xm_only_out"], ["off", "mdi:weather-night", "xm_all_off"]];
-  const modeBtns = MODES2.map(([m, ic, label]) => {
+  const MODES3 = [["all", "mdi:creation-outline", "xm_all_on"], ["out", "mdi:pine-tree", "xm_only_out"], ["off", "mdi:weather-night", "xm_all_off"]];
+  const modeBtns = MODES3.map(([m, ic, label]) => {
     const b = h("button", { class: "hp-ov-mode", dataset: { m } }, icon(ic), h("span", {}, t(label)));
     b.addEventListener("click", () => {
       const all = ids();
@@ -23402,7 +23533,7 @@ function cleanAreas(hass, st, options) {
   if (!map || typeof map !== "object") return [];
   return Object.values(hass?.areas || {}).filter((a) => Array.isArray(map[a.area_id]) && map[a.area_id].length).map((a) => ({ id: a.area_id, name: a.name }));
 }
-var pickedAreas = (picked, areas) => picked.filter((id) => areas.some((a) => a.id === id));
+var pickedAreas = (picked2, areas) => picked2.filter((id) => areas.some((a) => a.id === id));
 var PHASE = { cleaning: "run", returning: "home", paused: "pause", docked: "dock", idle: "idle", error: "error" };
 function openVacuum(ctx, entityId) {
   const hass = ctx.hass;
@@ -23459,28 +23590,28 @@ function openVacuum(ctx, entityId) {
   const foot = h("div", { class: "hp-sheet-actions hp-app-foot hp-pr-foot" }, main, home, ...dust ? [dust] : [], moreButton(ctx, sheet, entityId, openMoreInfo));
   const roomBox = h("div", { class: "hp-vac-rooms", hidden: true });
   let areas = [];
-  let picked = [];
+  let picked2 = [];
   const goBtn = btn("mdi:broom", t("vac_clean_picked"), "primary");
   goBtn.addEventListener("click", () => {
-    const ids = pickedAreas(picked, areas);
+    const ids = pickedAreas(picked2, areas);
     if (!ids.length) return;
     ctx.hass.callService("vacuum", "clean_area", { entity_id: entityId, cleaning_area_id: ids });
-    picked = [];
+    picked2 = [];
     drawRooms();
   });
   const drawRooms = () => {
     const busy = ["cleaning", "returning"].includes(ctx.hass.states[entityId]?.state);
     roomBox.hidden = !areas.length;
     const chips = areas.map((a) => {
-      const n = picked.indexOf(a.id);
+      const n = picked2.indexOf(a.id);
       const c = h("button", { class: `hp-chip ${n >= 0 ? "active" : ""}`, disabled: busy }, n >= 0 ? h("b", {}, String(n + 1)) : icon("mdi:texture-box"), a.name);
       c.addEventListener("click", () => {
-        picked = n >= 0 ? picked.filter((x) => x !== a.id) : [...picked, a.id];
+        picked2 = n >= 0 ? picked2.filter((x) => x !== a.id) : [...picked2, a.id];
         drawRooms();
       });
       return c;
     });
-    goBtn.disabled = busy || !picked.length;
+    goBtn.disabled = busy || !picked2.length;
     roomBox.replaceChildren(h("div", { class: "hp-label" }, t("rooms")), h("div", { class: "hp-modes hp-pk-chips" }, ...chips), goBtn);
   };
   if (st.attributes.supported_features & CLEAN_AREA) {
@@ -25074,7 +25205,7 @@ function phoneRoomsView(s) {
   if (v === "fit") return "compact";
   return s?.roomsGrid ? "grid" : "list";
 }
-function roomList(ctx) {
+function roomList2(ctx) {
   const mode = phoneRoomsView(ctx.settings.s);
   const grid = mode !== "list";
   const list = h("div", { class: `hp-ph-rooms ${grid ? "grid" : ""} ${mode === "compact" ? "compact" : ""}` });
@@ -25203,7 +25334,7 @@ function renderPhone(ctx) {
     home.classList.add("hp-layout-phone");
     return home;
   }
-  if (ctx.tab === "rooms") return h("div", { class: "hp-layout hp-layout-phone" }, roomList(ctx));
+  if (ctx.tab === "rooms") return h("div", { class: "hp-layout hp-layout-phone" }, roomList2(ctx));
   const page = ctx._page();
   if (!page) return null;
   const view = renderPage(ctx, "grid", { ...page, title: null });
@@ -26925,7 +27056,7 @@ function openSettings(ctx) {
         }),
         // Modes: the chip only shows once switches or helpers are picked, so the picker sits right here.
         (() => {
-          const picked = allModeIds(s);
+          const picked2 = allModeIds(s);
           const pick2 = h("button", { class: "hp-btn ghost" }, icon("mdi:playlist-edit"), t("modes_pick"));
           pick2.addEventListener("click", () => openModesEdit(ctx, draw));
           return row2(
@@ -26936,7 +27067,7 @@ function openSettings(ctx) {
               });
               draw();
             })),
-            picked.length ? t("n_devices", { n: picked.length }) : t("modes_empty")
+            picked2.length ? t("n_devices", { n: picked2.length }) : t("modes_empty")
           );
         })()
       );
@@ -29033,6 +29164,22 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
+.hp-vacrooms { padding: 16px; display: grid; gap: 12px; }
+.hp-vacrooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.hp-vacroom { position: relative; display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 16px; background: var(--hp-glass-2); border: 1px solid var(--hp-border); min-height: 66px; align-content: center; transition: background .2s, transform .1s; }
+.hp-vacroom > ha-icon { --mdc-icon-size: 22px; opacity: .8; }
+.hp-vacroom > span { font-weight: 500; font-size: 14.5px; }
+.hp-vacroom small { opacity: .7; font-size: 12px; }
+.hp-vacroom.sel { background: var(--hp-active); color: var(--hp-active-text); border-color: transparent; }
+.hp-vacroom.active { box-shadow: 0 0 0 2px var(--hp-accent); }
+.hp-vacroom.done { opacity: .6; }
+.hp-vacroom.off { opacity: .45; }
+.hp-vacrooms-sum { font-size: 13.5px; opacity: .8; }
+.hp-vacrooms-modes { display: flex; flex-wrap: wrap; }
+.hp-vacrooms-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.hp-vacrooms-start:disabled { opacity: .45; }
+.hp-vacpage-size { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 14px; }
+.hp-vacpage-map { justify-self: center; box-sizing: border-box; max-width: 100%; }
 .hp-vacpage-left { display: grid; gap: 14px; min-width: 0; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
 .hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }
