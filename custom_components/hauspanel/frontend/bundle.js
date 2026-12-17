@@ -10900,11 +10900,55 @@ function roomState(attrs, id) {
   return "";
 }
 var picked = /* @__PURE__ */ new Set();
+function ago2(ts, now = Date.now()) {
+  const m = Math.floor((now - ts) / 6e4);
+  if (!(m >= 0)) return "";
+  if (m < 2) return "gerade eben";
+  if (m < 60) return `vor ${m} Min.`;
+  const hrs = Math.floor(m / 60);
+  const day3 = (t2) => {
+    const d = new Date(t2);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+  const days = Math.round((day3(now) - day3(ts)) / 864e5);
+  if (days === 0) return `vor ${hrs} Std.`;
+  if (days === 1) return "gestern";
+  return `vor ${days} Tagen`;
+}
+function trackRun(attrs, hist, now = Date.now(), tr = trackRun.s ||= { seg: null, start: 0 }) {
+  const out = [];
+  const seg = attrs?.running ? attrs?.current_segment ?? null : null;
+  if (tr.seg != null && tr.seg !== seg) {
+    const mins = (now - tr.start) / 6e4;
+    if (mins >= 1) {
+      const o = hist[tr.seg] || {};
+      const n = Math.min(o.n || 0, 4);
+      out.push([tr.seg, { last: now, mins: o.mins ? Math.round((o.mins * n + mins) / (n + 1) * 10) / 10 : Math.round(mins * 10) / 10, n: n + 1 }]);
+    }
+  }
+  if (seg !== tr.seg) {
+    tr.seg = seg;
+    tr.start = now;
+  }
+  return out;
+}
+function estimate(ids, hist, repeats = 1) {
+  let mins = 0, unknown = 0;
+  for (const id of ids) {
+    const m = hist[id]?.mins;
+    if (m) mins += m * repeats;
+    else unknown++;
+  }
+  return { mins: Math.round(mins), unknown };
+}
+var clock3 = (t2) => new Date(t2).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 function roomsBox(ctx, vac) {
   const box = h("div", { class: "hp-card hp-vacrooms" });
   const grid = h("div", { class: "hp-vacrooms-grid" });
   const modes = h("div", { class: "hp-seg hp-vacrooms-modes" });
   const sum2 = h("div", { class: "hp-vacrooms-sum" });
+  const quick = h("div", { class: "hp-vacrooms-quick" });
   const start = h("button", { class: "hp-chip hp-vacrooms-start" }, icon("mdi:play"), "Starten");
   let repeats = 1;
   const rep = h("button", { class: "hp-chip", "aria-label": "Durchg\xE4nge" });
@@ -10919,6 +10963,13 @@ function roomsBox(ctx, vac) {
     const segments = [...picked];
     try {
       await ctx.hass.callService("dreame_vacuum", "vacuum_clean_segment", { entity_id: vac, segments, repeats });
+      if (segments.length > 1) {
+        const key = [...segments].sort((a, b) => a - b).join(",");
+        ctx.settings.update((x) => {
+          const c = x.vacuumCombos ||= {};
+          c[key] = { ids: key.split(",").map(Number), n: (c[key]?.n || 0) + 1 };
+        });
+      }
       picked.clear();
       draw(ctx.hass);
     } catch (e) {
@@ -10927,6 +10978,12 @@ function roomsBox(ctx, vac) {
   });
   function draw(hass) {
     const attrs = hass.states[vac]?.attributes;
+    const hist = ctx.settings.s.vacuumHistory || {};
+    const fin = trackRun(attrs, hist);
+    if (fin.length) ctx.settings.update((x) => {
+      const c = x.vacuumHistory ||= {};
+      for (const [id, v] of fin) c[id] = v;
+    });
     const rooms = roomList(attrs, cfg(), ctx.editing);
     const hiddenN = roomList(attrs, cfg(), true).filter((r) => r.hidden).length;
     for (const id of [...picked]) if (!rooms.some((r) => r.id === id)) picked.delete(id);
@@ -10937,7 +10994,7 @@ function roomsBox(ctx, vac) {
         { class: `hp-vacroom ${picked.has(r.id) ? "sel" : ""} ${st2} ${r.hidden ? "off" : ""}`, dataset: { id: String(r.id) } },
         icon(r.icon),
         h("span", {}, r.name),
-        st2 === "active" ? h("small", {}, "saugt gerade") : st2 === "done" ? h("small", {}, "fertig") : null
+        st2 === "active" ? h("small", {}, "saugt gerade") : st2 === "done" ? h("small", {}, "fertig") : hist[r.id]?.last ? h("small", { class: "hp-vacroom-ago" }, ago2(hist[r.id].last)) : null
       );
       b.addEventListener("click", async () => {
         if (ctx.editing) {
@@ -10982,13 +11039,26 @@ function roomsBox(ctx, vac) {
     }));
     rep.replaceChildren(icon("mdi:repeat"), `${repeats}\xD7`);
     const n = picked.size;
-    sum2.textContent = n ? `${n} ${n === 1 ? "Raum" : "R\xE4ume"} ausgew\xE4hlt` : rooms.length ? "Tippe die R\xE4ume an, die geputzt werden sollen." : "Keine R\xE4ume gefunden.";
+    const est = estimate([...picked], hist, repeats);
+    const estTxt = est.mins ? ` \xB7 ca. ${est.mins} Min., fertig gegen ${clock3(Date.now() + est.mins * 6e4)}${est.unknown ? " (+ " + est.unknown + " ohne Erfahrungswert)" : ""}` : "";
+    const combos = Object.values(ctx.settings.s.vacuumCombos || {}).filter((c) => c.n >= 2 && c.ids.every((id) => rooms.some((r) => r.id === id))).sort((a, b) => b.n - a.n).slice(0, 3);
+    quick.hidden = !combos.length || ctx.editing;
+    quick.replaceChildren(...combos.map((c) => {
+      const b = h("button", { class: "hp-chip small" }, icon("mdi:star-outline"), c.ids.map((id) => rooms.find((r) => r.id === id)?.name).join(" + "));
+      b.addEventListener("click", () => {
+        picked.clear();
+        c.ids.forEach((id) => picked.add(id));
+        draw(ctx.hass);
+      });
+      return b;
+    }));
+    sum2.textContent = n ? `${n} ${n === 1 ? "Raum" : "R\xE4ume"} ausgew\xE4hlt${estTxt}` : rooms.length ? "Tippe die R\xE4ume an, die geputzt werden sollen." : "Keine R\xE4ume gefunden.";
     start.disabled = !n || !hass.services?.dreame_vacuum?.vacuum_clean_segment;
     box.hidden = !rooms.length && !ctx.editing;
     box.querySelector(".hp-vacrooms-restore")?.remove();
     if (ctx.editing && hiddenN) box.append(h("small", { class: "hp-muted hp-vacrooms-restore" }, `${hiddenN} ausgeblendet (grau, mit + wieder einblenden)`));
   }
-  box.append(h("div", { class: "hp-label" }, "Putzen"), grid, sum2, modes, h("div", { class: "hp-vacrooms-actions" }, rep, start));
+  box.append(h("div", { class: "hp-label" }, "Putzen"), quick, grid, sum2, modes, h("div", { class: "hp-vacrooms-actions" }, rep, start));
   box.update = draw;
   draw(ctx.hass);
   ctx.live.push(box);
@@ -18302,8 +18372,8 @@ function securityEditor(ctx, watchAll = () => secWatchAll(ctx), onChange = () =>
       });
       const d = domainOf(id);
       const rule = allowRule(id);
-      const clock3 = h("button", { class: `hp-round small hp-se-clock ${rule ? "on" : ""}`, "aria-label": t("sec_allow_title") }, icon(rule ? "mdi:clock-check-outline" : "mdi:clock-outline"));
-      clock3.addEventListener("click", () => openAllowSheet(ctx, id, () => {
+      const clock4 = h("button", { class: `hp-round small hp-se-clock ${rule ? "on" : ""}`, "aria-label": t("sec_allow_title") }, icon(rule ? "mdi:clock-check-outline" : "mdi:clock-outline"));
+      clock4.addEventListener("click", () => openAllowSheet(ctx, id, () => {
         onChange();
         setTimeout(drawItems, 50);
       }));
@@ -18313,7 +18383,7 @@ function securityEditor(ctx, watchAll = () => secWatchAll(ctx), onChange = () =>
         { class: `hp-qrow ${shownNow ? "" : "off"}` },
         h("span", { class: "hp-qrow-ic" }, icon(secIcon(hass, id, false))),
         h("div", { class: "hp-qrow-text" }, h("b", {}, pillName(hass, id)), h("small", {}, rule ? [where, allowText(rule)].filter(Boolean).join(" \xB7 ") : where)),
-        ...shownNow ? [clock3, arrows(i, shownIds.length, (dd) => {
+        ...shownNow ? [clock4, arrows(i, shownIds.length, (dd) => {
           onChange();
           const rest = (ctx.settings.cont(C).order || []).filter((k) => !shownIds.includes(k));
           ctx.settings.setOrder(C, [...swap(shownIds, i, dd), ...rest]);
@@ -23223,33 +23293,33 @@ function sideLayout(ctx, selected, main, opts) {
     if (w) el.style.setProperty("--hp-side-w", `${w}px`);
     return el;
   }
-  const clock3 = h("div", { class: "hp-clock" });
-  clock3.update = (hass) => {
-    clock3.textContent = formatTime(hass, /* @__PURE__ */ new Date());
+  const clock4 = h("div", { class: "hp-clock" });
+  clock4.update = (hass) => {
+    clock4.textContent = formatTime(hass, /* @__PURE__ */ new Date());
   };
-  clock3.update(ctx.hass);
-  ctx.clocks.push(clock3);
+  clock4.update(ctx.hass);
+  ctx.clocks.push(clock4);
   main.prepend(h(
     "div",
     { class: "hp-side-mini" },
     sideShownOn(side, ctx.tab) ? handle(false) : null,
     ctx.menuButton?.("hp-side-menu"),
-    clock3
+    clock4
   ));
   return h("div", { class: "hp-layout hp-layout-sidebar no-side" }, main);
 }
 function sidePanel(ctx, selected, { allRooms = false, noRooms = false } = {}) {
   const date = h("div", { class: "hp-date" });
-  const clock3 = h("div", { class: "hp-clock" });
-  clock3.update = (hass) => {
+  const clock4 = h("div", { class: "hp-clock" });
+  clock4.update = (hass) => {
     const now = /* @__PURE__ */ new Date();
-    clock3.textContent = formatTime(hass, now);
+    clock4.textContent = formatTime(hass, now);
     date.textContent = formatDate(hass, now, { weekday: "long", month: "long", day: "2-digit" });
   };
-  clock3.update(ctx.hass);
-  ctx.clocks.push(clock3);
+  clock4.update(ctx.hass);
+  ctx.clocks.push(clock4);
   const menu = ctx.menuButton?.("hp-side-menu");
-  const top = menu ? h("div", { class: "hp-head-row" }, menu, clock3) : clock3;
+  const top = menu ? h("div", { class: "hp-head-row" }, menu, clock4) : clock4;
   if (selected && selected !== "overview") {
     const rooms = roomNav(ctx, selected, { allRooms });
     requestAnimationFrame(() => rooms.querySelector(".hp-nav-item.active")?.scrollIntoView({ block: "nearest" }));
@@ -23269,11 +23339,11 @@ function sidePanel(ctx, selected, { allRooms = false, noRooms = false } = {}) {
 }
 function focusHome(ctx) {
   const date = h("div", { class: "hp-date" });
-  const clock3 = h("div", { class: "hp-focus-clock" });
+  const clock4 = h("div", { class: "hp-focus-clock" });
   const line = h("div", { class: "hp-focus-line" });
-  clock3.update = (hass) => {
+  clock4.update = (hass) => {
     const now = /* @__PURE__ */ new Date();
-    clock3.textContent = formatTime(hass, now);
+    clock4.textContent = formatTime(hass, now);
     date.textContent = formatDate(hass, now, { weekday: "long", month: "long", day: "numeric" });
     const w = ctx.weather.current();
     const n = homeLights(ctx).filter((id) => isOn(hass.states[id])).length;
@@ -23284,9 +23354,9 @@ function focusHome(ctx) {
       line.replaceChildren(...parts.map((p) => h("span", {}, p)), ctx.agendaButtons());
     }
   };
-  clock3.update(ctx.hass);
-  ctx.clocks.push(clock3);
-  ctx.live.push(clock3);
+  clock4.update(ctx.hass);
+  ctx.clocks.push(clock4);
+  ctx.live.push(clock4);
   const rooms = h("div", { class: "hp-focus-rooms" });
   for (const a of ctx.roomList()) {
     const s = roomStats(ctx, a);
@@ -23298,7 +23368,7 @@ function focusHome(ctx) {
     "div",
     { class: "hp-focus-home" },
     date,
-    clock3,
+    clock4,
     line,
     noticesBlock(ctx),
     scenesBlock(ctx, "scenes:home", ctx.allScenes(), t("scenes")),
@@ -28574,6 +28644,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-main { overflow: hidden; min-height: 0; }
 .hp-layout { height: 100%; overflow-y: auto; overflow-x: hidden; padding: 8px 28px 110px; scrollbar-width: none; }
 .hp-layout::-webkit-scrollbar { display: none; }
+.hp-music-pins[hidden] { display: none; }
+.hp-browse-item { position: relative; }
+.hp-browse-pin { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
+.hp-browse-pin.on { color: #ffd54a; }
+.hp-mini { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; border-radius: 22px; background: var(--hp-glass); border: 1px solid var(--hp-border); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); max-width: min(460px, calc(100% - 300px)); }
+.hp-mini[hidden] { display: none; }
+.hp-mini-info { min-width: 0; flex: 1; cursor: pointer; }
+.hp-mini-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-mini small { display: block; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-mini .hp-round { width: 36px; height: 36px; flex: none; }
+.hp-root.layout-phone .hp-mini { bottom: 78px; max-width: calc(100% - 24px); }
 .hp-dock { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 5; max-width: calc(100% - 270px); }
 .hp-dock-tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--hp-bar, rgba(70,45,62,.55)); border: 1px solid var(--hp-border);
   backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 10px 30px var(--hp-bar-shadow, rgba(20,8,16,.35)); overflow-x: auto; scrollbar-width: none; }
@@ -29170,6 +29251,9 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacrooms { padding: 16px; display: grid; gap: 12px; }
 .hp-vacrooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .hp-vacroom { position: relative; display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 16px; background: var(--hp-glass-2); border: 1px solid var(--hp-border); min-height: 66px; align-content: center; transition: background .2s, transform .1s; }
+.hp-vacrooms-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.hp-vacrooms-quick[hidden] { display: none; }
+.hp-vacroom-ago { opacity: .55; font-size: 11.5px; }
 .hp-vacroom > ha-icon { --mdc-icon-size: 22px; opacity: .8; }
 .hp-vacroom > span { font-weight: 500; font-size: 14.5px; }
 .hp-vacroom small { opacity: .7; font-size: 12px; }
@@ -32519,6 +32603,45 @@ function watchRestart(conn, urlPath) {
   });
 }
 
+// custom_components/hauspanel/frontend/lib/miniplayer.js
+init_util();
+function miniInfo(state, tab, editing) {
+  if (editing || tab === "music" || !state) return null;
+  if (state.state !== "playing" && state.state !== "paused") return null;
+  const a = state.attributes || {};
+  return { title: a.media_title || "Spotify", sub: [a.media_artist, a.source].filter(Boolean).join(" \xB7 "), playing: state.state === "playing" };
+}
+function miniPlayer(panel) {
+  const title = h("div", { class: "hp-mini-title" });
+  const sub = h("small", {});
+  const info = h("div", { class: "hp-mini-info" }, title, sub);
+  info.addEventListener("click", () => panel.goTab("music"));
+  const btn2 = (ic, svc) => {
+    const b = h("button", { class: "hp-round", "aria-label": svc }, icon(ic));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      panel._hass.callService("media_player", svc, { entity_id: panel.model.spotify[0] });
+    });
+    return b;
+  };
+  const play = btn2("mdi:pause", "media_play_pause");
+  const el = h("div", { class: "hp-mini", hidden: true }, icon("mdi:spotify"), info, btn2("mdi:skip-previous", "media_previous_track"), play, btn2("mdi:skip-next", "media_next_track"));
+  let sig = "";
+  el.update = (hass) => {
+    const id = panel.model?.spotify?.[0];
+    const i = id && panel.layout !== "security" ? miniInfo(hass.states[id], panel.tab, panel.editing) : null;
+    const next = JSON.stringify(i);
+    if (next === sig) return;
+    sig = next;
+    el.hidden = !i;
+    if (!i) return;
+    title.textContent = i.title;
+    sub.textContent = i.sub;
+    play.replaceChildren(icon(i.playing ? "mdi:pause" : "mdi:play"));
+  };
+  return el;
+}
+
 // custom_components/hauspanel/frontend/lib/musicpage.js
 init_util();
 var norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -32554,7 +32677,8 @@ function musicPage(ctx) {
   const now = h("div", { class: "hp-music-now" });
   const browse = h("div", { class: "hp-music-browse" });
   const head = h("div", { class: "hp-card hp-music-top" }, h("div", { class: "hp-label" }, "Wo soll es spielen?"), targets, volBox, now);
-  root.append(head, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
+  const pinsBox = h("div", { class: "hp-card hp-music-pins" });
+  root.append(head, pinsBox, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
   let target = null;
   const current = (hass) => {
     const st = hass.states[sp];
@@ -32590,6 +32714,32 @@ function musicPage(ctx) {
       ctx.toast(`Abspielen nicht m\xF6glich: ${e.message || e}`);
     }
   }
+  const pins = () => ctx.settings.s.musicPins || [];
+  const isPinned = (c) => pins().some((x) => x.id === c.media_content_id);
+  function drawPins() {
+    const list = pins();
+    pinsBox.hidden = !list.length;
+    pinsBox.replaceChildren(h("div", { class: "hp-label" }, "Favoriten"), h("div", { class: "hp-browse-grid" }, ...list.map((x) => {
+      const item = h(
+        "button",
+        { class: "hp-browse-item" },
+        h("div", { class: "hp-browse-thumb", style: x.thumbnail ? { backgroundImage: `url("${x.thumbnail}")` } : {} }, x.thumbnail ? null : icon("mdi:music")),
+        h("span", {}, x.title)
+      );
+      item.addEventListener("click", () => play({ title: x.title, media_content_id: x.id, media_content_type: x.type }));
+      return item;
+    })));
+  }
+  function togglePin(c) {
+    ctx.settings.update((x) => {
+      const l = [...x.musicPins || []];
+      const i = l.findIndex((y) => y.id === c.media_content_id);
+      if (i >= 0) l.splice(i, 1);
+      else l.push({ id: c.media_content_id, type: c.media_content_type, title: c.title, thumbnail: c.thumbnail || "" });
+      x.musicPins = l;
+    });
+    drawPins();
+  }
   async function load2(node, back, woke) {
     browse.replaceChildren(h("div", { class: "hp-muted" }, woke ? "Weckt Spotify auf \u2026" : "L\xE4dt \u2026"));
     try {
@@ -32610,6 +32760,16 @@ function musicPage(ctx) {
             play(c);
           });
           item.append(b);
+        }
+        if (c.can_play) {
+          const star = h("div", { class: `hp-browse-pin ${isPinned(c) ? "on" : ""}`, role: "button", "aria-label": "Favorit" }, icon(isPinned(c) ? "mdi:star" : "mdi:star-outline"));
+          star.addEventListener("click", (e) => {
+            e.stopPropagation();
+            togglePin(c);
+            star.classList.toggle("on", isPinned(c));
+            star.replaceChildren(icon(isPinned(c) ? "mdi:star" : "mdi:star-outline"));
+          });
+          item.append(star);
         }
         grid.append(item);
       }
@@ -32673,6 +32833,7 @@ function musicPage(ctx) {
     ] : [h("small", { class: "hp-muted" }, "Gerade l\xE4uft nichts.")]);
   };
   root.update(ctx.hass);
+  drawPins();
   load2();
   ctx.live.push(root);
   return root;
@@ -32811,10 +32972,11 @@ var HausPanelElement = class extends HTMLElement {
     this._header = h("header", { class: "hp-header" });
     this._main = h("main", { class: "hp-main" });
     this._dock = h("nav", { class: "hp-dock" });
+    this._mini = miniPlayer(this);
     this._fab = h("button", { class: "hp-fab" });
     this._fab.addEventListener("click", () => this.toggleEdit());
     this.layer = h("div", { class: "hp-layer" });
-    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._fab, this.layer);
+    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer);
     this._rootEl.append(h("div", { class: "hp-loading" }, icon("mdi:view-dashboard-variant"), t("loading")));
     this.shadowRoot.append(style, this._rootEl);
     this._saProbe = h("div", { class: "hp-sa-probe", "aria-hidden": "true" });
@@ -32919,6 +33081,7 @@ var HausPanelElement = class extends HTMLElement {
       return;
     }
     for (const el of this.live) el.update(this._hass);
+    this._mini?.update(this._hass);
     for (const s of this.sheets) s.update(this._hass);
     (this._doorbell ||= doorbellWatcher(this))(this._hass);
     this.agenda.watch(this._hass);
@@ -33627,6 +33790,7 @@ var HausPanelElement = class extends HTMLElement {
     }));
   }
   _renderDock(tabs) {
+    this._mini?.update(this._hass);
     const dock = this._dock;
     dock.replaceChildren();
     const side = { ...SIDE_DEFAULTS, ...this.settings.s.side || {} };

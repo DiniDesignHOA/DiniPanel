@@ -35,7 +35,8 @@ export function musicPage(ctx) {
   const now = h("div", { class: "hp-music-now" });
   const browse = h("div", { class: "hp-music-browse" });
   const head = h("div", { class: "hp-card hp-music-top" }, h("div", { class: "hp-label" }, "Wo soll es spielen?"), targets, volBox, now);
-  root.append(head, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
+  const pinsBox = h("div", { class: "hp-card hp-music-pins" });
+  root.append(head, pinsBox, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
 
   let target = null;
   const current = (hass) => {
@@ -74,6 +75,30 @@ export function musicPage(ctx) {
     }
   }
 
+  // Favourites: playlists or albums starred in the library, one tap to play.
+  const pins = () => ctx.settings.s.musicPins || [];
+  const isPinned = (c) => pins().some((x) => x.id === c.media_content_id);
+  function drawPins() {
+    const list = pins();
+    pinsBox.hidden = !list.length;
+    pinsBox.replaceChildren(h("div", { class: "hp-label" }, "Favoriten"), h("div", { class: "hp-browse-grid" }, ...list.map((x) => {
+      const item = h("button", { class: "hp-browse-item" },
+        h("div", { class: "hp-browse-thumb", style: x.thumbnail ? { backgroundImage: `url("${x.thumbnail}")` } : {} }, x.thumbnail ? null : icon("mdi:music")),
+        h("span", {}, x.title));
+      item.addEventListener("click", () => play({ title: x.title, media_content_id: x.id, media_content_type: x.type }));
+      return item;
+    })));
+  }
+  function togglePin(c) {
+    ctx.settings.update((x) => {
+      const l = [...(x.musicPins || [])];
+      const i = l.findIndex((y) => y.id === c.media_content_id);
+      if (i >= 0) l.splice(i, 1); else l.push({ id: c.media_content_id, type: c.media_content_type, title: c.title, thumbnail: c.thumbnail || "" });
+      x.musicPins = l;
+    });
+    drawPins();
+  }
+
   async function load(node, back, woke) {
     browse.replaceChildren(h("div", { class: "hp-muted" }, woke ? "Weckt Spotify auf …" : "Lädt …"));
     try {
@@ -88,6 +113,11 @@ export function musicPage(ctx) {
           const b = h("div", { class: "hp-browse-play", role: "button", "aria-label": "Abspielen" }, icon("mdi:play"));
           b.addEventListener("click", (e) => { e.stopPropagation(); play(c); });
           item.append(b);
+        }
+        if (c.can_play) {
+          const star = h("div", { class: `hp-browse-pin ${isPinned(c) ? "on" : ""}`, role: "button", "aria-label": "Favorit" }, icon(isPinned(c) ? "mdi:star" : "mdi:star-outline"));
+          star.addEventListener("click", (e) => { e.stopPropagation(); togglePin(c); star.classList.toggle("on", isPinned(c)); star.replaceChildren(icon(isPinned(c) ? "mdi:star" : "mdi:star-outline")); });
+          item.append(star);
         }
         grid.append(item);
       }
@@ -134,6 +164,7 @@ export function musicPage(ctx) {
     ] : [h("small", { class: "hp-muted" }, "Gerade läuft nichts.")]));
   };
   root.update(ctx.hass);
+  drawPins();
   load();
   ctx.live.push(root);
   return root;

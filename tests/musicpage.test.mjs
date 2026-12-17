@@ -19,3 +19,14 @@ test("a target is matched to its media player by name", () => {
   assert.equal(playerForSource(hass, "echo fresh kitchen"), "media_player.echo_k");
   assert.equal(playerForSource(hass, "Nirgendwo"), null);
 });
+
+import { miniInfo } from "../custom_components/hauspanel/frontend/lib/miniplayer.js";
+test("miniInfo: only while playing or paused, never on the Music page or when editing", () => {
+  const st = (state) => ({ state, attributes: { media_title: "Song", media_artist: "Band", source: "Echo" } });
+  assert.deepEqual(miniInfo(st("playing"), "home", false), { title: "Song", sub: "Band · Echo", playing: true });
+  assert.equal(miniInfo(st("paused"), "home", false).playing, false);
+  assert.equal(miniInfo(st("idle"), "home", false), null);
+  assert.equal(miniInfo(st("playing"), "music", false), null);
+  assert.equal(miniInfo(st("playing"), "home", true), null);
+  assert.equal(miniInfo(undefined, "home", false), null);
+});
