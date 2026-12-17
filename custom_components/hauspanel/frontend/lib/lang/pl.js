@@ -1,5 +1,6 @@
 // Polish texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Odkurzacz",
   cal_month: "Miesiąc",
   cal_week: "Tydzień",
   cal_new_event: "Nowe wydarzenie",

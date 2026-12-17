@@ -1,5 +1,6 @@
 // Swedish texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Dammsugare",
   cal_month: "Månad",
   cal_week: "Vecka",
   cal_new_event: "Ny händelse",

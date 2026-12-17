@@ -1,5 +1,6 @@
 // French texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Aspirateur",
   cal_month: "Mois",
   cal_week: "Semaine",
   cal_new_event: "Nouvel événement",

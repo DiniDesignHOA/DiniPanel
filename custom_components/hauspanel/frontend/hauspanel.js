@@ -6,7 +6,7 @@ import { isLinkKey, linkOf, linkList, openLink, embedPath, embedFrame } from "./
 import { h, icon, formatTime, formatDate, fireHass, debounce, formatNumber, memoBox, typingIn, movedPath } from "./lib/util.js";
 import { setHueGroups, buildModel, registrySignature, isOn, roomHasContent, visiblePersons, countedLights, securityLabelHidden, dedupeSensorGroups } from "./lib/model.js";
 import { Settings } from "./lib/store.js";
-import { renderHome, renderRooms, renderPage, specialTiles, byHomeOrder } from "./lib/layouts.js";
+import { renderHome, renderRooms, renderPage, groupsBox, specialTiles, byHomeOrder } from "./lib/layouts.js";
 import { SIDE_DEFAULTS, sideShownOn, sideFolded } from "./lib/sidepanel.js";
 import { sortable } from "./lib/drag.js";
 import { confirmDialog, promptDialog, detailsDialog, addDialog, hiddenDialog, toast } from "./lib/dialogs.js";
@@ -53,12 +53,15 @@ import { lightSheetCss, LIGHT_SHEET_VARS } from "./lib/lightsheet.js";
 import { ruledHass, ruleOff, adminRules } from "./lib/rules.js";
 import { watchRestart, LIVE } from "./lib/restart.js";
 
+import { vacuumPage, vacuumIds } from "./lib/vacuumpage.js";
+
 const BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
   rooms: { icon: "mdi:view-grid-outline", label: "tab_rooms" },
   media: { icon: "mdi:play-box-outline", label: "tab_media" },
   security: { icon: "mdi:shield-outline", label: "tab_security" },
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
+  vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
 };
 
 const PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
@@ -663,6 +666,7 @@ class HausPanelElement extends HTMLElement {
     if (m.media.length) avail.push("media");
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
+    if (vacuumIds(this._hass).length) avail.push("vacuum");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     // Links picked as a tab (Settings → Navigation) open their target instead of a page.
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
@@ -726,6 +730,9 @@ class HausPanelElement extends HTMLElement {
     }
     if (tab === "energy" && !ruleOff(this, "energy")) {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
+    }
+    if (tab === "vacuum") {
+      return { groups: [], top: vacuumPage(this, groupsBox(this, [{ container: "vacuum", title: "", items: [], emptyText: " " }], "grid", {})), title: t("vacuum_tab"), label: "" };
     }
     if (tab === "security" && !this.editing) {
       // Overview: status row and live cameras. Edit mode shows the rooms, to hide or add things.
@@ -877,7 +884,7 @@ class HausPanelElement extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, { editing: this.editing, size: this.settings.device.tileSize, height: this.settings.device.tileHeight, cols: colsFor(this.settings.device, "home"), colsRoom: colsFor(this.settings.device, "room"),
       colsRooms: colsFor(this.settings.device, "rooms"), roomRows: this.isPhone ? 0 : this.settings.device.roomRows || 0 }));
   }

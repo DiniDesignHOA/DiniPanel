@@ -2289,6 +2289,7 @@ var init_i18n = __esm({
       cal_color_auto: "Auto",
       automatic: "Automatic",
       open_meteo: "Open-Meteo",
+      vacuum_tab: "Vacuum",
       pages: "Own pages",
       pages_hint: "Your own collections of devices, shown as extra pages.",
       dock_hint: "Reorder or hide pages in edit mode.",
@@ -3236,6 +3237,7 @@ var init_i18n = __esm({
       layout_sidebar_desc: "Links bleiben Uhrzeit, Wetter und was offen ist im Blick, rechts wechseln die R\xE4ume. F\xFCr einen Bildschirm an der Wand.",
       layout_list: "Zeilen",
       layout_list_desc: "Eine Zeile pro Ger\xE4t unter der \xDCberschrift seines Raums. Passt viel auf einen kleinen Bildschirm.",
+      vacuum_tab: "Saugroboter",
       no_floor: "Ohne Etage",
       cat_light: "Licht",
       n_on: "{n} an",
@@ -4383,7 +4385,7 @@ function moreInfoOff(s, isAdmin, hass, id) {
   if (d === "climate" && featureOff(s, false, "climate")) return true;
   return d === "alarm_control_panel" && featureOff(s, false, "alarm");
 }
-function ruledHass(hass, s, cache = {}, onBlocked = () => {
+function ruledHass(hass, s, cache3 = {}, onBlocked = () => {
 }) {
   if (!hass || isAdminUser(hass)) return hass;
   const r = adminRules(s);
@@ -4391,21 +4393,21 @@ function ruledHass(hass, s, cache = {}, onBlocked = () => {
   const sig = JSON.stringify(r);
   const hide = (id) => !mayView(s, false, id);
   const view = Object.assign(Object.create(Object.getPrototypeOf(hass)), hass);
-  if (cache.states !== hass.states || cache.sig !== sig) {
+  if (cache3.states !== hass.states || cache3.sig !== sig) {
     const out = {};
     for (const id in hass.states) if (!hide(id)) out[id] = hass.states[id];
-    cache.states = hass.states;
-    cache.filteredStates = out;
+    cache3.states = hass.states;
+    cache3.filteredStates = out;
   }
-  if (cache.entities !== hass.entities || cache.sig !== sig) {
+  if (cache3.entities !== hass.entities || cache3.sig !== sig) {
     const out = {};
     for (const id in hass.entities || {}) if (!hide(id)) out[id] = hass.entities[id];
-    cache.entities = hass.entities;
-    cache.filteredEntities = hass.entities ? out : hass.entities;
+    cache3.entities = hass.entities;
+    cache3.filteredEntities = hass.entities ? out : hass.entities;
   }
-  cache.sig = sig;
-  view.states = cache.filteredStates;
-  view.entities = cache.filteredEntities;
+  cache3.sig = sig;
+  view.states = cache3.filteredStates;
+  view.entities = cache3.filteredEntities;
   const call = hass.callService;
   if (typeof call === "function") {
     view.callService = (domain, service, data, ...rest) => {
@@ -5280,21 +5282,21 @@ function climateRing(ctx, entityId, mode, updaters) {
   });
   return wrap;
 }
-function linkedCover(hass, entityId, cache = {}) {
+function linkedCover(hass, entityId, cache3 = {}) {
   if (!entityId.startsWith("binary_sensor.")) return null;
   const st = hass.states[entityId];
-  if (st?.attributes.device_class === "lock") return linkedLock(hass, entityId, st, cache);
+  if (st?.attributes.device_class === "lock") return linkedLock(hass, entityId, st, cache3);
   if (!st || !GATE_SENSOR.has(st.attributes.device_class)) return null;
   const dev = hass.entities?.[entityId]?.device_id;
   if (dev) {
-    const same = devEntities(hass, dev, cache.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("cover.") && hass.states[e.entity_id] && GATE_COVER.has(hass.states[e.entity_id].attributes?.device_class));
+    const same = devEntities(hass, dev, cache3.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("cover.") && hass.states[e.entity_id] && GATE_COVER.has(hass.states[e.entity_id].attributes?.device_class));
     if (same) return same.entity_id;
   }
   const words = (st.attributes.friendly_name || "").toLowerCase().replace(FILLER, " ").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1);
   if (!words.length) return null;
   const phrase = words.join(" ");
-  cache.gates ||= Object.keys(hass.states).filter((k) => k.startsWith("cover.") && GATE_COVER.has(hass.states[k].attributes.device_class)).map((k) => ({ k, n: (hass.states[k].attributes.friendly_name || "").toLowerCase() }));
-  const match = cache.gates.filter((c) => words.every((w) => c.n.includes(w))).sort((a, b) => Number(b.n.startsWith(phrase)) - Number(a.n.startsWith(phrase)) || a.n.length - b.n.length);
+  cache3.gates ||= Object.keys(hass.states).filter((k) => k.startsWith("cover.") && GATE_COVER.has(hass.states[k].attributes.device_class)).map((k) => ({ k, n: (hass.states[k].attributes.friendly_name || "").toLowerCase() }));
+  const match = cache3.gates.filter((c) => words.every((w) => c.n.includes(w))).sort((a, b) => Number(b.n.startsWith(phrase)) - Number(a.n.startsWith(phrase)) || a.n.length - b.n.length);
   return match[0]?.k || null;
 }
 function remembered() {
@@ -5319,10 +5321,10 @@ function areaNameOf(hass, id) {
   const area = e?.area_id || e?.device_id && hass.devices?.[e.device_id]?.area_id;
   return area ? (hass.areas?.[area]?.name || "").toLowerCase() : "";
 }
-function linkedLock(hass, entityId, st, cache = {}) {
+function linkedLock(hass, entityId, st, cache3 = {}) {
   const dev = hass.entities?.[entityId]?.device_id;
   if (dev) {
-    const same = devEntities(hass, dev, cache.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("lock.") && hass.states[e.entity_id]);
+    const same = devEntities(hass, dev, cache3.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("lock.") && hass.states[e.entity_id]);
     if (same) return same.entity_id;
   }
   const known = remembered()[entityId];
@@ -5330,8 +5332,8 @@ function linkedLock(hass, entityId, st, cache = {}) {
   const on = st.state === "on";
   const t0 = new Date(st.last_changed).getTime();
   const name = (st.attributes.friendly_name || "").toLowerCase();
-  cache.locks ||= Object.keys(hass.states).filter((k) => k.startsWith("lock.") && !hass.entities?.[k]?.entity_category && !hass.entities?.[k]?.hidden);
-  const cands = cache.locks.filter((k) => hass.states[k].state !== "locked" === on).map((k) => {
+  cache3.locks ||= Object.keys(hass.states).filter((k) => k.startsWith("lock.") && !hass.entities?.[k]?.entity_category && !hass.entities?.[k]?.hidden);
+  const cands = cache3.locks.filter((k) => hass.states[k].state !== "locked" === on).map((k) => {
     const area = areaNameOf(hass, k);
     return { k, room: area && name.includes(area) ? 1 : 0, dt: Math.abs(new Date(hass.states[k].last_changed).getTime() - t0) };
   }).sort((a, b) => b.room - a.room || a.dt - b.dt);
@@ -10863,6 +10865,483 @@ function todoCard(ctx, key, { container, minus } = {}) {
 
 // custom_components/hauspanel/frontend/lib/layouts.js
 init_meals();
+
+// custom_components/hauspanel/frontend/lib/owncards.js
+init_util();
+init_dialogs();
+
+// custom_components/hauspanel/frontend/lib/vacuumpage.js
+init_util();
+var vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
+function findVacuumCards(config) {
+  const out = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== "object") return;
+    const type = typeof node.type === "string" ? node.type : "";
+    if (type.startsWith("custom:") && /vacuum/i.test(type) || type && String(node.entity || "").startsWith("vacuum.")) return void out.push(node);
+    for (const k of ["views", "sections", "cards", "card"]) walk(node[k]);
+  };
+  walk(config);
+  return out;
+}
+var WEAR = /filter|brush|bürste|mop|wisch|scale_inhibitor|dirty_water_tank|sensor.*(left|dirty)|detergent/i;
+function vacuumStats(hass, vac) {
+  const dev = hass.entities?.[vac]?.device_id;
+  const out = { battery: hass.states[vac]?.attributes.battery_level ?? null, wear: [] };
+  if (!dev) return out;
+  for (const e of Object.values(hass.entities)) {
+    if (e.device_id !== dev || e.hidden || !e.entity_id.startsWith("sensor.")) continue;
+    const st = hass.states[e.entity_id];
+    if (!st || st.attributes.unit_of_measurement !== "%" || isNaN(Number(st.state))) continue;
+    if (st.attributes.device_class === "battery" || /battery/.test(e.entity_id)) {
+      out.battery ??= Number(st.state);
+      continue;
+    }
+    if (WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
+  }
+  out.wear.sort((a, b) => a.value - b.value);
+  out.wear = out.wear.slice(0, 8);
+  return out;
+}
+var GROUPS = [
+  { title: "Funktionen", items: [["Modus", "cleaning_mode"], ["Saugst\xE4rke", "suction_level"], ["Wischfeuchte", "wetness_level", "mop_pad_humidity"], ["Route", "cleaning_route", "route"], ["CleanGenius", "cleangenius"], ["CleanGenius Modus", "cleangenius_mode"], ["Absaugen", "auto_empty_mode"]] },
+  { title: "Diese Reinigung", items: [["Status", "status"], ["Aktueller Raum", "current_room"], ["Gereinigt", "cleaned_area"], ["Dauer", "cleaning_time"], ["Aufgabe", "task_status"]] },
+  { title: "Insgesamt", items: [["Reinigungen", "cleaning_count"], ["Fl\xE4che", "total_cleaned_area"], ["Zeit", "total_cleaning_time"]] }
+];
+function findEntity(hass, vac, names) {
+  const dev = hass.entities?.[vac]?.device_id;
+  const prefix = vac.slice(7) + "_";
+  const ids = Object.keys(hass.states).filter((id) => /^(sensor|select|number)\./.test(id) && (dev ? hass.entities?.[id]?.device_id === dev : id.split(".")[1].startsWith(prefix)));
+  for (const n of names) {
+    const hit = ids.find((id) => id.split(".")[1] === prefix + n) || dev && ids.find((id) => id.endsWith(`_${n}`) && !/total_|cleangenius_|task_/.test(id.split(".")[1].slice(0, -n.length)));
+    if (hit) return hit;
+  }
+  return null;
+}
+function groupBoxes(ctx, vac) {
+  const rows = [];
+  const show = (hass, id) => {
+    const st = hass.states[id];
+    if (hass.formatEntityState) return hass.formatEntityState(st);
+    return [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
+  };
+  const boxes2 = GROUPS.map((g) => {
+    const list = g.items.map(([label, ...names]) => {
+      const id = findEntity(ctx.hass, vac, names);
+      if (!id) return null;
+      const st = ctx.hass.states[id];
+      let ctl;
+      if (id.startsWith("select.")) {
+        ctl = h("select", { "aria-label": label });
+        ctl.addEventListener("change", () => ctx.hass.callService("select", "select_option", { entity_id: id, option: ctl.value }));
+      } else if (id.startsWith("number.")) {
+        ctl = h("input", { type: "number", "aria-label": label, min: st.attributes.min, max: st.attributes.max, step: st.attributes.step });
+        ctl.addEventListener("change", () => ctx.hass.callService("number", "set_value", { entity_id: id, value: Number(ctl.value) }));
+      } else ctl = h("b", {});
+      rows.push((hass) => {
+        const now = hass.states[id];
+        if (!now) return;
+        if (ctl.localName === "select") {
+          const opts = [.../* @__PURE__ */ new Set([...now.attributes.options || [], now.state])];
+          if (ctl.dataset.opts !== opts.join("|")) {
+            ctl.dataset.opts = opts.join("|");
+            ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(now, o) : o)));
+          }
+          ctl.value = now.state;
+          ctl.disabled = now.state === "unavailable";
+        } else if (ctl.localName === "input") {
+          if (ctl.getRootNode().activeElement !== ctl) ctl.value = now.state;
+        } else ctl.textContent = show(hass, id);
+      });
+      return h("label", { class: "hp-vacpage-row" }, h("span", {}, label), ctl);
+    }).filter(Boolean);
+    return list.length ? h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, g.title), ...list) : null;
+  }).filter(Boolean);
+  return { boxes: boxes2, update: (hass) => rows.forEach((f) => f(hass)) };
+}
+var STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "F\xE4hrt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
+var ready = null;
+function prepare(hass) {
+  return ready ||= (async () => {
+    if (!window.loadCardHelpers) {
+      try {
+        await customElements.whenDefined("partial-panel-resolver");
+        const r = document.createElement("partial-panel-resolver");
+        r.hass = { panels: [{ url_path: "tmp", component_name: "lovelace" }] };
+        r._updateRoutes();
+        await r.routerOptions.routes.tmp.load();
+      } catch (e) {
+        console.warn("DiniPanel: card helpers", e);
+      }
+    }
+    let res = [];
+    try {
+      res = await hass.callWS({ type: "lovelace/resources" });
+    } catch {
+    }
+    await Promise.all(res.filter((x) => x.type === "module").map((x) => import(x.url).catch((e) => console.warn("DiniPanel: resource", x.url, e))));
+  })();
+}
+async function collectCards(hass) {
+  let boards = [];
+  try {
+    boards = await hass.callWS({ type: "lovelace/dashboards/list" });
+  } catch {
+  }
+  const paths = [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])];
+  const out = [];
+  for (const url_path of paths) {
+    try {
+      const cfg = await hass.callWS({ type: "lovelace/config", url_path });
+      const title = boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht";
+      for (const card2 of findVacuumCards(cfg)) out.push({ title, card: card2 });
+    } catch {
+    }
+  }
+  return out;
+}
+var cache = /* @__PURE__ */ new Map();
+function cardElement(config) {
+  if (config.type === "custom:xiaomi-vacuum-map-card") config = { ...config, tiles: [] };
+  const key = JSON.stringify(config);
+  if (cache.has(key)) return cache.get(key);
+  const tag = config.type.startsWith("custom:") ? config.type.slice(7) : null;
+  let el;
+  if (tag) {
+    if (!customElements.get(tag)) return null;
+    el = document.createElement(tag);
+    el.setConfig(structuredClone(config));
+  } else return null;
+  cache.clear();
+  cache.set(key, el);
+  return el;
+}
+function vacuumPage(ctx, cards) {
+  const ids = vacuumIds(ctx.hass);
+  const saved = ctx.settings.s.vacuumCard || null;
+  const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
+  const root = h("div", { class: "hp-vacpage" });
+  const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
+  const status = h("div", { class: "hp-vacpage-status" });
+  const battery = h("div", { class: "hp-vacpage-battery" });
+  const wear = h("div", { class: "hp-vacpage-wear" });
+  const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
+  const btn2 = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
+  const groups = groupBoxes(ctx, vac);
+  const info = h(
+    "div",
+    { class: "hp-vacpage-info" },
+    h(
+      "div",
+      { class: "hp-card hp-vacpage-box" },
+      h("div", { class: "hp-label" }, ctx.hass.states[vac]?.attributes.friendly_name || vac),
+      status,
+      battery,
+      h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
+    ),
+    ...groups.boxes,
+    h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
+  );
+  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, cards || null), info);
+  let card2 = null;
+  const pick = async () => {
+    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
+    const found = await collectCards(ctx.hass);
+    mapBox.replaceChildren(h(
+      "div",
+      { class: "hp-vacpage-pick" },
+      h("b", {}, found.length ? "Welche Karte soll hier hin?" : "In deinen Dashboards habe ich keine Saugroboter-Karte gefunden."),
+      ...found.map(({ title, card: c }) => h(
+        "button",
+        { class: "hp-chip", onclick: () => ctx.settings.update((x) => {
+          x.vacuumCard = structuredClone(c);
+        }) },
+        icon("mdi:map-outline"),
+        `${c.type.replace("custom:", "")} (aus \u201E${title}\u201C)`
+      )),
+      saved ? h("button", { class: "hp-chip", onclick: draw }, "Abbrechen") : null
+    ));
+  };
+  const draw = async () => {
+    card2 = null;
+    if (!saved) {
+      mapBox.replaceChildren(h(
+        "div",
+        { class: "hp-vacpage-pick" },
+        icon("mdi:robot-vacuum"),
+        h("b", {}, "Noch keine Karte ausgew\xE4hlt"),
+        h("button", { class: "hp-chip", onclick: pick }, icon("mdi:plus"), "Karte ausw\xE4hlen")
+      ));
+      return;
+    }
+    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Karte wird geladen \u2026"));
+    await prepare(ctx.hass);
+    try {
+      card2 = cardElement(saved);
+      if (!card2) throw new Error(`${saved.type} ist nicht geladen`);
+      card2.hass = ctx.hass;
+      mapBox.replaceChildren(card2);
+    } catch (e) {
+      mapBox.replaceChildren(h("div", { class: "hp-vacpage-pick" }, h("b", {}, "Die Karte l\xE4sst sich nicht laden"), h("small", {}, String(e.message || e))));
+    }
+    if (ctx.editing) mapBox.append(h("button", { class: "hp-chip hp-vacpage-change", onclick: pick }, icon("mdi:swap-horizontal"), "Andere Karte"));
+  };
+  draw();
+  let sig = null;
+  root.update = (hass) => {
+    if (card2) card2.hass = hass;
+    groups.update(hass);
+    const s = vacuumStats(hass, vac);
+    const state = hass.states[vac]?.state;
+    const next = JSON.stringify([state, s]);
+    if (next === sig) return;
+    sig = next;
+    status.textContent = STATES[state] || state || "\u2013";
+    battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
+    wear.parentElement.hidden = !s.wear.length;
+    wear.replaceChildren(...s.wear.length ? s.wear.map((w) => h(
+      "div",
+      { class: "hp-vacpage-bar" },
+      h("div", {}, h("span", {}, w.name), h("b", {}, `${w.value} %`)),
+      h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, w.value))}%` }))
+    )) : [h("small", { class: "hp-muted" }, "Keine Werte gefunden")]);
+  };
+  root.update(ctx.hass);
+  ctx.live.push(root);
+  return root;
+}
+
+// custom_components/hauspanel/frontend/lib/owncards.js
+var CARD_PREFIX = "crd:";
+var isCardKey = (k) => typeof k === "string" && k.startsWith(CARD_PREFIX);
+var cardOf = (s, key) => isCardKey(key) ? s?.ownCards?.[key.slice(CARD_PREFIX.length)] || null : null;
+var CONTAINERS = /* @__PURE__ */ new Set(["grid", "horizontal-stack", "vertical-stack"]);
+function findCards(config) {
+  const out = [];
+  const list = (cards, path) => (Array.isArray(cards) ? cards : []).forEach((c, i) => {
+    if (!c || typeof c.type !== "string") return;
+    out.push({ card: c, path: [...path, i] });
+    if (CONTAINERS.has(c.type)) list(c.cards, [...path, i, "cards"]);
+  });
+  (config?.views || []).forEach((v, vi) => {
+    list(v.cards, ["views", vi, "cards"]);
+    (v.sections || []).forEach((s, si) => list(s.cards, ["views", vi, "sections", si, "cards"]));
+  });
+  return out;
+}
+function patch(ctx, key, change2) {
+  const id = key.slice(CARD_PREFIX.length);
+  ctx.settings.update((x) => {
+    const old = x.ownCards?.[id];
+    if (old) x.ownCards = { ...x.ownCards, [id]: { ...old, ...change2 } };
+  });
+}
+function create(ctx, container, data) {
+  const id = Math.random().toString(36).slice(2, 10);
+  ctx.settings.update((x) => {
+    x.ownCards = { ...x.ownCards || {}, [id]: { style: "panel", css: "", span: 1, ...data } };
+  });
+  ctx.settings.add(container, CARD_PREFIX + id, []);
+}
+var editors = null;
+function loadEditors(hass) {
+  return editors ||= (async () => {
+    await prepare(hass);
+    const helpers = await window.loadCardHelpers();
+    helpers.createCardElement({ type: "vertical-stack", cards: [] });
+    await customElements.whenDefined("hui-vertical-stack-card");
+    await customElements.get("hui-vertical-stack-card").getConfigElement();
+  })();
+}
+var LL = { views: [], title: "" };
+function editSheet(ctx, { config, onSave }) {
+  const sheet = openSheet(ctx, { title: "Karte bearbeiten", cls: "tall hp-cardedit" });
+  let current = structuredClone(config);
+  const ed = document.createElement("hui-card-element-editor");
+  ed.hass = ctx.hass;
+  ed.lovelace = LL;
+  ed.value = structuredClone(config);
+  ed.addEventListener("config-changed", (e) => {
+    e.stopPropagation();
+    if (e.detail.config) {
+      current = e.detail.config;
+      preview();
+    }
+  });
+  const box = h("div", { class: "hp-cardedit-preview" });
+  async function preview() {
+    try {
+      const el = (await window.loadCardHelpers()).createCardElement(structuredClone(current));
+      el.hass = ctx.hass;
+      box.replaceChildren(el);
+    } catch (e) {
+      box.textContent = String(e.message || e);
+    }
+  }
+  const yaml = h("button", { class: "hp-chip", onclick: () => ed.toggleMode?.() }, icon("mdi:code-braces"), "Editor / YAML");
+  const save = h("button", { class: "hp-chip", onclick: () => {
+    onSave(current);
+    sheet.close();
+  } }, icon("mdi:check"), "Speichern");
+  sheet.body.append(ed, h("div", { class: "hp-label" }, "Vorschau"), box, h("div", { class: "hp-cardedit-btns" }, yaml, save));
+  preview();
+}
+async function newCard(ctx, container) {
+  const sheet = openSheet(ctx, { title: "Neue Karte", cls: "tall hp-cardedit" });
+  sheet.body.append(h("p", { class: "hp-muted" }, "Editor wird geladen \u2026"));
+  try {
+    await loadEditors(ctx.hass);
+  } catch (e) {
+    sheet.body.replaceChildren(h("p", {}, `Der Editor l\xE4sst sich nicht laden: ${e.message || e}`));
+    return;
+  }
+  const picker = document.createElement("hui-card-picker");
+  picker.hass = ctx.hass;
+  picker.lovelace = LL;
+  picker.addEventListener("config-changed", (e) => {
+    e.stopPropagation();
+    sheet.close();
+    editSheet(ctx, { config: e.detail.config, onSave: (config) => create(ctx, container, { config }) });
+  });
+  sheet.body.replaceChildren(picker);
+}
+async function fromDashboards(ctx, container) {
+  const sheet = openSheet(ctx, { title: "Aus meinen Dashboards", subtitle: "Die Karte wird kopiert und geh\xF6rt dann dem Panel", cls: "tall" });
+  sheet.body.append(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
+  let boards = [];
+  try {
+    boards = await ctx.hass.callWS({ type: "lovelace/dashboards/list" });
+  } catch {
+  }
+  const box = h("div", { class: "hp-owncards-pick" });
+  for (const url_path of [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])]) {
+    let found = [];
+    try {
+      found = findCards(await ctx.hass.callWS({ type: "lovelace/config", url_path }));
+    } catch {
+      continue;
+    }
+    if (!found.length) continue;
+    box.append(h("div", { class: "hp-label" }, boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht"));
+    for (const { card: card2 } of found) {
+      const name = [card2.type.replace("custom:", ""), card2.title || card2.name || card2.entity].filter(Boolean).join(" \xB7 ");
+      box.append(h(
+        "div",
+        { class: "hp-owncards-row" },
+        h("span", {}, name),
+        h("button", { class: "hp-chip", onclick: () => {
+          create(ctx, container, { config: structuredClone(card2) });
+          sheet.close();
+        } }, "Kopieren")
+      ));
+    }
+  }
+  if (!box.children.length) box.append(h("p", { class: "hp-muted" }, "Keine Karten gefunden."));
+  sheet.body.replaceChildren(box);
+}
+function addCardSheet(ctx, container) {
+  const sheet = openSheet(ctx, { title: "Karte hinzuf\xFCgen" });
+  const go = (fn) => () => {
+    sheet.close();
+    fn(ctx, container);
+  };
+  sheet.body.append(h(
+    "div",
+    { class: "hp-owncards-pick" },
+    h("button", { class: "hp-chip", onclick: go(newCard) }, icon("mdi:plus-box-outline"), "Neue Karte"),
+    h("button", { class: "hp-chip", onclick: go(fromDashboards) }, icon("mdi:view-dashboard-outline"), "Aus meinen Dashboards")
+  ));
+}
+var addCardButton = (ctx, container) => h("button", { class: "hp-chip hp-owncards-add", onclick: () => addCardSheet(ctx, container) }, icon("mdi:card-plus-outline"), "Karte hinzuf\xFCgen");
+function cssSheet(ctx, key, data) {
+  const sheet = openSheet(ctx, { title: "Eigenes CSS", subtitle: "Gilt nur f\xFCr diese Karte" });
+  const area = h("textarea", { class: "hp-input hp-owncard-css", rows: "8", placeholder: "ha-card { background: red; }" });
+  area.value = data.css || "";
+  sheet.body.append(area, h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => {
+    patch(ctx, key, { css: area.value });
+    sheet.close();
+  } }, icon("mdi:check"), "Speichern")));
+}
+var cache2 = /* @__PURE__ */ new Map();
+async function element(hass, key, data) {
+  await prepare(hass);
+  const config = data.config;
+  const sig = JSON.stringify([config, data.css]);
+  const hit = cache2.get(key);
+  if (hit?.sig === sig) return hit.el;
+  const el = (await window.loadCardHelpers()).createCardElement(structuredClone(config));
+  cache2.set(key, { sig, el });
+  return el;
+}
+function applyCss(el, css, tries = 20) {
+  if (!css) return;
+  const root = el.shadowRoot;
+  if (!root) {
+    if (tries) setTimeout(() => applyCss(el, css, tries - 1), 150);
+    return;
+  }
+  if (root.querySelector("style[data-dinipanel]")) return;
+  const st = document.createElement("style");
+  st.dataset.dinipanel = "";
+  st.textContent = css;
+  root.append(st);
+}
+function fitRows(slot, body) {
+  const ro = new ResizeObserver(() => {
+    const grid = slot.parentElement;
+    if (!grid) return;
+    const cs = getComputedStyle(grid);
+    const row3 = parseFloat(cs.gridAutoRows);
+    const gap = parseFloat(cs.rowGap) || 0;
+    const tall = body.offsetHeight + (slot.querySelector(".hp-owncard-edit")?.offsetHeight || 0);
+    slot.style.gridRowEnd = row3 > 0 ? `span ${Math.max(1, Math.ceil((tall + gap) / (row3 + gap)))}` : "auto";
+  });
+  ro.observe(body);
+}
+function cardTile(ctx, key, { container }) {
+  const data = cardOf(ctx.settings.s, key);
+  const body = h("div", { class: "hp-owncard-body" });
+  const slot = h("div", { class: `hp-owncard span-${data.span || 1} ${data.style === "orig" ? "orig" : ""}`, dataset: { key } }, body);
+  let el = null;
+  element(ctx.hass, key, data).then((card2) => {
+    el = card2;
+    el.hass = ctx.hass;
+    body.replaceChildren(el);
+    applyCss(el, data.css);
+  }, (e) => body.replaceChildren(h("div", { class: "hp-card hp-owncard-error" }, `Karte l\xE4sst sich nicht laden: ${e.message || e}`)));
+  fitRows(slot, body);
+  if (ctx.editing) {
+    const b = (ic, label, fn) => {
+      const x = h("button", { class: "hp-round", "aria-label": label, title: label }, icon(ic));
+      x.addEventListener("pointerdown", (e) => e.stopPropagation());
+      x.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fn();
+      });
+      return x;
+    };
+    slot.append(h(
+      "div",
+      { class: "hp-owncard-edit" },
+      b("mdi:pencil-outline", "Bearbeiten", async () => {
+        await loadEditors(ctx.hass);
+        editSheet(ctx, { config: data.config, onSave: (config) => patch(ctx, key, { config }) });
+      }),
+      b("mdi:arrow-expand-horizontal", "Breite", () => patch(ctx, key, { span: (data.span || 1) % 3 + 1 })),
+      b(data.style === "orig" ? "mdi:palette-outline" : "mdi:palette", data.style === "orig" ? "Panel-Stil" : "Original", () => patch(ctx, key, { style: data.style === "orig" ? "panel" : "orig" })),
+      b("mdi:code-tags", "Eigenes CSS", () => cssSheet(ctx, key, data)),
+      b("mdi:minus", "Entfernen", () => ctx.hideItem(container, key))
+    ));
+  }
+  slot.update = (hass) => {
+    if (el) el.hass = hass;
+  };
+  ctx.live.push(slot);
+  return slot;
+}
+
+// custom_components/hauspanel/frontend/lib/layouts.js
 init_links();
 
 // custom_components/hauspanel/frontend/lib/fuel.js
@@ -10975,8 +11454,8 @@ init_windows();
 // custom_components/hauspanel/frontend/lib/doors.js
 init_domains();
 function roomDoors(hass, ids, shown = () => true) {
-  const cache = {};
-  return (ids || []).filter((id) => typeof id === "string" && id.startsWith("binary_sensor.") && hass?.states?.[id]?.attributes?.device_class === "door" && shown(id) && !linkedCover(hass, id, cache));
+  const cache3 = {};
+  return (ids || []).filter((id) => typeof id === "string" && id.startsWith("binary_sensor.") && hass?.states?.[id]?.attributes?.device_class === "door" && shown(id) && !linkedCover(hass, id, cache3));
 }
 var doorsOpen = (hass, ids) => ids.filter((id) => hass?.states?.[id]?.state === "on").length;
 
@@ -13269,8 +13748,8 @@ function statusItems(ctx, hass = ctx.hass) {
 }
 function secItems(ctx, hass) {
   const sec = ctx.securityItems();
-  const cache = hass === ctx.hass ? linkCache(ctx) : {};
-  const linked = new Set(sec.map((id) => linkedCover(hass, id, cache)).filter(Boolean));
+  const cache3 = hass === ctx.hass ? linkCache(ctx) : {};
+  const linked = new Set(sec.map((id) => linkedCover(hass, id, cache3)).filter(Boolean));
   const dc = (id) => hass.states[id]?.attributes.device_class;
   const gates = ctx.model.all.filter((id) => domainOf(id) === "cover" && GATES2.has(dc(id)) && !linked.has(id));
   const alarm = sec.filter((id) => domainOf(id) === "alarm_control_panel");
@@ -14611,9 +15090,9 @@ function openPrinter(ctx, p) {
     eta.textContent = active && Number.isFinite(end) ? t("app_done_at", { time: formatTime(hs, new Date(end)) }) : s === "finish" ? t("printer_done") : "";
     eta.hidden = !eta.textContent;
     const L = num3(hs, p.layer);
-    const LL = num3(hs, p.layers);
+    const LL2 = num3(hs, p.layers);
     const z = num3(hs, p.z);
-    sLayer.v.textContent = L != null && LL ? `${L} / ${LL}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "\u2013";
+    sLayer.v.textContent = L != null && LL2 ? `${L} / ${LL2}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "\u2013";
     const temp = (a, b) => {
       const v = num3(hs, a);
       const tg = num3(hs, b);
@@ -21012,7 +21491,7 @@ var bells = (ctx) => memo(ctx, "bells", () => doorbells(ctx.hass));
 var unifi = (ctx) => memo(ctx, "unifi", () => unifiNet(ctx.hass));
 var prints = (ctx, all) => memo(ctx, all ? "printersAll" : "printers", () => runningPrinters(ctx.hass, all ? { all: true } : void 0));
 var babyCam = (ctx) => memo(ctx, "babyCam", () => babyCamera(ctx));
-var exists = (ctx) => (k) => k.startsWith("sep:") || !!ctx.hass.states[k] || (isLinkKey(k) ? !!linkOf(ctx.settings.s, k) : false) || (isTodoKey(k) ? !!ctx.hass.states[todoOfKey(k)] : false) || (k === MEALS_KEY ? mealCalendars(ctx.hass).length > 0 : false) || (k.startsWith("bby:") ? !!babyCam(ctx) : k.startsWith("wbx:") ? boxes(ctx).includes(k.slice(4)) : /^(app|prn|car|pol|bel|hpu|net):/.test(k) && !!ctx.hass.devices?.[k.slice(4)]);
+var exists = (ctx) => (k) => k.startsWith("sep:") || !!cardOf(ctx.settings.s, k) || !!ctx.hass.states[k] || (isLinkKey(k) ? !!linkOf(ctx.settings.s, k) : false) || (isTodoKey(k) ? !!ctx.hass.states[todoOfKey(k)] : false) || (k === MEALS_KEY ? mealCalendars(ctx.hass).length > 0 : false) || (k.startsWith("bby:") ? !!babyCam(ctx) : k.startsWith("wbx:") ? boxes(ctx).includes(k.slice(4)) : /^(app|prn|car|pol|bel|hpu|net):/.test(k) && !!ctx.hass.devices?.[k.slice(4)]);
 function roomStats(ctx, area) {
   const hass = ctx.hass;
   const items = ctx.settings.arrange(`room:${area.id}`, area.tiles, exists(ctx)).items.filter((k) => !k.startsWith("sep:"));
@@ -21632,6 +22111,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
     if (k.startsWith("bby:")) return !!babyCam(ctx);
     if (k.startsWith("wbx:")) return boxes(ctx).includes(k.slice(4));
     if (isLinkKey(k)) return !!linkOf(ctx.settings.s, k);
+    if (isCardKey(k)) return !!cardOf(ctx.settings.s, k);
     if (isTodoKey(k)) return !!ctx.hass.states[todoOfKey(k)];
     if (/^(app|prn|car|pol|bel|hpu|net|bby|wbx):/.test(k)) return !!ctx.hass.devices?.[k.slice(4)];
     return k.startsWith("sep:") || !!ctx.hass.states[k];
@@ -21651,6 +22131,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
     else if (key === "card:today") el = todayCardEl(ctx, container);
     else if (key.startsWith("sep:")) el = createSeparator(ctx, container, key, ctx.settings.sepTitle(container, key));
     else if (isLinkKey(key)) el = linkTile(ctx, key, { container });
+    else if (isCardKey(key)) el = cardTile(ctx, key, { container });
     else if (isTodoKey(key)) el = todoCard(ctx, key, { container, minus: editMinus(ctx, container, key) });
     else if (key === MEALS_KEY) {
       el = mealsCard(ctx, { container, minus: editMinus(ctx, container, key) });
@@ -21662,7 +22143,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
       el = createTile(ctx, key, { size: own ? 1 : ctx.settings.size(key), container });
       ctx.live.push(el);
     }
-    if (el && own && !key.startsWith("sep:")) favSize(ctx, el, key);
+    if (el && own && !key.startsWith("sep:") && !isCardKey(key)) favSize(ctx, el, key);
     else if (el && (key.startsWith("room:") || key.startsWith("card:"))) applyCardSize(ctx, el, key);
     if (el) grid.append(el);
   }
@@ -21677,6 +22158,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
   const tools = h(
     "div",
     { class: "hp-edit-tools" },
+    addCardButton(ctx, container),
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
       if (title !== null) ctx.settings.addSeparator(container, title, items);
@@ -22269,6 +22751,7 @@ function itemsBox(ctx, g, variant) {
     let el;
     if (key.startsWith("sep:")) el = createSeparator(ctx, g.container, key, ctx.settings.sepTitle(g.container, key));
     else if (isLinkKey(key)) el = linkTile(ctx, key, { container: g.container, variant: variant === "list" ? "row" : "tile" });
+    else if (isCardKey(key)) el = cardTile(ctx, key, { container: g.container });
     else if (isTodoKey(key)) el = todoCard(ctx, key, { container: g.container, minus: editMinus(ctx, g.container, key) });
     else if (key === MEALS_KEY) {
       el = mealsCard(ctx, { container: g.container, minus: editMinus(ctx, g.container, key) });
@@ -22300,6 +22783,7 @@ function itemsBox(ctx, g, variant) {
   wrap.append(h(
     "div",
     { class: "hp-edit-tools" },
+    g.container === "vacuum" || g.container.startsWith("page:") ? addCardButton(ctx, g.container) : null,
     variant === "list" ? h("button", { class: "hp-chip", onclick: () => ctx.openAdd(g.container, g.items, g.addDomains) }, icon("mdi:plus"), t("add")) : null,
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
@@ -23556,7 +24040,7 @@ function openPersonMap(ctx, personId) {
   sheet.body.append(view);
   let z = MAP_ZOOM;
   let c = tileXY(start.lat, start.lon, z);
-  const cache = /* @__PURE__ */ new Map();
+  const cache3 = /* @__PURE__ */ new Map();
   let frame = 0;
   const draw = () => {
     cancelAnimationFrame(frame);
@@ -23570,19 +24054,19 @@ function openPersonMap(ctx, personId) {
       for (const tl of want) {
         const key = `${tl.z}/${tl.x}/${tl.y}`;
         keep.add(key);
-        let img = cache.get(key);
+        let img = cache3.get(key);
         if (!img) {
           img = h("img", { alt: "", draggable: "false", referrerpolicy: "strict-origin-when-cross-origin" });
           img.src = tileUrl(tl);
-          cache.set(key, img);
+          cache3.set(key, img);
         }
         img.style.left = `${tl.left}px`;
         img.style.top = `${tl.top}px`;
         if (img.parentNode !== tiles) tiles.append(img);
       }
-      for (const [key, img] of cache) if (!keep.has(key)) {
+      for (const [key, img] of cache3) if (!keep.has(key)) {
         img.remove();
-        cache.delete(key);
+        cache3.delete(key);
       }
       zones.replaceChildren(...zoneCircles(ctx.hass, c.x, c.y, z, w, hh).map((zn) => h("div", { class: "hp-pm-zone", title: zn.name, style: { left: `${zn.left}px`, top: `${zn.top}px`, width: `${zn.r * 2}px`, height: `${zn.r * 2}px` } }, h("span", {}, zn.name))));
       people.replaceChildren(...Object.keys(ctx.hass.states).filter((id) => id.startsWith("person.")).map((id) => {
@@ -23603,8 +24087,8 @@ function openPersonMap(ctx, personId) {
     const f = 2 ** (nz - z);
     c = { x: c.x * f, y: c.y * f };
     z = nz;
-    for (const img of cache.values()) img.remove();
-    cache.clear();
+    for (const img of cache3.values()) img.remove();
+    cache3.clear();
     draw();
   };
   plus.addEventListener("click", () => zoom(1));
@@ -24024,7 +24508,7 @@ function photoFrame(ctx) {
       }
     }
   };
-  const prepare = async () => {
+  const prepare2 = async () => {
     if (busy || next) return;
     const mine = ++gen;
     busy = true;
@@ -24085,7 +24569,7 @@ function photoFrame(ctx) {
       sec = 0;
       gen++;
       busy = false;
-      await prepare();
+      await prepare2();
       show();
     },
     stop() {
@@ -24110,7 +24594,7 @@ function photoFrame(ctx) {
         gen++;
         busy = false;
       }
-      if (sec >= every - PHOTO_PREPARE_SEC) prepare();
+      if (sec >= every - PHOTO_PREPARE_SEC) prepare2();
       if (sec >= every) show();
     }
   };
@@ -25914,9 +26398,9 @@ function openSettings(ctx) {
       }
       if (chosen === "sidebar") {
         const side = { ...SIDE_DEFAULTS, ...s.side || {} };
-        const setSide = (patch) => {
+        const setSide = (patch2) => {
           S.update((x) => {
-            x.side = { ...side, ...patch };
+            x.side = { ...side, ...patch2 };
           });
           draw();
         };
@@ -28519,6 +29003,45 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-side-sep { height: 1px; background: var(--hp-border); margin: 4px 0; }
 .hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
+.hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
+.hp-vacpage-left { display: grid; gap: 14px; min-width: 0; }
+.hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }
+.hp-vacpage-row > span { opacity: .75; }
+.hp-vacpage-row > b { font-weight: 500; text-align: right; }
+.hp-vacpage-row select, .hp-vacpage-row input { font: inherit; color: inherit; background: rgba(128,128,128,.18); border: 1px solid rgba(128,128,128,.25); border-radius: 10px; padding: 7px 10px; min-width: 0; max-width: 62%; }
+.hp-vacpage-row input { width: 72px; }
+.hp-vacpage-row option { color: #111; }
+.hp-vacpage-box[hidden] { display: none; }
+.hp-root[data-theme="dark"] .hp-vacpage-map { --ha-card-background: rgba(20,20,22,.78); --card-background-color: #1c1c1e; --primary-background-color: #111113; --secondary-background-color: #232326; --primary-text-color: #f2f2f2; --secondary-text-color: #b9b9be; --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.1); color: #f2f2f2; }
+.hp-vacpage-pick { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }
+.hp-vacpage-pick > ha-icon { --mdc-icon-size: 64px; opacity: .7; }
+.hp-vacpage-change { align-self: center; }
+.hp-vacpage-info { display: grid; gap: 14px; }
+.hp-vacpage-box { padding: 16px; display: grid; gap: 10px; }
+.hp-vacpage-status { font-size: 24px; font-weight: 600; }
+.hp-vacpage-battery { opacity: .75; }
+.hp-vacpage-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-vacpage-wear { display: grid; gap: 12px; }
+.hp-vacpage-bar > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 5px; }
+.hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
+.hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
+@media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
+.hp-owncard { position: relative; min-width: 0; align-self: start; font-family: inherit; }
+.hp-owncard.span-2 { grid-column: span 2; }
+.hp-owncard.span-3 { grid-column: 1 / -1; }
+.editing .hp-owncard-body { pointer-events: none; min-height: 60px; }
+.hp-owncard:not(.orig) { --ha-card-border-radius: var(--hp-radius, 18px); --ha-card-box-shadow: none; --primary-color: var(--hp-accent); --ha-font-family-body: inherit; --ha-card-header-font-family: inherit; }
+.hp-root[data-theme="dark"] .hp-owncard:not(.orig) { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
+.hp-owncard-edit { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
+.hp-owncard-error { padding: 16px; }
+.hp-owncard-css { width: 100%; box-sizing: border-box; font-family: monospace; }
+.hp-owncards-pick { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.hp-owncards-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hp-owncards-row > span { flex: 1 1 140px; min-width: 0; }
+.hp-cardedit-preview { margin: 10px 0; }
+.hp-cardedit-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.hp-sheet.hp-cardedit { --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --card-background-color: #2a2527; --ha-card-background: #2a2527; --primary-background-color: #211d1f; --secondary-background-color: #332d30; --divider-color: rgba(255,255,255,.14); --mdc-theme-surface: #2a2527; --mdc-text-field-fill-color: #332d30; --mdc-text-field-ink-color: #f4f0ee; --mdc-text-field-label-ink-color: #cfc8c5; --input-fill-color: #332d30; --input-ink-color: #f4f0ee; }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 
@@ -31810,7 +32333,8 @@ var BUILT_IN_TABS = {
   rooms: { icon: "mdi:view-grid-outline", label: "tab_rooms" },
   media: { icon: "mdi:play-box-outline", label: "tab_media" },
   security: { icon: "mdi:shield-outline", label: "tab_security" },
-  energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" }
+  energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
+  vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" }
 };
 var PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
 setLangBase(new URL("./lib/lang/", import.meta.url).href);
@@ -32335,6 +32859,7 @@ var HausPanelElement = class extends HTMLElement {
     if (m.media.length) avail.push("media");
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
+    if (vacuumIds(this._hass).length) avail.push("vacuum");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
     return this.settings.arrange("dock", avail);
@@ -32389,6 +32914,9 @@ var HausPanelElement = class extends HTMLElement {
     }
     if (tab === "energy" && !ruleOff(this, "energy")) {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
+    }
+    if (tab === "vacuum") {
+      return { groups: [], top: vacuumPage(this, groupsBox(this, [{ container: "vacuum", title: "", items: [], emptyText: " " }], "grid", {})), title: t("vacuum_tab"), label: "" };
     }
     if (tab === "security" && !this.editing) {
       const side = { ...SIDE_DEFAULTS, ...this.settings.s.side || {} };
@@ -32525,7 +33053,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this._main.querySelector(".hp-embed")) return;
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,
