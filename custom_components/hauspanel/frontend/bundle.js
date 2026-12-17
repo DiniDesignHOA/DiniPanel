@@ -2018,6 +2018,7 @@ var init_i18n = __esm({
       other: "Other",
       rooms: "Rooms",
       tab_home: "Home",
+      tab_planner: "Planner",
       tab_media: "Media",
       tab_security: "Security",
       tab_scenes: "Scenes",
@@ -3114,6 +3115,7 @@ var init_i18n = __esm({
       other: "Sonstiges",
       rooms: "R\xE4ume",
       tab_home: "Zuhause",
+      tab_planner: "Planer",
       tab_media: "Medien",
       tab_security: "Sicherheit",
       tab_scenes: "Szenen",
@@ -13502,7 +13504,7 @@ function itemRow(ctx, item, onDone) {
   return row3;
 }
 var VIEW_KEY = "hauspanel.calView";
-function openCalendar(ctx) {
+function calendarParts(ctx) {
   const hass = ctx.hass;
   let month = /* @__PURE__ */ new Date();
   month.setDate(1);
@@ -13651,14 +13653,28 @@ function openCalendar(ctx) {
     }
     load2();
   };
-  const sheet = openSheet(ctx, { title: t("calendar"), cls: "full", actions: h("div", { class: "hp-month-nav" }, views, todayBtn, prev, title, next) });
+  const nav = h("div", { class: "hp-month-nav" }, views, todayBtn, prev, title, next);
+  return { nav, body: [viewsBody, layout, week], start: () => {
+    draw();
+    load2();
+  } };
+}
+function openCalendar(ctx) {
+  const cal = calendarParts(ctx);
+  const sheet = openSheet(ctx, { title: t("calendar"), cls: "full", actions: cal.nav });
   if (!ctx.agenda.calendars().length) {
     sheet.body.append(h("div", { class: "hp-empty" }, t("no_calendars")));
     return;
   }
-  sheet.body.append(viewsBody, layout, week);
-  draw();
-  load2();
+  sheet.body.append(...cal.body);
+  cal.start();
+}
+function plannerCalendar(ctx) {
+  if (!ctx.agenda.calendars().length) return h("div", { class: "hp-card hp-planner" }, h("div", { class: "hp-empty" }, t("no_calendars")));
+  const cal = calendarParts(ctx);
+  const box = h("div", { class: "hp-card hp-planner" }, h("div", { class: "hp-planner-nav" }, cal.nav), ...cal.body);
+  cal.start();
+  return box;
 }
 function openReminders(ctx) {
   const sheet = openSheet(ctx, { title: t("reminders"), cls: "tall" });
@@ -29106,6 +29122,8 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-day .hp-dots i { width: 5px; height: 5px; }
 .hp-day-head { font-size: 20px; font-weight: 400; margin-bottom: 8px; }
 .hp-day-list { overflow-y: auto; }
+.hp-planner { padding: 14px; display: grid; gap: 12px; margin-bottom: 14px; }
+.hp-planner-nav { display: flex; }
 .hp-month-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .hp-month-title { min-width: 150px; text-align: center; font-weight: 500; text-transform: capitalize; }
 /* Week view and events (A265, A266): seven columns, on a phone seven rows; plus on a day where a calendar can add. */
@@ -32348,6 +32366,7 @@ var BUILT_IN_TABS = {
   security: { icon: "mdi:shield-outline", label: "tab_security" },
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
   vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
+  planner: { icon: "mdi:calendar-month-outline", label: "tab_planner" },
   light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
   climate: { icon: "mdi:thermostat", label: "climate" },
   cover: { icon: "mdi:blinds", label: "shades" },
@@ -32878,6 +32897,7 @@ var HausPanelElement = class extends HTMLElement {
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
+    if (this.agenda.calendars().length || this.agenda.todoLists().length) avail.push("planner");
     for (const [tab, domain] of Object.entries(KIND_TABS)) if (m.all.some((id) => domainOf(id) === domain)) avail.push(tab);
     if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
@@ -32939,6 +32959,10 @@ var HausPanelElement = class extends HTMLElement {
       const domain = KIND_TABS[tab];
       const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
       return { groups, top: null, title: this.tabLabel(tab), label: "" };
+    }
+    if (tab === "planner") {
+      const lists = this.agenda.todoLists().map((id) => `todo:${id}`);
+      return { groups: lists.length ? [{ container: "planner", title: t("reminders"), items: lists, emptyText: " " }] : [], top: plannerCalendar(this), title: t("tab_planner"), label: "" };
     }
     if (tab === "camera") {
       return { groups: [], top: this.editing ? cameraEditor(this) : cameraView(this), title: this.tabLabel(tab), label: "" };
@@ -33081,7 +33105,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,
