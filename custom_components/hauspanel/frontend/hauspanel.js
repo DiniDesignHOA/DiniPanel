@@ -54,6 +54,7 @@ import { ruledHass, ruleOff, adminRules } from "./lib/rules.js";
 import { watchRestart, LIVE } from "./lib/restart.js";
 
 import { vacuumPage, vacuumIds } from "./lib/vacuumpage.js";
+import { musicPage } from "./lib/musicpage.js";
 
 const BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
@@ -63,6 +64,7 @@ const BUILT_IN_TABS = {
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
   vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
   planner: { icon: "mdi:calendar-month-outline", label: "tab_planner" },
+  music: { icon: "mdi:spotify", label: "tab_music" },
   light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
   climate: { icon: "mdi:thermostat", label: "climate" },
   cover: { icon: "mdi:blinds", label: "shades" },
@@ -675,6 +677,7 @@ class HausPanelElement extends HTMLElement {
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
     if (this.agenda.calendars().length || this.agenda.todoLists().length) avail.push("planner");
+    if (m.spotify.length) avail.push("music");
     // The Shades page only for real shades (a garage door or a gate is not one); Light and Climate for anything.
     const SHADES = new Set(["shutter", "blind", "curtain", "shade", "awning", "damper"]);
     for (const [tab, domain] of Object.entries(KIND_TABS)) {
@@ -750,6 +753,9 @@ class HausPanelElement extends HTMLElement {
       const domain = KIND_TABS[tab];
       const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
       return { groups, top: null, title: this.tabLabel(tab), label: "" };
+    }
+    if (tab === "music") {
+      return { groups: [], top: musicPage(this), title: t("tab_music"), label: "" };
     }
     if (tab === "planner") {
       const lists = this.agenda.todoLists().map((id) => `todo:${id}`);
@@ -911,7 +917,7 @@ class HausPanelElement extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this.tab === "music" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, { editing: this.editing, size: this.settings.device.tileSize, height: this.settings.device.tileHeight, cols: colsFor(this.settings.device, "home"), colsRoom: colsFor(this.settings.device, "room"),
       colsRooms: colsFor(this.settings.device, "rooms"), roomRows: this.isPhone ? 0 : this.settings.device.roomRows || 0 }));
   }

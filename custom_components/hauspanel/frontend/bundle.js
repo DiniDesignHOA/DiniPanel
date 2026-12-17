@@ -2019,6 +2019,7 @@ var init_i18n = __esm({
       rooms: "Rooms",
       tab_home: "Home",
       tab_planner: "Planner",
+      tab_music: "Music",
       tab_media: "Media",
       tab_security: "Security",
       tab_scenes: "Scenes",
@@ -3116,6 +3117,7 @@ var init_i18n = __esm({
       rooms: "R\xE4ume",
       tab_home: "Zuhause",
       tab_planner: "Planer",
+      tab_music: "Musik",
       tab_media: "Medien",
       tab_security: "Sicherheit",
       tab_scenes: "Szenen",
@@ -29269,6 +29271,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-day .hp-dots i { width: 5px; height: 5px; }
 .hp-day-head { font-size: 20px; font-weight: 400; margin-bottom: 8px; }
 .hp-day-list { overflow-y: auto; }
+.hp-music { display: grid; gap: 14px; }
+.hp-music-top, .hp-music-lib, .hp-music-empty { padding: 16px; display: grid; gap: 12px; }
+.hp-music-targets { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-music-volbox { display: flex; align-items: center; gap: 10px; }
+.hp-music-vol { flex: 1; accent-color: var(--hp-accent); }
+.hp-music-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hp-music-title { font-size: 17px; font-weight: 500; display: grid; gap: 2px; min-width: 0; }
+.hp-music-title small { opacity: .7; font-size: 13px; font-weight: 400; }
+.hp-music-ctl { display: flex; gap: 8px; }
+.hp-browse-item { position: relative; }
+.hp-browse-play { position: absolute; right: 8px; bottom: 36px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--hp-accent); color: var(--hp-acc-text); }
 .hp-planner { padding: 14px; display: grid; gap: 12px; margin-bottom: 14px; }
 .hp-planner-nav { display: flex; }
 .hp-month-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
@@ -32505,6 +32518,142 @@ function watchRestart(conn, urlPath) {
   });
 }
 
+// custom_components/hauspanel/frontend/lib/musicpage.js
+init_util();
+var norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+function playerForSource(hass, name) {
+  const n = norm(name);
+  return Object.keys(hass.states).find((id) => id.startsWith("media_player.") && !hass.entities?.[id]?.platform?.startsWith("spotify") && norm(hass.states[id].attributes.friendly_name) === n) || null;
+}
+function targetList(spotifyState) {
+  const list = Array.isArray(spotifyState?.attributes?.source_list) ? [...spotifyState.attributes.source_list] : [];
+  const i = list.findIndex((s) => /^(überall|everywhere)$/i.test(s));
+  if (i > 0) list.unshift(...list.splice(i, 1));
+  return list;
+}
+function musicPage(ctx) {
+  const sp = ctx.model.spotify[0];
+  const root = h("div", { class: "hp-music" });
+  if (!sp) {
+    root.append(h("div", { class: "hp-card hp-music-empty" }, "Spotify ist noch nicht in Home Assistant eingerichtet."));
+    return root;
+  }
+  const hass0 = () => ctx.hass;
+  const KEY3 = "dinipanel.musicTarget";
+  const saved = () => {
+    try {
+      return localStorage.getItem(KEY3);
+    } catch {
+      return null;
+    }
+  };
+  const targets = h("div", { class: "hp-music-targets" });
+  const vol = h("input", { type: "range", min: "0", max: "100", class: "hp-music-vol", "aria-label": "Lautst\xE4rke" });
+  const volBox = h("div", { class: "hp-music-volbox" }, icon("mdi:volume-medium"), vol);
+  const now = h("div", { class: "hp-music-now" });
+  const browse = h("div", { class: "hp-music-browse" });
+  const head = h("div", { class: "hp-card hp-music-top" }, h("div", { class: "hp-label" }, "Wo soll es spielen?"), targets, volBox, now);
+  root.append(head, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
+  let target = null;
+  const current = (hass) => {
+    const st = hass.states[sp];
+    const list = targetList(st);
+    if (target && list.includes(target)) return target;
+    const s = saved();
+    return (s && list.includes(s) ? s : st?.attributes?.source && list.includes(st.attributes.source) ? st.attributes.source : list[0]) || null;
+  };
+  const targetPlayer = () => target ? playerForSource(hass0(), target) : null;
+  vol.addEventListener("change", () => {
+    const p = targetPlayer();
+    if (p) hass0().callService("media_player", "volume_set", { entity_id: p, volume_level: Number(vol.value) / 100 });
+  });
+  async function play(c) {
+    if (!target) return ctx.toast("Bitte erst ein Ziel w\xE4hlen.");
+    try {
+      await hass0().callService("media_player", "select_source", { entity_id: sp, source: target });
+      await hass0().callService("media_player", "play_media", { entity_id: sp, media_content_id: c.media_content_id, media_content_type: c.media_content_type });
+      ctx.toast(`${c.title} spielt auf ${target}`);
+    } catch (e) {
+      ctx.toast(`Abspielen nicht m\xF6glich: ${e.message || e}`);
+    }
+  }
+  async function load2(node, back) {
+    browse.replaceChildren(h("div", { class: "hp-muted" }, "L\xE4dt \u2026"));
+    try {
+      const res = await hass0().callWS({ type: "media_player/browse_media", entity_id: sp, ...node ? { media_content_id: node.media_content_id, media_content_type: node.media_content_type } : {} });
+      const grid = h("div", { class: "hp-browse-grid" });
+      for (const c of (res.children || []).slice(0, 60)) {
+        const item = h(
+          "button",
+          { class: "hp-browse-item" },
+          h("div", { class: "hp-browse-thumb", style: c.thumbnail ? { backgroundImage: `url("${c.thumbnail}")` } : {} }, c.thumbnail ? null : icon(c.can_expand ? "mdi:folder-music-outline" : "mdi:music")),
+          h("span", {}, c.title)
+        );
+        item.addEventListener("click", () => c.can_play && !c.can_expand ? play(c) : c.can_expand ? load2(c, () => load2(node, back)) : null);
+        if (c.can_play && c.can_expand) {
+          const b = h("div", { class: "hp-browse-play", role: "button", "aria-label": "Abspielen" }, icon("mdi:play"));
+          b.addEventListener("click", (e) => {
+            e.stopPropagation();
+            play(c);
+          });
+          item.append(b);
+        }
+        grid.append(item);
+      }
+      browse.replaceChildren(...[
+        node ? h("button", { class: "hp-chip small", onclick: back ? back : () => load2() }, icon("mdi:arrow-left"), "Zur\xFCck") : null,
+        node ? h("div", { class: "hp-group-label" }, res.title) : null,
+        grid
+      ].filter(Boolean));
+    } catch (e) {
+      browse.replaceChildren(h("div", { class: "hp-muted" }, `Deine Musik l\xE4sst sich nicht laden: ${e.message || e}`));
+    }
+  }
+  let sig = "";
+  root.update = (hass) => {
+    const st = hass.states[sp];
+    target = current(hass);
+    const p = target ? playerForSource(hass, target) : null;
+    const ps = p && hass.states[p];
+    const next = JSON.stringify([targetList(st), target, st?.state, st?.attributes?.media_title, ps?.attributes?.volume_level]);
+    if (next === sig) return;
+    sig = next;
+    targets.replaceChildren(...targetList(st).map((s) => {
+      const b = h("button", { class: `hp-chip ${s === target ? "active" : ""}` }, icon(/^(überall|everywhere)$/i.test(s) ? "mdi:speaker-multiple" : "mdi:speaker"), s);
+      b.addEventListener("click", () => {
+        target = s;
+        try {
+          localStorage.setItem(KEY3, s);
+        } catch {
+        }
+        sig = "";
+        root.update(hass0());
+      });
+      return b;
+    }));
+    volBox.hidden = !ps;
+    if (ps && document.activeElement !== vol) vol.value = String(Math.round((ps.attributes.volume_level || 0) * 100));
+    const a = st?.attributes || {};
+    const playing = st?.state === "playing" || st?.state === "paused";
+    now.replaceChildren(...playing ? [
+      h("div", { class: "hp-music-title" }, a.media_title || "\u2013", h("small", {}, [a.media_artist, a.source].filter(Boolean).join(" \xB7 "))),
+      h(
+        "div",
+        { class: "hp-music-ctl" },
+        ...[["mdi:skip-previous", "media_previous_track"], [st.state === "playing" ? "mdi:pause" : "mdi:play", "media_play_pause"], ["mdi:skip-next", "media_next_track"]].map(([ic, svc]) => {
+          const b = h("button", { class: "hp-round", "aria-label": svc }, icon(ic));
+          b.addEventListener("click", () => hass.callService("media_player", svc, { entity_id: sp }));
+          return b;
+        })
+      )
+    ] : [h("small", { class: "hp-muted" }, "Gerade l\xE4uft nichts.")]);
+  };
+  root.update(ctx.hass);
+  load2();
+  ctx.live.push(root);
+  return root;
+}
+
 // custom_components/hauspanel/frontend/hauspanel.js
 var BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
@@ -32514,6 +32663,7 @@ var BUILT_IN_TABS = {
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
   vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
   planner: { icon: "mdi:calendar-month-outline", label: "tab_planner" },
+  music: { icon: "mdi:spotify", label: "tab_music" },
   light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
   climate: { icon: "mdi:thermostat", label: "climate" },
   cover: { icon: "mdi:blinds", label: "shades" },
@@ -33045,6 +33195,7 @@ var HausPanelElement = class extends HTMLElement {
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
     if (this.agenda.calendars().length || this.agenda.todoLists().length) avail.push("planner");
+    if (m.spotify.length) avail.push("music");
     const SHADES = /* @__PURE__ */ new Set(["shutter", "blind", "curtain", "shade", "awning", "damper"]);
     for (const [tab, domain] of Object.entries(KIND_TABS)) {
       const ok = (id) => domainOf(id) === domain && (tab !== "cover" || SHADES.has(this._hass.states[id]?.attributes?.device_class));
@@ -33110,6 +33261,9 @@ var HausPanelElement = class extends HTMLElement {
       const domain = KIND_TABS[tab];
       const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
       return { groups, top: null, title: this.tabLabel(tab), label: "" };
+    }
+    if (tab === "music") {
+      return { groups: [], top: musicPage(this), title: t("tab_music"), label: "" };
     }
     if (tab === "planner") {
       const lists = this.agenda.todoLists().map((id) => `todo:${id}`);
@@ -33256,7 +33410,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this.tab === "music" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,

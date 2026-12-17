@@ -652,6 +652,7 @@ tap_on_short: "Переключает", tap_off_short: "Открывает", now
   bg_graphite: "Графит",
   bg_glass: "Синее стекло",
   tab_planner: "Планировщик",
+  tab_music: "Музыка",
   bg_daylight: "Дневной свет",
   corners: "Углы",
   corners_square: "Прямые",

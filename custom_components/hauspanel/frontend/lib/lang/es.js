@@ -553,6 +553,7 @@ tap_on_short: "Cambia", tap_off_short: "Abre", now_tap_switches: "ahora un toque
   bg_graphite: "Carbón",
   bg_glass: "Cristal azul",
   tab_planner: "Planificador",
+  tab_music: "Música",
   bg_daylight: "Luz del día",
   corners: "Esquinas",
   corners_square: "Cuadradas",

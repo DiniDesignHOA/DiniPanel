@@ -792,6 +792,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-day .hp-dots i { width: 5px; height: 5px; }
 .hp-day-head { font-size: 20px; font-weight: 400; margin-bottom: 8px; }
 .hp-day-list { overflow-y: auto; }
+.hp-music { display: grid; gap: 14px; }
+.hp-music-top, .hp-music-lib, .hp-music-empty { padding: 16px; display: grid; gap: 12px; }
+.hp-music-targets { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-music-volbox { display: flex; align-items: center; gap: 10px; }
+.hp-music-vol { flex: 1; accent-color: var(--hp-accent); }
+.hp-music-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hp-music-title { font-size: 17px; font-weight: 500; display: grid; gap: 2px; min-width: 0; }
+.hp-music-title small { opacity: .7; font-size: 13px; font-weight: 400; }
+.hp-music-ctl { display: flex; gap: 8px; }
+.hp-browse-item { position: relative; }
+.hp-browse-play { position: absolute; right: 8px; bottom: 36px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--hp-accent); color: var(--hp-acc-text); }
 .hp-planner { padding: 14px; display: grid; gap: 12px; margin-bottom: 14px; }
 .hp-planner-nav { display: flex; }
 .hp-month-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }

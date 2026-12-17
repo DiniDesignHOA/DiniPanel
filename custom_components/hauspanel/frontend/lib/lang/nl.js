@@ -553,6 +553,7 @@ tap_on_short: "Schakelt", tap_off_short: "Opent", now_tap_switches: "een tik sch
   bg_graphite: "Antraciet",
   bg_glass: "Blauw glas",
   tab_planner: "Planner",
+  tab_music: "Muziek",
   bg_daylight: "Daglicht",
   corners: "Hoeken",
   corners_square: "Vierkant",

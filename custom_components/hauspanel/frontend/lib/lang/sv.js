@@ -553,6 +553,7 @@ tap_on_short: "Växlar", tap_off_short: "Öppnar", now_tap_switches: "ett tryck 
   bg_graphite: "Kol",
   bg_glass: "Blått glas",
   tab_planner: "Planerare",
+  tab_music: "Musik",
   bg_daylight: "Dagsljus",
   corners: "Hörn",
   corners_square: "Kantiga",
