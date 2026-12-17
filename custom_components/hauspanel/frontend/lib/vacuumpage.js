@@ -1,4 +1,5 @@
 // DiniPanel: a built-in page for the robot vacuum, with a Lovelace card (e.g. the Xiaomi Vacuum Map Card) drawn right in it.
+import { roomsBox } from "./vacuumrooms.js";
 import { h, icon } from "./util.js";
 
 export const vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
@@ -169,7 +170,7 @@ export function vacuumPage(ctx, cards) {
       h("div", { class: "hp-vacpage-btns" }, btn("mdi:play", "Start", "start"), btn("mdi:pause", "Pause", "pause"), btn("mdi:home-import-outline", "Zur Station", "return_to_base"))),
     ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear));
-  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, cards || null), info);
+  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, roomsBox(ctx, vac), cards || null), info);
 
   let card = null;
   const pick = async () => {

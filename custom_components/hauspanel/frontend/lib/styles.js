@@ -687,6 +687,20 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
+.hp-vacrooms { padding: 16px; display: grid; gap: 12px; }
+.hp-vacrooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.hp-vacroom { position: relative; display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 16px; background: var(--hp-glass-2); border: 1px solid var(--hp-border); min-height: 66px; align-content: center; transition: background .2s, transform .1s; }
+.hp-vacroom > ha-icon { --mdc-icon-size: 22px; opacity: .8; }
+.hp-vacroom > span { font-weight: 500; font-size: 14.5px; }
+.hp-vacroom small { opacity: .7; font-size: 12px; }
+.hp-vacroom.sel { background: var(--hp-active); color: var(--hp-active-text); border-color: transparent; }
+.hp-vacroom.active { box-shadow: 0 0 0 2px var(--hp-accent); }
+.hp-vacroom.done { opacity: .6; }
+.hp-vacroom.off { opacity: .45; }
+.hp-vacrooms-sum { font-size: 13.5px; opacity: .8; }
+.hp-vacrooms-modes { display: flex; flex-wrap: wrap; }
+.hp-vacrooms-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.hp-vacrooms-start:disabled { opacity: .45; }
 .hp-vacpage-left { display: grid; gap: 14px; min-width: 0; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
 .hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }
