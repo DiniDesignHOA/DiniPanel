@@ -10,7 +10,7 @@ import { renderHome, renderRooms, renderPage, groupsBox, specialTiles, byHomeOrd
 import { SIDE_DEFAULTS, sideShownOn, sideFolded } from "./lib/sidepanel.js";
 import { sortable } from "./lib/drag.js";
 import { confirmDialog, promptDialog, detailsDialog, addDialog, hiddenDialog, toast } from "./lib/dialogs.js";
-import { Agenda, openCalendar, openReminders, todayCard } from "./lib/agenda.js";
+import { Agenda, openCalendar, openReminders, todayCard, plannerCalendar } from "./lib/agenda.js";
 import { Weather, openWeather } from "./lib/weather.js";
 import { WEATHER_ICONS, linkedCover } from "./lib/domains.js";
 import { openPlayer, playerView } from "./lib/media.js";
@@ -62,6 +62,7 @@ const BUILT_IN_TABS = {
   security: { icon: "mdi:shield-outline", label: "tab_security" },
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
   vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
+  planner: { icon: "mdi:calendar-month-outline", label: "tab_planner" },
   light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
   climate: { icon: "mdi:thermostat", label: "climate" },
   cover: { icon: "mdi:blinds", label: "shades" },
@@ -673,6 +674,7 @@ class HausPanelElement extends HTMLElement {
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
+    if (this.agenda.calendars().length || this.agenda.todoLists().length) avail.push("planner");
     for (const [tab, domain] of Object.entries(KIND_TABS)) if (m.all.some((id) => domainOf(id) === domain)) avail.push(tab);
     if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
@@ -743,6 +745,10 @@ class HausPanelElement extends HTMLElement {
       const domain = KIND_TABS[tab];
       const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
       return { groups, top: null, title: this.tabLabel(tab), label: "" };
+    }
+    if (tab === "planner") {
+      const lists = this.agenda.todoLists().map((id) => `todo:${id}`);
+      return { groups: lists.length ? [{ container: "planner", title: t("reminders"), items: lists, emptyText: " " }] : [], top: plannerCalendar(this), title: t("tab_planner"), label: "" };
     }
     if (tab === "camera") {
       return { groups: [], top: this.editing ? cameraEditor(this) : cameraView(this), title: this.tabLabel(tab), label: "" };
@@ -900,7 +906,7 @@ class HausPanelElement extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, { editing: this.editing, size: this.settings.device.tileSize, height: this.settings.device.tileHeight, cols: colsFor(this.settings.device, "home"), colsRoom: colsFor(this.settings.device, "room"),
       colsRooms: colsFor(this.settings.device, "rooms"), roomRows: this.isPhone ? 0 : this.settings.device.roomRows || 0 }));
   }

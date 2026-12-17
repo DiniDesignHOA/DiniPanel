@@ -363,8 +363,8 @@ function itemRow(ctx, item, onDone) {
 
 const VIEW_KEY = "hauspanel.calView";
 
-/** Full-screen month (or week, A265) with the agenda of the chosen day. */
-export function openCalendar(ctx) {
+/** Month (or week, A265) with the agenda of the chosen day: the parts, for the pop-up and for the Planner page. */
+export function calendarParts(ctx) {
   const hass = ctx.hass;
   let month = new Date();
   month.setDate(1);
@@ -487,14 +487,29 @@ export function openCalendar(ctx) {
     else { month = new Date(weekStart.getFullYear(), weekStart.getMonth(), 1); }
     load();
   };
-  const sheet = openSheet(ctx, { title: t("calendar"), cls: "full", actions: h("div", { class: "hp-month-nav" }, views, todayBtn, prev, title, next) });
+  const nav = h("div", { class: "hp-month-nav" }, views, todayBtn, prev, title, next);
+  return { nav, body: [viewsBody, layout, week], start: () => { draw(); load(); } };
+}
+
+/** Full-screen month (or week, A265) with the agenda of the chosen day. */
+export function openCalendar(ctx) {
+  const cal = calendarParts(ctx);
+  const sheet = openSheet(ctx, { title: t("calendar"), cls: "full", actions: cal.nav });
   if (!ctx.agenda.calendars().length) {
     sheet.body.append(h("div", { class: "hp-empty" }, t("no_calendars")));
     return;
   }
-  sheet.body.append(viewsBody, layout, week);
-  draw();
-  load();
+  sheet.body.append(...cal.body);
+  cal.start();
+}
+
+/** The Planner page: the calendar on a card. */
+export function plannerCalendar(ctx) {
+  if (!ctx.agenda.calendars().length) return h("div", { class: "hp-card hp-planner" }, h("div", { class: "hp-empty" }, t("no_calendars")));
+  const cal = calendarParts(ctx);
+  const box = h("div", { class: "hp-card hp-planner" }, h("div", { class: "hp-planner-nav" }, cal.nav), ...cal.body);
+  cal.start();
+  return box;
 }
 
 export function openReminders(ctx) {

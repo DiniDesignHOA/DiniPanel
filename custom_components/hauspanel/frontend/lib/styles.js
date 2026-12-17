@@ -776,6 +776,8 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-day .hp-dots i { width: 5px; height: 5px; }
 .hp-day-head { font-size: 20px; font-weight: 400; margin-bottom: 8px; }
 .hp-day-list { overflow-y: auto; }
+.hp-planner { padding: 14px; display: grid; gap: 12px; margin-bottom: 14px; }
+.hp-planner-nav { display: flex; }
 .hp-month-nav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .hp-month-title { min-width: 150px; text-align: center; font-weight: 500; text-transform: capitalize; }
 /* Week view and events (A265, A266): seven columns, on a phone seven rows; plus on a day where a calendar can add. */
