@@ -1,8 +1,8 @@
 {
   "domain": "hauspanel",
-  "name": "HausPanel",
+  "name": "DiniPanel",
   "codeowners": [
-    "@alpacalabs-de"
+    "@DiniDesignHOA"
   ],
   "config_flow": true,
   "dependencies": [
@@ -11,9 +11,9 @@
     "panel_custom",
     "websocket_api"
   ],
-  "documentation": "https://github.com/alpacalabs-de/hauspanel",
+  "documentation": "https://github.com/DiniDesignHOA/dinipanel",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/alpacalabs-de/hauspanel/issues",
+  "issue_tracker": "https://github.com/DiniDesignHOA/dinipanel/issues",
   "single_config_entry": true,
   "version": "1.41.0"
 }
