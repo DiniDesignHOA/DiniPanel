@@ -28644,6 +28644,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-main { overflow: hidden; min-height: 0; }
 .hp-layout { height: 100%; overflow-y: auto; overflow-x: hidden; padding: 8px 28px 110px; scrollbar-width: none; }
 .hp-layout::-webkit-scrollbar { display: none; }
+.hp-music-pins[hidden] { display: none; }
+.hp-browse-item { position: relative; }
+.hp-browse-pin { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
+.hp-browse-pin.on { color: #ffd54a; }
+.hp-mini { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; border-radius: 22px; background: var(--hp-glass); border: 1px solid var(--hp-border); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); max-width: min(460px, calc(100% - 300px)); }
+.hp-mini[hidden] { display: none; }
+.hp-mini-info { min-width: 0; flex: 1; cursor: pointer; }
+.hp-mini-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-mini small { display: block; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-mini .hp-round { width: 36px; height: 36px; flex: none; }
+.hp-root.layout-phone .hp-mini { bottom: 78px; max-width: calc(100% - 24px); }
 .hp-dock { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 5; max-width: calc(100% - 270px); }
 .hp-dock-tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--hp-bar, rgba(70,45,62,.55)); border: 1px solid var(--hp-border);
   backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 10px 30px var(--hp-bar-shadow, rgba(20,8,16,.35)); overflow-x: auto; scrollbar-width: none; }
@@ -32592,6 +32603,45 @@ function watchRestart(conn, urlPath) {
   });
 }
 
+// custom_components/hauspanel/frontend/lib/miniplayer.js
+init_util();
+function miniInfo(state, tab, editing) {
+  if (editing || tab === "music" || !state) return null;
+  if (state.state !== "playing" && state.state !== "paused") return null;
+  const a = state.attributes || {};
+  return { title: a.media_title || "Spotify", sub: [a.media_artist, a.source].filter(Boolean).join(" \xB7 "), playing: state.state === "playing" };
+}
+function miniPlayer(panel) {
+  const title = h("div", { class: "hp-mini-title" });
+  const sub = h("small", {});
+  const info = h("div", { class: "hp-mini-info" }, title, sub);
+  info.addEventListener("click", () => panel.goTab("music"));
+  const btn2 = (ic, svc) => {
+    const b = h("button", { class: "hp-round", "aria-label": svc }, icon(ic));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      panel._hass.callService("media_player", svc, { entity_id: panel.model.spotify[0] });
+    });
+    return b;
+  };
+  const play = btn2("mdi:pause", "media_play_pause");
+  const el = h("div", { class: "hp-mini", hidden: true }, icon("mdi:spotify"), info, btn2("mdi:skip-previous", "media_previous_track"), play, btn2("mdi:skip-next", "media_next_track"));
+  let sig = "";
+  el.update = (hass) => {
+    const id = panel.model?.spotify?.[0];
+    const i = id && panel.layout !== "security" ? miniInfo(hass.states[id], panel.tab, panel.editing) : null;
+    const next = JSON.stringify(i);
+    if (next === sig) return;
+    sig = next;
+    el.hidden = !i;
+    if (!i) return;
+    title.textContent = i.title;
+    sub.textContent = i.sub;
+    play.replaceChildren(icon(i.playing ? "mdi:pause" : "mdi:play"));
+  };
+  return el;
+}
+
 // custom_components/hauspanel/frontend/lib/musicpage.js
 init_util();
 var norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -32627,7 +32677,8 @@ function musicPage(ctx) {
   const now = h("div", { class: "hp-music-now" });
   const browse = h("div", { class: "hp-music-browse" });
   const head = h("div", { class: "hp-card hp-music-top" }, h("div", { class: "hp-label" }, "Wo soll es spielen?"), targets, volBox, now);
-  root.append(head, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
+  const pinsBox = h("div", { class: "hp-card hp-music-pins" });
+  root.append(head, pinsBox, h("div", { class: "hp-card hp-music-lib" }, h("div", { class: "hp-label" }, "Deine Musik"), browse));
   let target = null;
   const current = (hass) => {
     const st = hass.states[sp];
@@ -32663,6 +32714,32 @@ function musicPage(ctx) {
       ctx.toast(`Abspielen nicht m\xF6glich: ${e.message || e}`);
     }
   }
+  const pins = () => ctx.settings.s.musicPins || [];
+  const isPinned = (c) => pins().some((x) => x.id === c.media_content_id);
+  function drawPins() {
+    const list = pins();
+    pinsBox.hidden = !list.length;
+    pinsBox.replaceChildren(h("div", { class: "hp-label" }, "Favoriten"), h("div", { class: "hp-browse-grid" }, ...list.map((x) => {
+      const item = h(
+        "button",
+        { class: "hp-browse-item" },
+        h("div", { class: "hp-browse-thumb", style: x.thumbnail ? { backgroundImage: `url("${x.thumbnail}")` } : {} }, x.thumbnail ? null : icon("mdi:music")),
+        h("span", {}, x.title)
+      );
+      item.addEventListener("click", () => play({ title: x.title, media_content_id: x.id, media_content_type: x.type }));
+      return item;
+    })));
+  }
+  function togglePin(c) {
+    ctx.settings.update((x) => {
+      const l = [...x.musicPins || []];
+      const i = l.findIndex((y) => y.id === c.media_content_id);
+      if (i >= 0) l.splice(i, 1);
+      else l.push({ id: c.media_content_id, type: c.media_content_type, title: c.title, thumbnail: c.thumbnail || "" });
+      x.musicPins = l;
+    });
+    drawPins();
+  }
   async function load2(node, back, woke) {
     browse.replaceChildren(h("div", { class: "hp-muted" }, woke ? "Weckt Spotify auf \u2026" : "L\xE4dt \u2026"));
     try {
@@ -32683,6 +32760,16 @@ function musicPage(ctx) {
             play(c);
           });
           item.append(b);
+        }
+        if (c.can_play) {
+          const star = h("div", { class: `hp-browse-pin ${isPinned(c) ? "on" : ""}`, role: "button", "aria-label": "Favorit" }, icon(isPinned(c) ? "mdi:star" : "mdi:star-outline"));
+          star.addEventListener("click", (e) => {
+            e.stopPropagation();
+            togglePin(c);
+            star.classList.toggle("on", isPinned(c));
+            star.replaceChildren(icon(isPinned(c) ? "mdi:star" : "mdi:star-outline"));
+          });
+          item.append(star);
         }
         grid.append(item);
       }
@@ -32746,6 +32833,7 @@ function musicPage(ctx) {
     ] : [h("small", { class: "hp-muted" }, "Gerade l\xE4uft nichts.")]);
   };
   root.update(ctx.hass);
+  drawPins();
   load2();
   ctx.live.push(root);
   return root;
@@ -32884,10 +32972,11 @@ var HausPanelElement = class extends HTMLElement {
     this._header = h("header", { class: "hp-header" });
     this._main = h("main", { class: "hp-main" });
     this._dock = h("nav", { class: "hp-dock" });
+    this._mini = miniPlayer(this);
     this._fab = h("button", { class: "hp-fab" });
     this._fab.addEventListener("click", () => this.toggleEdit());
     this.layer = h("div", { class: "hp-layer" });
-    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._fab, this.layer);
+    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer);
     this._rootEl.append(h("div", { class: "hp-loading" }, icon("mdi:view-dashboard-variant"), t("loading")));
     this.shadowRoot.append(style, this._rootEl);
     this._saProbe = h("div", { class: "hp-sa-probe", "aria-hidden": "true" });
@@ -32992,6 +33081,7 @@ var HausPanelElement = class extends HTMLElement {
       return;
     }
     for (const el of this.live) el.update(this._hass);
+    this._mini?.update(this._hass);
     for (const s of this.sheets) s.update(this._hass);
     (this._doorbell ||= doorbellWatcher(this))(this._hass);
     this.agenda.watch(this._hass);
@@ -33700,6 +33790,7 @@ var HausPanelElement = class extends HTMLElement {
     }));
   }
   _renderDock(tabs) {
+    this._mini?.update(this._hass);
     const dock = this._dock;
     dock.replaceChildren();
     const side = { ...SIDE_DEFAULTS, ...this.settings.s.side || {} };

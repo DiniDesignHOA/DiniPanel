@@ -54,6 +54,7 @@ import { ruledHass, ruleOff, adminRules } from "./lib/rules.js";
 import { watchRestart, LIVE } from "./lib/restart.js";
 
 import { vacuumPage, vacuumIds } from "./lib/vacuumpage.js";
+import { miniPlayer } from "./lib/miniplayer.js";
 import { musicPage } from "./lib/musicpage.js";
 
 const BUILT_IN_TABS = {
@@ -219,10 +220,11 @@ class HausPanelElement extends HTMLElement {
     this._header = h("header", { class: "hp-header" });
     this._main = h("main", { class: "hp-main" });
     this._dock = h("nav", { class: "hp-dock" });
+    this._mini = miniPlayer(this);
     this._fab = h("button", { class: "hp-fab" });
     this._fab.addEventListener("click", () => this.toggleEdit());
     this.layer = h("div", { class: "hp-layer" });
-    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._fab, this.layer);
+    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer);
     this._rootEl.append(h("div", { class: "hp-loading" }, icon("mdi:view-dashboard-variant"), t("loading")));
     this.shadowRoot.append(style, this._rootEl);
     // Safe-area insets, measured through the --hp-sa-* variables (A198), so the side status bar of an iPhone Duo is known.
@@ -339,6 +341,7 @@ class HausPanelElement extends HTMLElement {
       return;
     }
     for (const el of this.live) el.update(this._hass);
+    this._mini?.update(this._hass);
     for (const s of this.sheets) s.update(this._hass);
     (this._doorbell ||= doorbellWatcher(this))(this._hass);
     this.agenda.watch(this._hass);
@@ -1110,6 +1113,7 @@ class HausPanelElement extends HTMLElement {
   }
 
   _renderDock(tabs) {
+    this._mini?.update(this._hass);
     const dock = this._dock;
     dock.replaceChildren();
     // Tabs in the Panel layout's sidebar (#93): no bar at the bottom, unless editing or the sidebar is hidden here.

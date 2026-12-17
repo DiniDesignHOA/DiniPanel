@@ -94,6 +94,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-main { overflow: hidden; min-height: 0; }
 .hp-layout { height: 100%; overflow-y: auto; overflow-x: hidden; padding: 8px 28px 110px; scrollbar-width: none; }
 .hp-layout::-webkit-scrollbar { display: none; }
+.hp-music-pins[hidden] { display: none; }
+.hp-browse-item { position: relative; }
+.hp-browse-pin { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
+.hp-browse-pin.on { color: #ffd54a; }
+.hp-mini { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; border-radius: 22px; background: var(--hp-glass); border: 1px solid var(--hp-border); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); max-width: min(460px, calc(100% - 300px)); }
+.hp-mini[hidden] { display: none; }
+.hp-mini-info { min-width: 0; flex: 1; cursor: pointer; }
+.hp-mini-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-mini small { display: block; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-mini .hp-round { width: 36px; height: 36px; flex: none; }
+.hp-root.layout-phone .hp-mini { bottom: 78px; max-width: calc(100% - 24px); }
 .hp-dock { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 5; max-width: calc(100% - 270px); }
 .hp-dock-tabs { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--hp-bar, rgba(70,45,62,.55)); border: 1px solid var(--hp-border);
   backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); box-shadow: 0 10px 30px var(--hp-bar-shadow, rgba(20,8,16,.35)); overflow-x: auto; scrollbar-width: none; }
