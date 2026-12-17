@@ -12784,8 +12784,9 @@ function sortable(box, { onDrop, handle, axis } = {}) {
   box.addEventListener("pointerdown", (e) => {
     if (!box.closest(".editing")) return;
     if (e.button !== 0) return;
-    if (e.target.closest("button, input, select, .hp-slider")) return;
     const item = e.target.closest("[data-key]");
+    const inner = e.target.closest("button, input, select, .hp-slider");
+    if (inner && inner !== item) return;
     if (!item || item.parentElement !== box) return;
     if (handle && !e.target.closest(handle)) return;
     drag = { item, startX: e.clientX, startY: e.clientY, active: false, id: e.pointerId };
