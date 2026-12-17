@@ -690,6 +690,9 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacrooms { padding: 16px; display: grid; gap: 12px; }
 .hp-vacrooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .hp-vacroom { position: relative; display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 16px; background: var(--hp-glass-2); border: 1px solid var(--hp-border); min-height: 66px; align-content: center; transition: background .2s, transform .1s; }
+.hp-vacrooms-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.hp-vacrooms-quick[hidden] { display: none; }
+.hp-vacroom-ago { opacity: .55; font-size: 11.5px; }
 .hp-vacroom > ha-icon { --mdc-icon-size: 22px; opacity: .8; }
 .hp-vacroom > span { font-weight: 500; font-size: 14.5px; }
 .hp-vacroom small { opacity: .7; font-size: 12px; }
