@@ -675,7 +675,12 @@ class HausPanelElement extends HTMLElement {
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
     if (this.agenda.calendars().length || this.agenda.todoLists().length) avail.push("planner");
-    for (const [tab, domain] of Object.entries(KIND_TABS)) if (m.all.some((id) => domainOf(id) === domain)) avail.push(tab);
+    // The Shades page only for real shades (a garage door or a gate is not one); Light and Climate for anything.
+    const SHADES = new Set(["shutter", "blind", "curtain", "shade", "awning", "damper"]);
+    for (const [tab, domain] of Object.entries(KIND_TABS)) {
+      const ok = (id) => domainOf(id) === domain && (tab !== "cover" || SHADES.has(this._hass.states[id]?.attributes?.device_class));
+      if (m.all.some(ok)) avail.push(tab);
+    }
     if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     // Links picked as a tab (Settings → Navigation) open their target instead of a page.
