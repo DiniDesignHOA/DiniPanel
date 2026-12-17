@@ -3838,16 +3838,16 @@ function candidateEntities(hass, { hidden = false } = {}) {
   }
   return out;
 }
-function visiblePersons(hass, max = 5, pick2 = null) {
-  const only = Array.isArray(pick2) && pick2.length ? new Set(pick2) : null;
+function visiblePersons(hass, max = 5, pick = null) {
+  const only = Array.isArray(pick) && pick.length ? new Set(pick) : null;
   return Object.keys(hass.states || {}).filter((id) => id.startsWith("person.") && !hass.entities?.[id]?.hidden && (!only || only.has(id))).sort().slice(0, max);
 }
-function roomClimate(hass, climates, pick2) {
-  if (pick2 && climates.includes(pick2)) return pick2;
+function roomClimate(hass, climates, pick) {
+  if (pick && climates.includes(pick)) return pick;
   return climates.find((id) => plausibleTemp(climateCelsius(hass, thermostatTemp(hass, id)))) || null;
 }
-function roomClimateTemp(hass, climates, pick2) {
-  const v = thermostatTemp(hass, roomClimate(hass, climates, pick2));
+function roomClimateTemp(hass, climates, pick) {
+  const v = thermostatTemp(hass, roomClimate(hass, climates, pick));
   return plausibleTemp(climateCelsius(hass, v)) ? v : null;
 }
 function cardPicture(url) {
@@ -4039,7 +4039,7 @@ function roomPresence(hass, area, tracked, cameras, skip) {
 }
 function linkMusicAssistant(hass, model, areas) {
   const reg = (id) => hass.entities?.[id];
-  const nameOf3 = (id) => (hass.states[id]?.attributes.friendly_name || "").trim().toLowerCase();
+  const nameOf2 = (id) => (hass.states[id]?.attributes.friendly_name || "").trim().toLowerCase();
   const devName2 = (id) => {
     const d = hass.devices?.[reg(id)?.device_id];
     return (d?.name_by_user || d?.name || "").trim().toLowerCase();
@@ -4055,11 +4055,11 @@ function linkMusicAssistant(hass, model, areas) {
   };
   for (const id of ma) {
     const others = players.filter((o) => o !== id && reg(o)?.platform !== "music_assistant");
-    const twin = others.find((o) => nameOf3(o) && nameOf3(o) === nameOf3(id) && model.areaOf[o] !== "_other") || others.find((o) => devName2(o) && devName2(o) === devName2(id) && model.areaOf[o] !== "_other");
+    const twin = others.find((o) => nameOf2(o) && nameOf2(o) === nameOf2(id) && model.areaOf[o] !== "_other") || others.find((o) => devName2(o) && devName2(o) === devName2(id) && model.areaOf[o] !== "_other");
     if (twin && model.areaOf[id] === "_other") move(id, model.unassigned, areas.get(model.areaOf[twin]));
     if (model.areaOf[id] === "_other") model.unassigned.tiles = model.unassigned.tiles.filter((x) => x !== id);
     const area = areas.get(model.areaOf[id]);
-    const same = others.filter((o) => model.areaOf[o] === model.areaOf[id] && nameOf3(o) === nameOf3(id));
+    const same = others.filter((o) => model.areaOf[o] === model.areaOf[id] && nameOf2(o) === nameOf2(id));
     if (area && same.length && hass.states[id]?.state !== "unavailable") area.tiles = area.tiles.filter((x) => !same.includes(x));
   }
 }
@@ -4272,8 +4272,8 @@ function lightBody(body) {
   if (out === body) return null;
   const before = body.split(";").map((d) => d.trim());
   const after = out.split(";").map((d) => d.trim());
-  const changed2 = after.filter((d, i) => d && d !== before[i]);
-  return changed2.length ? changed2.join("; ") : null;
+  const changed = after.filter((d, i) => d && d !== before[i]);
+  return changed.length ? changed.join("; ") : null;
 }
 function lightSelector(sel) {
   const scope = ':where(.hp-root[data-theme="light"] .hp-layer)';
@@ -5764,14 +5764,14 @@ function plugLink(hass, plugDev, sw, isMachine, idx) {
   if (switches.length <= 1 && (!sw || switches[0]?.entity_id === sw)) {
     return { device: plugDev, switch: sw || switches[0]?.entity_id || null, sensors, fold: ents.map((e) => e.entity_id) };
   }
-  let pick2 = sw;
-  if (!pick2) {
+  let pick = sw;
+  if (!pick) {
     const hits = switches.filter((e) => isMachine(entName(e)));
-    pick2 = hits.length === 1 ? hits[0].entity_id : null;
+    pick = hits.length === 1 ? hits[0].entity_id : null;
   }
-  return { device: plugDev, switch: pick2, sensors, fold: pick2 ? [pick2, ...sensors] : [], strip: true };
+  return { device: plugDev, switch: pick, sensors, fold: pick ? [pick, ...sensors] : [], strip: true };
 }
-function plugLinks(hass, pick2 = {}, idx) {
+function plugLinks(hass, pick = {}, idx) {
   const out = /* @__PURE__ */ new Map();
   const byName2 = (dev) => {
     const n = devName(hass.devices?.[dev]).trim().toLowerCase();
@@ -5792,7 +5792,7 @@ function plugLinks(hass, pick2 = {}, idx) {
     const own = byName2(pd);
     if (plug) out.set(pd, plugLink(hass, plug.id, null, (s) => PRINTER_PLUG.test(s) || own(s), idx));
   }
-  for (const [dev, sw] of Object.entries(pick2 || {})) {
+  for (const [dev, sw] of Object.entries(pick || {})) {
     if (!sw || !hass.states[sw]) continue;
     out.set(dev, plugLink(hass, hass.entities?.[sw]?.device_id || null, sw, () => false, idx));
   }
@@ -5805,11 +5805,11 @@ function plugLinks(hass, pick2 = {}, idx) {
   }
   return out;
 }
-function linkedPlugEntities(hass, pick2 = {}, idx) {
-  return new Set([...plugLinks(hass, pick2, idx).values()].flatMap((l) => l.fold));
+function linkedPlugEntities(hass, pick = {}, idx) {
+  return new Set([...plugLinks(hass, pick, idx).values()].flatMap((l) => l.fold));
 }
-function plugEntityFor(hass, dev, pick2 = {}, idx) {
-  const link = plugLinks(hass, pick2, idx).get(dev);
+function plugEntityFor(hass, dev, pick = {}, idx) {
+  const link = plugLinks(hass, pick, idx).get(dev);
   if (!link) return null;
   return link.switch || link.sensors.find((id) => hass.states[id]?.attributes.device_class === "power") || null;
 }
@@ -8117,7 +8117,7 @@ function openSolar(ctx) {
   const srcs = solarSources(ctx.energyPrefs);
   if (!srcs.length) return;
   const rates = srcs.map((s) => s.rate).filter(Boolean);
-  const nameOf3 = (s) => solarName(hass, s, srcs.length > 1);
+  const nameOf2 = (s) => solarName(hass, s, srcs.length > 1);
   const sunWatts = (hs) => {
     const vals = rates.map((id) => watts(hs, id)).filter((v) => v != null);
     return vals.length ? vals.reduce((a, v) => a + Math.max(0, v), 0) : null;
@@ -8157,7 +8157,7 @@ function openSolar(ctx) {
   const invRows = srcs.length > 1 ? srcs.map((s) => {
     const val = h("b", {}, "\u2013");
     const share = h("span", {}, "");
-    return { s, val, share, el: h("div", { class: "hp-water-row" }, h("span", {}, nameOf3(s)), val, share) };
+    return { s, val, share, el: h("div", { class: "hp-water-row" }, h("span", {}, nameOf2(s)), val, share) };
   }) : [];
   sheet.body.append(stage, stats, ...invRows.length ? [h("div", { class: "hp-water-rows" }, ...invRows.map((x) => x.el))] : []);
   let today2 = [];
@@ -8444,27 +8444,27 @@ async function loadEnergyPrefs(ctx) {
     ctx.energyPrefsRaw = null;
   }
 }
-function withEnergyPicks(raw, pick2) {
-  if (!raw || !pick2) return raw;
+function withEnergyPicks(raw, pick) {
+  if (!raw || !pick) return raw;
   const out = JSON.parse(JSON.stringify(raw));
   const src = out.energy_sources || [];
   const grid = src.find((x) => x.type === "grid");
-  if (grid && pick2.grid) {
-    grid.stat_rate = pick2.grid;
-    if (grid.power_config) grid.power_config.stat_rate = pick2.grid;
+  if (grid && pick.grid) {
+    grid.stat_rate = pick.grid;
+    if (grid.power_config) grid.power_config.stat_rate = pick.grid;
   }
-  const by = pick2.solarBy || {};
+  const by = pick.solarBy || {};
   src.filter((x) => x.type === "solar").forEach((s, i) => {
-    const p = s.stat_energy_from && by[s.stat_energy_from] || (i === 0 ? pick2.solar : null);
+    const p = s.stat_energy_from && by[s.stat_energy_from] || (i === 0 ? pick.solar : null);
     if (p) s.stat_rate = p;
   });
-  const batt = pick2.batteryBy || {};
+  const batt = pick.batteryBy || {};
   src.filter((x) => x.type === "battery").forEach((s, i) => {
     const own = batt[batteryKey(s, i)] || {};
     if (own.power) s.stat_rate = own.power;
     if (own.soc) s.stat_soc = own.soc;
   });
-  const dev = pick2.devices || {};
+  const dev = pick.devices || {};
   out.device_consumption = (out.device_consumption || []).filter((d) => dev[d.stat_consumption] !== "none").map((d) => dev[d.stat_consumption] ? { ...d, stat_rate: dev[d.stat_consumption] } : d);
   return out;
 }
@@ -9538,9 +9538,9 @@ function carFuelCandidates(hass, dev) {
   const rank = { device: 0, fuel: 1, other: 2 };
   return Object.keys(hass.states || {}).filter((id) => id.startsWith("sensor.") && String(hass.states[id].attributes?.unit_of_measurement || "").trim() === "%" && hass.states[id].attributes?.device_class !== "battery" && hass.states[id].attributes?.device_class !== "humidity").map((id) => ({ id, group: hass.entities?.[id]?.device_id === dev ? "device" : /fuel|tank|kraftstoff|benzin|diesel/i.test(`${id} ${name(id)}`) ? "fuel" : "other" })).sort((a, b) => rank[a.group] - rank[b.group] || name(a.id).localeCompare(name(b.id)));
 }
-function withCarPick(hass, slots, pick2) {
+function withCarPick(hass, slots, pick) {
   const out = { ...slots };
-  if (pick2?.fuel && hass.states?.[pick2.fuel]) out.fuel = pick2.fuel;
+  if (pick?.fuel && hass.states?.[pick.fuel]) out.fuel = pick.fuel;
   return out;
 }
 function carPlatform(hass, dev) {
@@ -9623,14 +9623,14 @@ function carName(hass, dev) {
   const d = hass.devices?.[dev];
   return d?.name_by_user || d?.name || "";
 }
-function carTilePct(hass, dev, pick2) {
-  const s = withCarPick(hass, carSlots(hass, dev), pick2);
+function carTilePct(hass, dev, pick) {
+  const s = withCarPick(hass, carSlots(hass, dev), pick);
   const slot = ringSlot(s);
   const v = slot === "range" ? null : num(hass, s[slot]);
   return v == null ? null : Math.max(0, Math.min(100, v));
 }
-function carText(hass, dev, pick2) {
-  const s = withCarPick(hass, carSlots(hass, dev), pick2);
+function carText(hass, dev, pick) {
+  const s = withCarPick(hass, carSlots(hass, dev), pick);
   const b = ringSlot(s) === "range" ? null : num(hass, s[ringSlot(s)]);
   const r = num(hass, s.range) ?? num(hass, s.erange) ?? num(hass, s.frange);
   const charging = carCharging(hass, s);
@@ -10865,6 +10865,501 @@ function todoCard(ctx, key, { container, minus } = {}) {
 
 // custom_components/hauspanel/frontend/lib/layouts.js
 init_meals();
+
+// custom_components/hauspanel/frontend/lib/owncards.js
+init_util();
+init_dialogs();
+
+// custom_components/hauspanel/frontend/lib/vacuumpage.js
+init_util();
+var vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
+function findVacuumCards(config) {
+  const out = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== "object") return;
+    const type = typeof node.type === "string" ? node.type : "";
+    if (type.startsWith("custom:") && /vacuum/i.test(type) || type && String(node.entity || "").startsWith("vacuum.")) return void out.push(node);
+    for (const k of ["views", "sections", "cards", "card"]) walk(node[k]);
+  };
+  walk(config);
+  return out;
+}
+var WEAR = /filter|brush|bürste|mop|wisch|scale_inhibitor|dirty_water_tank|sensor.*(left|dirty)|detergent/i;
+function vacuumStats(hass, vac) {
+  const dev = hass.entities?.[vac]?.device_id;
+  const out = { battery: hass.states[vac]?.attributes.battery_level ?? null, wear: [] };
+  if (!dev) return out;
+  for (const e of Object.values(hass.entities)) {
+    if (e.device_id !== dev || e.hidden || !e.entity_id.startsWith("sensor.")) continue;
+    const st = hass.states[e.entity_id];
+    if (!st || st.attributes.unit_of_measurement !== "%" || isNaN(Number(st.state))) continue;
+    if (st.attributes.device_class === "battery" || /battery/.test(e.entity_id)) {
+      out.battery ??= Number(st.state);
+      continue;
+    }
+    if (WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
+  }
+  out.wear.sort((a, b) => a.value - b.value);
+  out.wear = out.wear.slice(0, 8);
+  return out;
+}
+var GROUPS = [
+  { title: "Funktionen", items: [["Modus", "cleaning_mode"], ["Saugst\xE4rke", "suction_level"], ["Wischfeuchte", "wetness_level", "mop_pad_humidity"], ["Route", "cleaning_route", "route"], ["CleanGenius", "cleangenius"], ["CleanGenius Modus", "cleangenius_mode"], ["Absaugen", "auto_empty_mode"]] },
+  { title: "Diese Reinigung", items: [["Status", "status"], ["Aktueller Raum", "current_room"], ["Gereinigt", "cleaned_area"], ["Dauer", "cleaning_time"], ["Aufgabe", "task_status"]] },
+  { title: "Insgesamt", items: [["Reinigungen", "cleaning_count"], ["Fl\xE4che", "total_cleaned_area"], ["Zeit", "total_cleaning_time"]] }
+];
+function findEntity(hass, vac, names) {
+  const dev = hass.entities?.[vac]?.device_id;
+  const prefix = vac.slice(7) + "_";
+  const ids = Object.keys(hass.states).filter((id) => /^(sensor|select|number)\./.test(id) && (dev ? hass.entities?.[id]?.device_id === dev : id.split(".")[1].startsWith(prefix)));
+  for (const n of names) {
+    const hit = ids.find((id) => id.split(".")[1] === prefix + n) || dev && ids.find((id) => id.endsWith(`_${n}`) && !/total_|cleangenius_|task_/.test(id.split(".")[1].slice(0, -n.length)));
+    if (hit) return hit;
+  }
+  return null;
+}
+function groupBoxes(ctx, vac) {
+  const rows = [];
+  const show = (hass, id) => {
+    const st = hass.states[id];
+    if (hass.formatEntityState) return hass.formatEntityState(st);
+    return [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
+  };
+  const boxes2 = GROUPS.map((g) => {
+    const list = g.items.map(([label, ...names]) => {
+      const id = findEntity(ctx.hass, vac, names);
+      if (!id) return null;
+      const st = ctx.hass.states[id];
+      let ctl;
+      if (id.startsWith("select.")) {
+        ctl = h("select", { "aria-label": label });
+        ctl.addEventListener("change", () => ctx.hass.callService("select", "select_option", { entity_id: id, option: ctl.value }));
+      } else if (id.startsWith("number.")) {
+        ctl = h("input", { type: "number", "aria-label": label, min: st.attributes.min, max: st.attributes.max, step: st.attributes.step });
+        ctl.addEventListener("change", () => ctx.hass.callService("number", "set_value", { entity_id: id, value: Number(ctl.value) }));
+      } else ctl = h("b", {});
+      rows.push((hass) => {
+        const now = hass.states[id];
+        if (!now) return;
+        if (ctl.localName === "select") {
+          const opts = [.../* @__PURE__ */ new Set([...now.attributes.options || [], now.state])];
+          if (ctl.dataset.opts !== opts.join("|")) {
+            ctl.dataset.opts = opts.join("|");
+            ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(now, o) : o)));
+          }
+          ctl.value = now.state;
+          ctl.disabled = now.state === "unavailable";
+        } else if (ctl.localName === "input") {
+          if (ctl.getRootNode().activeElement !== ctl) ctl.value = now.state;
+        } else ctl.textContent = show(hass, id);
+      });
+      return h("label", { class: "hp-vacpage-row" }, h("span", {}, label), ctl);
+    }).filter(Boolean);
+    return list.length ? h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, g.title), ...list) : null;
+  }).filter(Boolean);
+  return { boxes: boxes2, update: (hass) => rows.forEach((f) => f(hass)) };
+}
+var STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "F\xE4hrt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
+var ready = null;
+function prepare(hass) {
+  return ready ||= (async () => {
+    if (!window.loadCardHelpers) {
+      try {
+        await customElements.whenDefined("partial-panel-resolver");
+        const r = document.createElement("partial-panel-resolver");
+        r.hass = { panels: [{ url_path: "tmp", component_name: "lovelace" }] };
+        r._updateRoutes();
+        await r.routerOptions.routes.tmp.load();
+      } catch (e) {
+        console.warn("DiniPanel: card helpers", e);
+      }
+    }
+    let res = [];
+    try {
+      res = await hass.callWS({ type: "lovelace/resources" });
+    } catch {
+    }
+    await Promise.all(res.filter((x) => x.type === "module").map((x) => import(x.url).catch((e) => console.warn("DiniPanel: resource", x.url, e))));
+  })();
+}
+async function collectCards(hass) {
+  let boards2 = [];
+  try {
+    boards2 = await hass.callWS({ type: "lovelace/dashboards/list" });
+  } catch {
+  }
+  const paths = [.../* @__PURE__ */ new Set([null, ...boards2.map((b) => b.url_path)])];
+  const out = [];
+  for (const url_path of paths) {
+    try {
+      const cfg = await hass.callWS({ type: "lovelace/config", url_path });
+      const title = boards2.find((b) => b.url_path === url_path)?.title || "\xDCbersicht";
+      for (const card2 of findVacuumCards(cfg)) out.push({ title, card: card2 });
+    } catch {
+    }
+  }
+  return out;
+}
+var cache = /* @__PURE__ */ new Map();
+function cardElement(config) {
+  if (config.type === "custom:xiaomi-vacuum-map-card") config = { ...config, tiles: [] };
+  const key = JSON.stringify(config);
+  if (cache.has(key)) return cache.get(key);
+  const tag = config.type.startsWith("custom:") ? config.type.slice(7) : null;
+  let el;
+  if (tag) {
+    if (!customElements.get(tag)) return null;
+    el = document.createElement(tag);
+    el.setConfig(structuredClone(config));
+  } else return null;
+  cache.clear();
+  cache.set(key, el);
+  return el;
+}
+function vacuumPage(ctx) {
+  const ids = vacuumIds(ctx.hass);
+  const saved = ctx.settings.s.vacuumCard || null;
+  const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
+  const root = h("div", { class: "hp-vacpage" });
+  const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
+  const status = h("div", { class: "hp-vacpage-status" });
+  const battery = h("div", { class: "hp-vacpage-battery" });
+  const wear = h("div", { class: "hp-vacpage-wear" });
+  const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
+  const btn2 = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
+  const groups = groupBoxes(ctx, vac);
+  const info = h(
+    "div",
+    { class: "hp-vacpage-info" },
+    h(
+      "div",
+      { class: "hp-card hp-vacpage-box" },
+      h("div", { class: "hp-label" }, ctx.hass.states[vac]?.attributes.friendly_name || vac),
+      status,
+      battery,
+      h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
+    ),
+    ...groups.boxes,
+    h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
+  );
+  root.append(mapBox, info);
+  let card2 = null;
+  const pick = async () => {
+    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
+    const found = await collectCards(ctx.hass);
+    mapBox.replaceChildren(h(
+      "div",
+      { class: "hp-vacpage-pick" },
+      h("b", {}, found.length ? "Welche Karte soll hier hin?" : "In deinen Dashboards habe ich keine Saugroboter-Karte gefunden."),
+      ...found.map(({ title, card: c }) => h(
+        "button",
+        { class: "hp-chip", onclick: () => ctx.settings.update((x) => {
+          x.vacuumCard = structuredClone(c);
+        }) },
+        icon("mdi:map-outline"),
+        `${c.type.replace("custom:", "")} (aus \u201E${title}\u201C)`
+      )),
+      saved ? h("button", { class: "hp-chip", onclick: draw }, "Abbrechen") : null
+    ));
+  };
+  const draw = async () => {
+    card2 = null;
+    if (!saved) {
+      mapBox.replaceChildren(h(
+        "div",
+        { class: "hp-vacpage-pick" },
+        icon("mdi:robot-vacuum"),
+        h("b", {}, "Noch keine Karte ausgew\xE4hlt"),
+        h("button", { class: "hp-chip", onclick: pick }, icon("mdi:plus"), "Karte ausw\xE4hlen")
+      ));
+      return;
+    }
+    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Karte wird geladen \u2026"));
+    await prepare(ctx.hass);
+    try {
+      card2 = cardElement(saved);
+      if (!card2) throw new Error(`${saved.type} ist nicht geladen`);
+      card2.hass = ctx.hass;
+      mapBox.replaceChildren(card2);
+    } catch (e) {
+      mapBox.replaceChildren(h("div", { class: "hp-vacpage-pick" }, h("b", {}, "Die Karte l\xE4sst sich nicht laden"), h("small", {}, String(e.message || e))));
+    }
+    if (ctx.editing) mapBox.append(h("button", { class: "hp-chip hp-vacpage-change", onclick: pick }, icon("mdi:swap-horizontal"), "Andere Karte"));
+  };
+  draw();
+  let sig = null;
+  root.update = (hass) => {
+    if (card2) card2.hass = hass;
+    groups.update(hass);
+    const s = vacuumStats(hass, vac);
+    const state = hass.states[vac]?.state;
+    const next = JSON.stringify([state, s]);
+    if (next === sig) return;
+    sig = next;
+    status.textContent = STATES[state] || state || "\u2013";
+    battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
+    wear.parentElement.hidden = !s.wear.length;
+    wear.replaceChildren(...s.wear.length ? s.wear.map((w) => h(
+      "div",
+      { class: "hp-vacpage-bar" },
+      h("div", {}, h("span", {}, w.name), h("b", {}, `${w.value} %`)),
+      h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, w.value))}%` }))
+    )) : [h("small", { class: "hp-muted" }, "Keine Werte gefunden")]);
+  };
+  root.update(ctx.hass);
+  ctx.live.push(root);
+  return root;
+}
+
+// custom_components/hauspanel/frontend/lib/owncards.js
+var CARD_PREFIX = "crd:";
+var isCardKey = (k) => typeof k === "string" && k.startsWith(CARD_PREFIX);
+var cardOf = (s, key) => isCardKey(key) ? s?.ownCards?.[key.slice(CARD_PREFIX.length)] || null : null;
+var CONTAINERS = /* @__PURE__ */ new Set(["grid", "horizontal-stack", "vertical-stack"]);
+function findCards(config) {
+  const out = [];
+  const list = (cards, path) => (Array.isArray(cards) ? cards : []).forEach((c, i) => {
+    if (!c || typeof c.type !== "string") return;
+    out.push({ card: c, path: [...path, i] });
+    if (CONTAINERS.has(c.type)) list(c.cards, [...path, i, "cards"]);
+  });
+  (config?.views || []).forEach((v, vi) => {
+    list(v.cards, ["views", vi, "cards"]);
+    (v.sections || []).forEach((s, si) => list(s.cards, ["views", vi, "sections", si, "cards"]));
+  });
+  return out;
+}
+function resolveLink(config, path, type) {
+  let node = config;
+  for (const k of path || []) node = node?.[k];
+  return node && node.type === type ? node : null;
+}
+function patch(ctx, key, change2) {
+  const id = key.slice(CARD_PREFIX.length);
+  ctx.settings.update((x) => {
+    const old = x.ownCards?.[id];
+    if (old) x.ownCards = { ...x.ownCards, [id]: { ...old, ...change2 } };
+  });
+}
+function create(ctx, container, data) {
+  const id = Math.random().toString(36).slice(2, 10);
+  ctx.settings.update((x) => {
+    x.ownCards = { ...x.ownCards || {}, [id]: { style: "panel", css: "", span: 1, link: null, ...data } };
+  });
+  ctx.settings.add(container, CARD_PREFIX + id, []);
+}
+var editors = null;
+function loadEditors(hass) {
+  return editors ||= (async () => {
+    await prepare(hass);
+    const helpers = await window.loadCardHelpers();
+    helpers.createCardElement({ type: "vertical-stack", cards: [] });
+    await customElements.whenDefined("hui-vertical-stack-card");
+    await customElements.get("hui-vertical-stack-card").getConfigElement();
+  })();
+}
+var LL = { views: [], title: "" };
+function editSheet(ctx, { config, onSave }) {
+  const sheet = openSheet(ctx, { title: "Karte bearbeiten", cls: "tall hp-cardedit" });
+  let current = structuredClone(config);
+  const ed = document.createElement("hui-card-element-editor");
+  ed.hass = ctx.hass;
+  ed.lovelace = LL;
+  ed.value = structuredClone(config);
+  ed.addEventListener("config-changed", (e) => {
+    e.stopPropagation();
+    if (e.detail.config) {
+      current = e.detail.config;
+      preview();
+    }
+  });
+  const box = h("div", { class: "hp-cardedit-preview" });
+  async function preview() {
+    try {
+      const el = (await window.loadCardHelpers()).createCardElement(structuredClone(current));
+      el.hass = ctx.hass;
+      box.replaceChildren(el);
+    } catch (e) {
+      box.textContent = String(e.message || e);
+    }
+  }
+  const yaml = h("button", { class: "hp-chip", onclick: () => ed.toggleMode?.() }, icon("mdi:code-braces"), "Editor / YAML");
+  const save = h("button", { class: "hp-chip", onclick: () => {
+    onSave(current);
+    sheet.close();
+  } }, icon("mdi:check"), "Speichern");
+  sheet.body.append(ed, h("div", { class: "hp-label" }, "Vorschau"), box, h("div", { class: "hp-cardedit-btns" }, yaml, save));
+  preview();
+}
+async function newCard(ctx, container) {
+  const sheet = openSheet(ctx, { title: "Neue Karte", cls: "tall hp-cardedit" });
+  sheet.body.append(h("p", { class: "hp-muted" }, "Editor wird geladen \u2026"));
+  try {
+    await loadEditors(ctx.hass);
+  } catch (e) {
+    sheet.body.replaceChildren(h("p", {}, `Der Editor l\xE4sst sich nicht laden: ${e.message || e}`));
+    return;
+  }
+  const picker = document.createElement("hui-card-picker");
+  picker.hass = ctx.hass;
+  picker.lovelace = LL;
+  picker.addEventListener("config-changed", (e) => {
+    e.stopPropagation();
+    sheet.close();
+    editSheet(ctx, { config: e.detail.config, onSave: (config) => create(ctx, container, { config }) });
+  });
+  sheet.body.replaceChildren(picker);
+}
+async function fromDashboards(ctx, container) {
+  const sheet = openSheet(ctx, { title: "Aus meinen Dashboards", subtitle: "Kopieren oder verkn\xFCpfen", cls: "tall" });
+  sheet.body.append(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
+  let boards2 = [];
+  try {
+    boards2 = await ctx.hass.callWS({ type: "lovelace/dashboards/list" });
+  } catch {
+  }
+  const box = h("div", { class: "hp-owncards-pick" });
+  for (const url_path of [.../* @__PURE__ */ new Set([null, ...boards2.map((b) => b.url_path)])]) {
+    let found = [];
+    try {
+      found = findCards(await ctx.hass.callWS({ type: "lovelace/config", url_path }));
+    } catch {
+      continue;
+    }
+    if (!found.length) continue;
+    box.append(h("div", { class: "hp-label" }, boards2.find((b) => b.url_path === url_path)?.title || "\xDCbersicht"));
+    for (const { card: card2, path } of found) {
+      const name = [card2.type.replace("custom:", ""), card2.title || card2.name || card2.entity].filter(Boolean).join(" \xB7 ");
+      const add = (link) => {
+        create(ctx, container, { config: structuredClone(card2), link });
+        sheet.close();
+      };
+      box.append(h(
+        "div",
+        { class: "hp-owncards-row" },
+        h("span", {}, name),
+        h("button", { class: "hp-chip", onclick: () => add(null) }, "Kopieren"),
+        h("button", { class: "hp-chip", onclick: () => add({ url_path, path }) }, "Verkn\xFCpfen")
+      ));
+    }
+  }
+  if (!box.children.length) box.append(h("p", { class: "hp-muted" }, "Keine Karten gefunden."));
+  sheet.body.replaceChildren(box);
+}
+function addCardSheet(ctx, container) {
+  const sheet = openSheet(ctx, { title: "Karte hinzuf\xFCgen" });
+  const go = (fn) => () => {
+    sheet.close();
+    fn(ctx, container);
+  };
+  sheet.body.append(h(
+    "div",
+    { class: "hp-owncards-pick" },
+    h("button", { class: "hp-chip", onclick: go(newCard) }, icon("mdi:plus-box-outline"), "Neue Karte"),
+    h("button", { class: "hp-chip", onclick: go(fromDashboards) }, icon("mdi:view-dashboard-outline"), "Aus meinen Dashboards")
+  ));
+}
+var addCardButton = (ctx, container) => h("button", { class: "hp-chip hp-owncards-add", onclick: () => addCardSheet(ctx, container) }, icon("mdi:card-plus-outline"), "Karte hinzuf\xFCgen");
+function cssSheet(ctx, key, data) {
+  const sheet = openSheet(ctx, { title: "Eigenes CSS", subtitle: "Gilt nur f\xFCr diese Karte" });
+  const area = h("textarea", { class: "hp-input hp-owncard-css", rows: "8", placeholder: "ha-card { background: red; }" });
+  area.value = data.css || "";
+  sheet.body.append(area, h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => {
+    patch(ctx, key, { css: area.value });
+    sheet.close();
+  } }, icon("mdi:check"), "Speichern")));
+}
+var cache2 = /* @__PURE__ */ new Map();
+var boards = /* @__PURE__ */ new Map();
+async function configOf(hass, data) {
+  if (!data.link) return data.config;
+  const k = String(data.link.url_path);
+  let hit = boards.get(k);
+  if (!hit || Date.now() - hit.at > 5e3) {
+    hit = { at: Date.now(), p: hass.callWS({ type: "lovelace/config", url_path: data.link.url_path }).catch(() => null) };
+    boards.set(k, hit);
+  }
+  return resolveLink(await hit.p, data.link.path, data.config.type) || data.config;
+}
+async function element(hass, key, data) {
+  await prepare(hass);
+  const config = await configOf(hass, data);
+  const sig = JSON.stringify([config, data.css]);
+  const hit = cache2.get(key);
+  if (hit?.sig === sig) return hit.el;
+  const el = (await window.loadCardHelpers()).createCardElement(structuredClone(config));
+  cache2.set(key, { sig, el });
+  return el;
+}
+function applyCss(el, css, tries = 20) {
+  if (!css) return;
+  const root = el.shadowRoot;
+  if (!root) {
+    if (tries) setTimeout(() => applyCss(el, css, tries - 1), 150);
+    return;
+  }
+  if (root.querySelector("style[data-dinipanel]")) return;
+  const st = document.createElement("style");
+  st.dataset.dinipanel = "";
+  st.textContent = css;
+  root.append(st);
+}
+function fitRows(slot, body) {
+  const ro = new ResizeObserver(() => {
+    const grid = slot.parentElement;
+    if (!grid) return;
+    const cs = getComputedStyle(grid);
+    const row3 = parseFloat(cs.gridAutoRows);
+    const gap = parseFloat(cs.rowGap) || 0;
+    const tall = body.offsetHeight + (slot.querySelector(".hp-owncard-edit")?.offsetHeight || 0);
+    slot.style.gridRowEnd = row3 > 0 ? `span ${Math.max(1, Math.ceil((tall + gap) / (row3 + gap)))}` : "auto";
+  });
+  ro.observe(body);
+}
+function cardTile(ctx, key, { container }) {
+  const data = cardOf(ctx.settings.s, key);
+  const body = h("div", { class: "hp-owncard-body" });
+  const slot = h("div", { class: `hp-owncard span-${data.span || 1} ${data.style === "orig" ? "orig" : ""}`, dataset: { key } }, body);
+  let el = null;
+  element(ctx.hass, key, data).then((card2) => {
+    el = card2;
+    el.hass = ctx.hass;
+    body.replaceChildren(el);
+    applyCss(el, data.css);
+  }, (e) => body.replaceChildren(h("div", { class: "hp-card hp-owncard-error" }, `Karte l\xE4sst sich nicht laden: ${e.message || e}`)));
+  fitRows(slot, body);
+  if (ctx.editing) {
+    const b = (ic, label, fn) => {
+      const x = h("button", { class: "hp-round", "aria-label": label, title: label }, icon(ic));
+      x.addEventListener("pointerdown", (e) => e.stopPropagation());
+      x.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fn();
+      });
+      return x;
+    };
+    slot.append(h(
+      "div",
+      { class: "hp-owncard-edit" },
+      b("mdi:pencil-outline", "Bearbeiten", async () => {
+        await loadEditors(ctx.hass);
+        editSheet(ctx, { config: await configOf(ctx.hass, data), onSave: (config) => patch(ctx, key, { config, link: null }) });
+      }),
+      b("mdi:arrow-expand-horizontal", "Breite", () => patch(ctx, key, { span: (data.span || 1) % 3 + 1 })),
+      b(data.style === "orig" ? "mdi:palette-outline" : "mdi:palette", data.style === "orig" ? "Panel-Stil" : "Original", () => patch(ctx, key, { style: data.style === "orig" ? "panel" : "orig" })),
+      b("mdi:code-tags", "Eigenes CSS", () => cssSheet(ctx, key, data)),
+      b("mdi:minus", "Entfernen", () => ctx.hideItem(container, key))
+    ));
+  }
+  slot.update = (hass) => {
+    if (el) el.hass = hass;
+  };
+  ctx.live.push(slot);
+  return slot;
+}
+
+// custom_components/hauspanel/frontend/lib/layouts.js
 init_links();
 
 // custom_components/hauspanel/frontend/lib/fuel.js
@@ -12749,15 +13244,15 @@ var Agenda = class {
   }
   /** Called on every hass update: refresh when a calendar or list changed. */
   watch(hass) {
-    let changed2 = false;
+    let changed = false;
     for (const id of [...this.calendars(), ...this.todoLists()]) {
       const st = hass.states[id];
       if (this._watch.get(id) !== st?.last_updated + st?.state) {
         this._watch.set(id, st?.last_updated + st?.state);
-        changed2 = true;
+        changed = true;
       }
     }
-    if (changed2) this._refreshSoon();
+    if (changed) this._refreshSoon();
   }
   _refreshSoon() {
     clearTimeout(this._soon);
@@ -13802,7 +14297,7 @@ function cameraList(ctx) {
 var STILL = /letzte|letztes|last_|snapshot|_person$|_car$|_dog$|_cat$|_bird$|browser_mod/i;
 var SECOND = /(^|[\s_-])(sub|substream|low|medium|sd|lq|fluent|mjpeg|telephoto|tele)([\s_-]|$)/i;
 function extraCameras(hass, ids) {
-  const nameOf3 = (id) => `${id.split(".")[1]} ${hass.states[id]?.attributes.friendly_name || ""}`;
+  const nameOf2 = (id) => `${id.split(".")[1]} ${hass.states[id]?.attributes.friendly_name || ""}`;
   const out = new Set(ids.filter((id) => STILL.test(id)));
   const byDev = /* @__PURE__ */ new Map();
   for (const id of ids) {
@@ -13811,7 +14306,7 @@ function extraCameras(hass, ids) {
   }
   for (const cams of byDev.values()) {
     if (cams.length < 2) continue;
-    const second = cams.filter((id) => SECOND.test(nameOf3(id)));
+    const second = cams.filter((id) => SECOND.test(nameOf2(id)));
     if (second.length < cams.length) for (const id of second) out.add(id);
   }
   return out;
@@ -14613,9 +15108,9 @@ function openPrinter(ctx, p) {
     eta.textContent = active && Number.isFinite(end) ? t("app_done_at", { time: formatTime(hs, new Date(end)) }) : s === "finish" ? t("printer_done") : "";
     eta.hidden = !eta.textContent;
     const L = num3(hs, p.layer);
-    const LL = num3(hs, p.layers);
+    const LL2 = num3(hs, p.layers);
     const z = num3(hs, p.z);
-    sLayer.v.textContent = L != null && LL ? `${L} / ${LL}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "\u2013";
+    sLayer.v.textContent = L != null && LL2 ? `${L} / ${LL2}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "\u2013";
     const temp = (a, b) => {
       const v = num3(hs, a);
       const tg = num3(hs, b);
@@ -14710,17 +15205,17 @@ var FITS = {
   redox: (st) => /^mv$/i.test(String(st.attributes?.unit_of_measurement || "").trim())
 };
 function poolCandidates(hass, dev, slot) {
-  const pick2 = POOL_PICKS.find(([k]) => k === slot);
-  if (!pick2) return [];
-  const [, doms] = pick2;
+  const pick = POOL_PICKS.find(([k]) => k === slot);
+  if (!pick) return [];
+  const [, doms] = pick;
   const fits = FITS[slot] || (() => true);
   const name = (id) => String(hass.states[id]?.attributes?.friendly_name || id);
   const rank = { device: 0, pool: 1, other: 2 };
   return Object.keys(hass.states || {}).filter((id) => doms.includes(id.split(".")[0]) && fits(hass.states[id])).map((id) => ({ id, group: hass.entities?.[id]?.device_id === dev ? "device" : /pool/i.test(`${id} ${name(id)}`) ? "pool" : "other" })).sort((a, b) => rank[a.group] - rank[b.group] || name(a.id).localeCompare(name(b.id)));
 }
-function poolSlots(hass, dev, pick2) {
+function poolSlots(hass, dev, pick) {
   const auto = slotsOf(hass, dev, SLOTS4);
-  const own = pick2?.[dev] || {};
+  const own = pick?.[dev] || {};
   const out = { ...auto };
   for (const [k] of POOL_PICKS) if (own[k] && hass.states?.[own[k]]) out[k] = own[k];
   return out;
@@ -15742,10 +16237,10 @@ function openLeave(ctx) {
   const foot = h("div", { class: "hp-sheet-actions hp-app-foot" }, undo, go);
   const note = h("div", { class: "hp-leave-note" });
   const hint2 = h("div", { class: "hp-leave-hint" }, t("leave_skip_hint"));
-  const pick2 = btn("mdi:power-plug-outline", t("leave_extra_pick"));
-  pick2.addEventListener("click", () => openLeaveExtra(ctx, () => draw(ctx.hass)));
+  const pick = btn("mdi:power-plug-outline", t("leave_extra_pick"));
+  pick.addEventListener("click", () => openLeaveExtra(ctx, () => draw(ctx.hass)));
   const wx = weatherWarningRow(ctx);
-  sheet.body.append(wx, body, h("div", { class: "hp-sheet-actions hp-leave-pick" }, pick2), hint2, note, foot);
+  sheet.body.append(wx, body, h("div", { class: "hp-sheet-actions hp-leave-pick" }, pick), hint2, note, foot);
   const label = (id) => `${name(id)}${room(id) && !name(id).includes(room(id)) ? " \xB7 " + room(id) : ""}`;
   const group = (key, ic, title, ids, { action = true, sub, tap = false, max = 12 } = {}) => {
     if (!ids.length) return null;
@@ -16433,12 +16928,12 @@ async function openMotionCams(ctx, defaults, onDone = () => {
   const all = frigateCams(hass);
   const saved = await motionCamPref(hass);
   let chosen = new Set(saved ?? defaults.filter((id) => all.includes(id)));
-  let changed2 = false;
+  let changed = false;
   const sheet = openSheet(ctx, { title: t("sec_recent_cams"), subtitle: hass.user?.name || "", cls: "qsheet", onClose: () => {
-    if (changed2) onDone();
+    if (changed) onDone();
   } });
   const save = () => {
-    changed2 = true;
+    changed = true;
     setMotionCamPref(hass, [...chosen]).catch(() => {
     });
   };
@@ -16466,7 +16961,7 @@ async function openMotionCams(ctx, defaults, onDone = () => {
   const reset = h("button", { class: "hp-btn ghost" }, icon("mdi:restore"), h("span", {}, t("sec_recent_reset")));
   reset.addEventListener("click", () => {
     chosen = new Set(defaults.filter((id) => all.includes(id)));
-    changed2 = true;
+    changed = true;
     hass.callWS({ type: "frontend/set_user_data", key: MOTION_KEY, value: null }).catch(() => {
     });
     draw();
@@ -16481,15 +16976,15 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
   const hass = ctx.hass;
   const big = h("div", { class: "hp-vis-big", hidden: true });
   const grid = h("div", { class: "hp-vis-grid hp-sec-recent" }, h("div", { class: "hp-muted small" }, t("loading")));
-  const pick2 = h("button", { class: "hp-round ghost small hp-sec-recent-pick", "aria-label": t("sec_recent_cams"), title: t("sec_recent_cams") }, icon("mdi:cctv"));
-  const head = h("div", { class: "hp-label hp-ov-label hp-sec-recent-head" }, h("span", {}, t("sec_recent")), pick2);
+  const pick = h("button", { class: "hp-round ghost small hp-sec-recent-pick", "aria-label": t("sec_recent_cams"), title: t("sec_recent_cams") }, icon("mdi:cctv"));
+  const head = h("div", { class: "hp-label hp-ov-label hp-sec-recent-head" }, h("span", {}, t("sec_recent")), pick);
   const box = h("div", { class: "hp-sec-recent-box" }, head, big, grid);
   const when2 = (ts) => {
     const d = new Date(ts * 1e3);
     return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
   };
   const label = (e) => subLabel(e) || t(`vis_l_${e.label}`) || e.label;
-  pick2.addEventListener("click", () => openMotionCams(ctx, camIds, () => load2()));
+  pick.addEventListener("click", () => openMotionCams(ctx, camIds, () => load2()));
   const clipItem = (c) => {
     const camName = hass.states[c.camera]?.attributes?.friendly_name || c.camera;
     const el = h(
@@ -16535,7 +17030,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
       box.hidden = true;
       return;
     }
-    pick2.hidden = !hasFrigate;
+    pick.hidden = !hasFrigate;
     const own = hasFrigate ? await motionCamPref(hass) : null;
     const only = own ?? camIds;
     big.hidden = true;
@@ -17069,12 +17564,12 @@ function openPlayer(ctx, entityId) {
   sheet.body.append(remote);
   sheet.updaters.push((hass) => remote.update(hass));
   const playerParts = [view, rooms, lists].filter(Boolean);
-  const pick2 = h("div", { class: "hp-seg hp-player-tabs" });
+  const pick = h("div", { class: "hp-seg hp-player-tabs" });
   let tab = ctx.settings.device.remoteTab?.[entityId] === "remote" ? "remote" : "player";
   const paint = () => {
     for (const p of playerParts) p.hidden = tab !== "player";
     remote.hidden = tab !== "remote";
-    for (const b of pick2.children) b.classList.toggle("active", b.dataset.tab === tab);
+    for (const b of pick.children) b.classList.toggle("active", b.dataset.tab === tab);
   };
   for (const [key, label] of [["player", t("player")], ["remote", t("remote")]]) {
     const b = h("button", { dataset: { tab: key } }, label);
@@ -17084,9 +17579,9 @@ function openPlayer(ctx, entityId) {
       paint();
       ctx.settings.setDevice("remoteTab", { ...ctx.settings.device.remoteTab || {}, [entityId]: key });
     });
-    pick2.append(b);
+    pick.append(b);
   }
-  sheet.body.prepend(pick2);
+  sheet.body.prepend(pick);
   paint();
 }
 var GROUPING = 524288;
@@ -17480,7 +17975,7 @@ function openSecurityOverview(ctx, openClassic) {
   };
   sheet.body.append(secDial, banner, ...lay.order.filter((k) => lay.on.has(k)).flatMap((k) => parts[k] || []));
   if (!lay.on.has("leave") && lockB) sheet.body.append(h("div", { class: "hp-sheet-actions hp-app-foot" }, lockB));
-  const nameOf3 = (hs, id) => secLine(hs, ctx.model, id);
+  const nameOf2 = (hs, id) => secLine(hs, ctx.model, id);
   const update = (hs) => {
     if (alarmId) {
       const st = hs.states[alarmId];
@@ -17522,7 +18017,7 @@ function openSecurityOverview(ctx, openClassic) {
     banner.classList.toggle("tilt", bad > 0 && !smokeOn.length && open.every((id) => windowState(hs, id) === "tilted"));
     banIc.icon = smokeOn.length ? hazardInfo(hs, s.smoke).alarmIcon : bad ? "mdi:shield-alert-outline" : "mdi:shield-check-outline";
     banBig.textContent = smokeOn.length ? hazardInfo(hs, s.smoke).alarm : bad ? openCountText(bad, open.filter((id) => windowState(hs, id) === "tilted").length) : t("sec_all_closed");
-    banSub.textContent = bad ? [...smokeOn, ...open].map((id) => nameOf3(hs, id)).join(" \xB7 ") : t("sec_all_closed_sub");
+    banSub.textContent = bad ? [...smokeOn, ...open].map((id) => nameOf2(hs, id)).join(" \xB7 ") : t("sec_all_closed_sub");
     closedHead.replaceChildren(h("span", {}, open.length ? t("ov_rest_closed") : t("ov_watched_label")), h("span", { class: "avg" }, `${closed.length}/${watch.length}`));
     closedBox.replaceChildren(...closed.map((id) => {
       const d = domainOf(id);
@@ -17531,13 +18026,13 @@ function openSecurityOverview(ctx, openClassic) {
         "button",
         { class: "hp-ov-ok allowed" },
         icon(secIcon(hs, id, true)),
-        h("span", {}, nameOf3(hs, id)),
+        h("span", {}, nameOf2(hs, id)),
         h("small", {}, t("sec_allowed_until", { t: allowRule(id).to }))
       ) : h(
         "button",
         { class: "hp-ov-ok" },
         icon(secIcon(hs, id, false)),
-        h("span", {}, nameOf3(hs, id))
+        h("span", {}, nameOf2(hs, id))
       );
       el.addEventListener("click", () => ctx.openDetails(id));
       return el;
@@ -17552,7 +18047,7 @@ function openSecurityOverview(ctx, openClassic) {
     if (smokeRow2) {
       const alarm = s.smoke.filter((id) => hs.states[id]?.state === "on");
       smokeRow2.name.textContent = hazardInfo(hs, s.smoke).label;
-      smokeRow2.sub.textContent = alarm.length ? alarm.map((id) => nameOf3(hs, id)).join(", ") : t("ov_all_quiet_n", { n: s.smoke.length });
+      smokeRow2.sub.textContent = alarm.length ? alarm.map((id) => nameOf2(hs, id)).join(", ") : t("ov_all_quiet_n", { n: s.smoke.length });
       smokeRow2.classList.toggle("bad", alarm.length > 0);
       smokeRow2.right.replaceChildren(h("span", { class: `hp-ov-tag ${alarm.length ? "bad" : "ok"}` }, alarm.length ? t("ov_alarm") : "OK"));
     }
@@ -17583,12 +18078,12 @@ function secLayout(ctx) {
   return { order, on: new Set(keys.filter((k) => !(c.off || []).includes(k))) };
 }
 function openSecurityEdit(ctx, watchAll, onDone) {
-  let changed2 = false;
+  let changed = false;
   const sheet = openSheet(ctx, { title: t("rp_customise"), subtitle: t("security"), cls: "qsheet ov-room-edit ov-sec-edit", onClose: () => {
-    if (changed2) onDone();
+    if (changed) onDone();
   } });
   const ed = securityEditor(ctx, watchAll, () => {
-    changed2 = true;
+    changed = true;
   });
   const done = h("button", { class: "hp-btn primary" }, icon("mdi:check"), h("span", {}, t("done")));
   done.addEventListener("click", () => sheet.close());
@@ -18533,8 +19028,8 @@ function shadeCalls(hass, ids, v) {
 var pctOf = (st) => isOn(st) ? st.attributes.brightness != null ? Math.round(st.attributes.brightness / 255 * 100) : 100 : 0;
 var dimmable = (st) => (st?.attributes.supported_color_modes || []).some((m) => m !== "onoff");
 var heatOnly = (hass, id) => !(hass.states[id]?.attributes.hvac_modes || []).some((m) => ["cool", "heat_cool", "dry", "fan_only"].includes(m));
-function climateTiles(hass, climates, pick2) {
-  const ring3 = (pick2 && climates.includes(pick2) ? pick2 : null) || climates.find((id) => heatOnly(hass, id) && !tooHot(hass, id)) || climates.find((id) => !tooHot(hass, id)) || climates.find((id) => heatOnly(hass, id)) || climates[0];
+function climateTiles(hass, climates, pick) {
+  const ring3 = (pick && climates.includes(pick) ? pick : null) || climates.find((id) => heatOnly(hass, id) && !tooHot(hass, id)) || climates.find((id) => !tooHot(hass, id)) || climates.find((id) => heatOnly(hass, id)) || climates[0];
   const rest = climates.filter((id) => id !== ring3);
   return { ring: ring3, tiles: rest.map((id) => ({ id, heat: heatOnly(hass, id), named: rest.length > 1 || heatOnly(hass, id) })) };
 }
@@ -19224,9 +19719,9 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   const area = ctx.model.areaById.get(areaId);
   const C = `room:${areaId}`;
   const SPECIAL = /^(app|prn|car|pol|bel|hpu|net|bby|wbx):/;
-  let changed2 = false;
+  let changed = false;
   const sheet = openSheet(ctx, { title: t("rp_customise"), subtitle: area.name, cls: "qsheet ov-room-edit", onClose: () => {
-    if (changed2) onDone();
+    if (changed) onDone();
   } });
   const list = h("div", { class: "hp-qlist" });
   const eyeList = (box, container, rows) => {
@@ -19241,7 +19736,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
           icon(shown ? "mdi:eye-outline" : "mdi:eye-off-outline")
         );
         eye.addEventListener("click", () => {
-          changed2 = true;
+          changed = true;
           for (const id of r.ids) {
             if (shown) ctx.settings.hide(container, id);
             else ctx.settings.unhide(container, id);
@@ -19297,14 +19792,14 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
       const l = label(key);
       const eye = h("button", { class: `hp-round small hp-eye ${shown ? "on" : ""}`, "aria-label": shown ? t("hide") : t("show") }, icon(shown ? "mdi:eye-outline" : "mdi:eye-off-outline"));
       eye.addEventListener("click", () => {
-        changed2 = true;
+        changed = true;
         if (shown) ctx.settings.hide(C, key);
         else ctx.settings.unhide(C, key);
         setTimeout(draw, 50);
       });
       const kind = shown ? editToggle(ctx, key) : null;
       const again = () => {
-        changed2 = true;
+        changed = true;
         setTimeout(draw, 50);
       };
       const chip = kind ? editChip(ctx, key, kind, area.name, again) : null;
@@ -19329,7 +19824,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
     const visible = items.filter((k) => !parts.has(k) && !k.startsWith("sep:"));
     const shownBox = h("div", { class: "hp-qlist-sort editing" }, ...visible.map((k) => row3(k, true)));
     sortable(shownBox, { handle: ".hp-handle", axis: "y", onDrop: (keys) => {
-      changed2 = true;
+      changed = true;
       ctx.settings.setOrder(C, mergeOrder(items, visible, keys));
     } });
     list.replaceChildren(
@@ -19340,7 +19835,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   };
   const add = h("button", { class: "hp-btn primary" }, icon("mdi:plus"), h("span", {}, t("add_devices")));
   add.addEventListener("click", () => {
-    changed2 = true;
+    changed = true;
     ctx.openAdd(C, roomItems(ctx, area));
   });
   const done = h("button", { class: "hp-btn ghost" }, icon("mdi:check"), h("span", {}, t("done")));
@@ -19353,7 +19848,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
       { class: "hp-qrow" },
       h("div", { class: "hp-qrow-text" }, h("b", {}, label2)),
       toggleSwitch(cur.includes(cat), () => {
-        changed2 = true;
+        changed = true;
         ctx.settings.update((x) => {
           const all = { ...x.roomOpen || {} };
           const set = new Set(all[areaId] || []);
@@ -19370,8 +19865,8 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   const powerBox = h("div", { class: "hp-qlist" });
   const drawPower = () => {
     const ids = roomPowerIds(ctx.hass, ctx.settings.s.roomPower, areaId);
-    const pick2 = () => roomPowerDialog(ctx, areaId, () => {
-      changed2 = true;
+    const pick = () => roomPowerDialog(ctx, areaId, () => {
+      changed = true;
       setTimeout(drawPower, 50);
     });
     const sensorRow = (id) => {
@@ -19381,14 +19876,14 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
       kwh2.addEventListener("click", (e) => {
         e.stopPropagation();
         roomEnergyDialog(ctx, id, () => {
-          changed2 = true;
+          changed = true;
           setTimeout(drawPower, 50);
         });
       });
       const off = h("button", { class: "hp-round small", "aria-label": t("remove") }, icon("mdi:close"));
       off.addEventListener("click", (e) => {
         e.stopPropagation();
-        changed2 = true;
+        changed = true;
         setRoomPower(ctx, areaId, id, true);
         setTimeout(drawPower, 50);
       });
@@ -19406,7 +19901,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
         off,
         icon("mdi:chevron-right")
       );
-      row3.addEventListener("click", pick2);
+      row3.addEventListener("click", pick);
       return row3;
     };
     const addRow = h(
@@ -19416,7 +19911,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
       h("div", { class: "hp-qrow-text" }, h("b", {}, t(ids.length ? "rp_power_add" : "rp_power_none")), ids.length ? null : h("small", {}, t("rp_power_pick"))),
       icon("mdi:chevron-right")
     );
-    addRow.addEventListener("click", pick2);
+    addRow.addEventListener("click", pick);
     powerBox.replaceChildren(...ids.map(sensorRow), addRow);
   };
   drawPower();
@@ -19424,13 +19919,13 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   const climBox = h("div", { class: "hp-qlist" });
   const drawClimate = () => {
     const cur = ctx.settings.s.roomClimate?.[areaId];
-    const pick2 = climates.includes(cur) ? cur : null;
+    const pick = climates.includes(cur) ? cur : null;
     const auto = climateTiles(ctx.hass, climates).ring;
     const row3 = (id) => {
       const st = id && ctx.hass.states[id];
       const r = h(
         "div",
-        { class: "hp-qrow", role: "button", "aria-pressed": String(pick2 === id) },
+        { class: "hp-qrow", role: "button", "aria-pressed": String(pick === id) },
         h("span", { class: "hp-qrow-ic" }, icon(id ? entityIcon(ctx.hass, st) : "mdi:auto-fix")),
         h(
           "div",
@@ -19438,10 +19933,10 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
           h("b", {}, id ? entityName(ctx.hass, id, area.name) : t("automatic")),
           h("small", {}, id ? fmtState(ctx.hass, st) || st?.state || "" : entityName(ctx.hass, auto, area.name))
         ),
-        pick2 === id ? icon("mdi:check") : null
+        pick === id ? icon("mdi:check") : null
       );
       r.addEventListener("click", () => {
-        changed2 = true;
+        changed = true;
         setRoomClimate(ctx, areaId, id);
         setTimeout(drawClimate, 50);
       });
@@ -20966,19 +21461,19 @@ function openModesEdit(ctx, onChange = () => {
         save((all) => all.filter((x) => x !== id));
       });
       const parents = allModeIds(s).filter((p) => p !== id && canParent(p) && !under[p]);
-      const pick2 = !kids[id] && parents.length ? h(
+      const pick = !kids[id] && parents.length ? h(
         "select",
         { class: "hp-select hp-mode-parent", "aria-label": t("modes_under") },
         h("option", { value: "" }, t("modes_under_none")),
         ...parents.map((p) => h("option", { value: p, selected: under[id] === p }, `${t("modes_under")} ${entityName(hass, p)}`))
       ) : null;
-      pick2?.addEventListener("change", () => setParent(id, pick2.value || null));
+      pick?.addEventListener("change", () => setParent(id, pick.value || null));
       const row3 = h(
         "div",
         { class: `hp-add-row${under[id] ? " hp-mode-kid" : ""}`, dataset: { key: id } },
         h("span", { class: "hp-handle" }, icon("mdi:drag")),
         h("div", { class: "hp-tile-icon" }, icon(entityIcon(hass, st))),
-        h("div", { class: "hp-add-text" }, h("div", {}, entityName(hass, id)), h("small", {}, st ? `${id} \xB7 ${stateText(hass, st)}` : id), ...pick2 ? [pick2] : []),
+        h("div", { class: "hp-add-text" }, h("div", {}, entityName(hass, id)), h("small", {}, st ? `${id} \xB7 ${stateText(hass, st)}` : id), ...pick ? [pick] : []),
         minus
       );
       list.append(row3);
@@ -21014,7 +21509,7 @@ var bells = (ctx) => memo(ctx, "bells", () => doorbells(ctx.hass));
 var unifi = (ctx) => memo(ctx, "unifi", () => unifiNet(ctx.hass));
 var prints = (ctx, all) => memo(ctx, all ? "printersAll" : "printers", () => runningPrinters(ctx.hass, all ? { all: true } : void 0));
 var babyCam = (ctx) => memo(ctx, "babyCam", () => babyCamera(ctx));
-var exists = (ctx) => (k) => k.startsWith("sep:") || !!ctx.hass.states[k] || (isLinkKey(k) ? !!linkOf(ctx.settings.s, k) : false) || (isTodoKey(k) ? !!ctx.hass.states[todoOfKey(k)] : false) || (k === MEALS_KEY ? mealCalendars(ctx.hass).length > 0 : false) || (k.startsWith("bby:") ? !!babyCam(ctx) : k.startsWith("wbx:") ? boxes(ctx).includes(k.slice(4)) : /^(app|prn|car|pol|bel|hpu|net):/.test(k) && !!ctx.hass.devices?.[k.slice(4)]);
+var exists = (ctx) => (k) => k.startsWith("sep:") || !!cardOf(ctx.settings.s, k) || !!ctx.hass.states[k] || (isLinkKey(k) ? !!linkOf(ctx.settings.s, k) : false) || (isTodoKey(k) ? !!ctx.hass.states[todoOfKey(k)] : false) || (k === MEALS_KEY ? mealCalendars(ctx.hass).length > 0 : false) || (k.startsWith("bby:") ? !!babyCam(ctx) : k.startsWith("wbx:") ? boxes(ctx).includes(k.slice(4)) : /^(app|prn|car|pol|bel|hpu|net):/.test(k) && !!ctx.hass.devices?.[k.slice(4)]);
 function roomStats(ctx, area) {
   const hass = ctx.hass;
   const items = ctx.settings.arrange(`room:${area.id}`, area.tiles, exists(ctx)).items.filter((k) => !k.startsWith("sep:"));
@@ -21036,10 +21531,10 @@ function homeLightRooms(ctx) {
   const seen = /* @__PURE__ */ new Set();
   return rooms.map((r) => ({ a: r.a, ids: r.ids.filter((id) => keep.has(id) && !seen.has(id) && seen.add(id)) })).filter((r) => r.ids.length);
 }
-function roomTempNum(hass, area, pick2) {
+function roomTempNum(hass, area, pick) {
   const v = Number(hass.states[area.temperature]?.state);
   if (Number.isFinite(v)) return v;
-  return roomClimateTemp(hass, (area.tiles || []).filter((id) => domainOf(id) === "climate"), pick2);
+  return roomClimateTemp(hass, (area.tiles || []).filter((id) => domainOf(id) === "climate"), pick);
 }
 function roomTemp(ctx, area) {
   const v = roomTempNum(ctx.hass, area, ctx.settings?.s?.roomClimate?.[area.id]);
@@ -21539,7 +22034,7 @@ function mediaCard(ctx, container) {
   const sub = h("div", { class: "hp-sub" });
   const bar = h("div", { class: "hp-bar" }, h("i", {}));
   const call = (svc) => {
-    const id = pick2();
+    const id = pick();
     if (id) ctx.hass.callService("media_player", svc, { entity_id: id });
   };
   const btn2 = (ic, svc) => {
@@ -21562,17 +22057,17 @@ function mediaCard(ctx, container) {
     h("div", { class: "hp-media-foot" }, bar, h("div", { class: "hp-roomcard-btns" }, next, play)),
     editMinus(ctx, container, "card:media")
   );
-  const pick2 = () => {
+  const pick = () => {
     const m = ctx.model.media;
     const st = (id) => ctx.hass.states[id];
     return m.find((id) => st(id)?.state === "playing") || ctx.model.spotify[0] || m.find((id) => isOn(st(id))) || m[0];
   };
   bindTapHold(el, { canStart: () => !ctx.editing, tap: () => {
-    const id = pick2();
+    const id = pick();
     if (id) ctx.openPlayer(id);
   } });
   el.update = (hass) => {
-    const id = pick2();
+    const id = pick();
     const st = id && hass.states[id];
     if (!st) return;
     const a = st.attributes;
@@ -21634,6 +22129,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
     if (k.startsWith("bby:")) return !!babyCam(ctx);
     if (k.startsWith("wbx:")) return boxes(ctx).includes(k.slice(4));
     if (isLinkKey(k)) return !!linkOf(ctx.settings.s, k);
+    if (isCardKey(k)) return !!cardOf(ctx.settings.s, k);
     if (isTodoKey(k)) return !!ctx.hass.states[todoOfKey(k)];
     if (/^(app|prn|car|pol|bel|hpu|net|bby|wbx):/.test(k)) return !!ctx.hass.devices?.[k.slice(4)];
     return k.startsWith("sep:") || !!ctx.hass.states[k];
@@ -21653,6 +22149,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
     else if (key === "card:today") el = todayCardEl(ctx, container);
     else if (key.startsWith("sep:")) el = createSeparator(ctx, container, key, ctx.settings.sepTitle(container, key));
     else if (isLinkKey(key)) el = linkTile(ctx, key, { container });
+    else if (isCardKey(key)) el = cardTile(ctx, key, { container });
     else if (isTodoKey(key)) el = todoCard(ctx, key, { container, minus: editMinus(ctx, container, key) });
     else if (key === MEALS_KEY) {
       el = mealsCard(ctx, { container, minus: editMinus(ctx, container, key) });
@@ -21664,7 +22161,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
       el = createTile(ctx, key, { size: own ? 1 : ctx.settings.size(key), container });
       ctx.live.push(el);
     }
-    if (el && own && !key.startsWith("sep:")) favSize(ctx, el, key);
+    if (el && own && !key.startsWith("sep:") && !isCardKey(key)) favSize(ctx, el, key);
     else if (el && (key.startsWith("room:") || key.startsWith("card:"))) applyCardSize(ctx, el, key);
     if (el) grid.append(el);
   }
@@ -21679,6 +22176,7 @@ function overview(ctx, { container = "home", own = false, onAdd = null } = {}) {
   const tools = h(
     "div",
     { class: "hp-edit-tools" },
+    addCardButton(ctx, container),
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
       if (title !== null) ctx.settings.addSeparator(container, title, items);
@@ -22271,6 +22769,7 @@ function itemsBox(ctx, g, variant) {
     let el;
     if (key.startsWith("sep:")) el = createSeparator(ctx, g.container, key, ctx.settings.sepTitle(g.container, key));
     else if (isLinkKey(key)) el = linkTile(ctx, key, { container: g.container, variant: variant === "list" ? "row" : "tile" });
+    else if (isCardKey(key)) el = cardTile(ctx, key, { container: g.container });
     else if (isTodoKey(key)) el = todoCard(ctx, key, { container: g.container, minus: editMinus(ctx, g.container, key) });
     else if (key === MEALS_KEY) {
       el = mealsCard(ctx, { container: g.container, minus: editMinus(ctx, g.container, key) });
@@ -22302,6 +22801,7 @@ function itemsBox(ctx, g, variant) {
   wrap.append(h(
     "div",
     { class: "hp-edit-tools" },
+    g.container === "vacuum" || g.container.startsWith("page:") ? addCardButton(ctx, g.container) : null,
     variant === "list" ? h("button", { class: "hp-chip", onclick: () => ctx.openAdd(g.container, g.items, g.addDomains) }, icon("mdi:plus"), t("add")) : null,
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
@@ -25295,10 +25795,10 @@ function openSettings(ctx) {
     draw();
   });
   const pickPageIcon = (p) => {
-    const pick2 = openSheet(ctx, { title: t("page_icon"), subtitle: p.title });
-    pick2.body.append(h("div", { class: "hp-iconpick" }, ...PAGE_ICONS.map((ic) => h("button", { class: `hp-iconpick-opt ${ic === p.icon ? "active" : ""}`, "aria-label": ic.slice(4), onclick: () => {
+    const pick = openSheet(ctx, { title: t("page_icon"), subtitle: p.title });
+    pick.body.append(h("div", { class: "hp-iconpick" }, ...PAGE_ICONS.map((ic) => h("button", { class: `hp-iconpick-opt ${ic === p.icon ? "active" : ""}`, "aria-label": ic.slice(4), onclick: () => {
       S.renamePage(p.id, p.title, ic);
-      pick2.close();
+      pick.close();
       draw();
     } }, icon(ic)))));
   };
@@ -25500,7 +26000,7 @@ function openSettings(ctx) {
     const saverRows = () => {
       if (!saverLayout(ctx.layout)) return [];
       const on = Number(dev.saver) || 0;
-      const pick2 = row2(t("saver"), h("div", { class: "hp-seg" }, SAVER_MINUTES.map((n) => {
+      const pick = row2(t("saver"), h("div", { class: "hp-seg" }, SAVER_MINUTES.map((n) => {
         const b = h("button", { class: on === n ? "active" : "" }, n ? t("saver_min", { n }) : t("off"));
         b.addEventListener("click", () => {
           S.setDevice("saver", n);
@@ -25508,7 +26008,7 @@ function openSettings(ctx) {
         });
         return b;
       })), t("saver_hint"));
-      if (!on) return [pick2];
+      if (!on) return [pick];
       const dim = row2(t("saver_dim"), toggleSwitch(dev.saverDim !== false, () => {
         S.setDevice("saverDim", dev.saverDim === false);
         draw();
@@ -25532,7 +26032,7 @@ function openSettings(ctx) {
         });
         photoCtl.append(off);
       }
-      const rows = [pick2, row2(t("photos"), photoCtl, t("photos_hint"))];
+      const rows = [pick, row2(t("photos"), photoCtl, t("photos_hint"))];
       if (chosen2) {
         const every = photoEvery(dev);
         rows.push(row2(t("photos_every"), h("div", { class: "hp-seg" }, PHOTO_EVERY.map((n) => {
@@ -25710,8 +26210,8 @@ function openSettings(ctx) {
           eye
         );
       }));
-      const changed2 = !!(s.homeBlocks?.order?.length || s.homeBlocks?.hidden?.length);
-      const reset = changed2 ? h("button", { class: "hp-btn" }, icon("mdi:restore"), t("hb_reset")) : null;
+      const changed = !!(s.homeBlocks?.order?.length || s.homeBlocks?.hidden?.length);
+      const reset = changed ? h("button", { class: "hp-btn" }, icon("mdi:restore"), t("hb_reset")) : null;
       reset?.addEventListener("click", () => {
         S.update((x) => {
           x.homeBlocks = null;
@@ -25723,8 +26223,8 @@ function openSettings(ctx) {
     };
     const sideCamsPick = (side, setSide) => {
       const chosen2 = sideCameras(ctx.hass, side);
-      const nameOf3 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
-      const rest = Object.keys(ctx.hass.states).filter((id) => id.startsWith("camera.") && !chosen2.includes(id)).sort((a, b) => nameOf3(a).localeCompare(nameOf3(b)));
+      const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+      const rest = Object.keys(ctx.hass.states).filter((id) => id.startsWith("camera.") && !chosen2.includes(id)).sort((a, b) => nameOf2(a).localeCompare(nameOf2(b)));
       const list = h("div", { class: "hp-qlist hp-side-campick" }, ...[...chosen2, ...rest].map((id) => {
         const i = chosen2.indexOf(id);
         const on = i >= 0;
@@ -25739,7 +26239,7 @@ function openSettings(ctx) {
           "div",
           { class: `hp-qrow ${on ? "" : "off"}` },
           h("span", { class: "hp-qrow-ic" }, on ? h("b", {}, String(i + 1)) : icon("mdi:cctv")),
-          h("div", { class: "hp-qrow-text" }, h("b", {}, nameOf3(id))),
+          h("div", { class: "hp-qrow-text" }, h("b", {}, nameOf2(id))),
           up2,
           sw
         );
@@ -25755,7 +26255,7 @@ function openSettings(ctx) {
       const { items, hidden, extra } = cameraList(ctx);
       const all = [...items, ...hidden.filter((id) => !items.includes(id) && ctx.hass.states[id])];
       if (!all.length && !frigateCams(ctx.hass).length) return null;
-      const nameOf3 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+      const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
       const devs = controlDevices(ctx.hass);
       const list = h("div", { class: "hp-qlist" }, ...all.map((id) => {
         const shown = items.includes(id);
@@ -25769,7 +26269,7 @@ function openSettings(ctx) {
         });
         const ctl = devs.length ? (() => {
           const own = ctx.hass.entities?.[id]?.device_id;
-          const ownName = ctx.hass.devices?.[own]?.name_by_user || ctx.hass.devices?.[own]?.name || nameOf3(id);
+          const ownName = ctx.hass.devices?.[own]?.name_by_user || ctx.hass.devices?.[own]?.name || nameOf2(id);
           const sel = h(
             "select",
             { class: "hp-select hp-cam-ctlpick", "aria-label": t("cam_control") },
@@ -25814,13 +26314,13 @@ function openSettings(ctx) {
           "div",
           { class: `hp-qrow ${shown ? "" : "off"}` },
           h("span", { class: "hp-qrow-ic" }, icon("mdi:cctv")),
-          h("div", { class: "hp-qrow-text" }, h("b", {}, nameOf3(id)), shown ? ctl : null, clipRow),
+          h("div", { class: "hp-qrow-text" }, h("b", {}, nameOf2(id)), shown ? ctl : null, clipRow),
           sw
         );
       }));
       const motionSub = h("small", {}, "\u2026");
       motionCamPref(ctx.hass).then((own) => {
-        motionSub.textContent = own == null ? t("set_cams_motion_default") : own.length ? own.map(nameOf3).join(", ") : t("set_cams_motion_none");
+        motionSub.textContent = own == null ? t("set_cams_motion_default") : own.length ? own.map(nameOf2).join(", ") : t("set_cams_motion_none");
       });
       const pickBtn = h("button", { class: "hp-chip" }, icon("mdi:cctv"), t("set_cams_motion_pick"));
       pickBtn.addEventListener("click", () => openMotionCams(ctx, items, draw));
@@ -25916,9 +26416,9 @@ function openSettings(ctx) {
       }
       if (chosen === "sidebar") {
         const side = { ...SIDE_DEFAULTS, ...s.side || {} };
-        const setSide = (patch) => {
+        const setSide = (patch2) => {
           S.update((x) => {
-            x.side = { ...side, ...patch };
+            x.side = { ...side, ...patch2 };
           });
           draw();
         };
@@ -26038,8 +26538,8 @@ function openSettings(ctx) {
           ctx.toast(t("bg_failed"));
         }
       });
-      const pick2 = h("button", { class: "hp-btn ghost" }, icon("mdi:image-outline"), url ? t("bg_change") : t("bg_pick"));
-      pick2.addEventListener("click", () => file.click());
+      const pick = h("button", { class: "hp-btn ghost" }, icon("mdi:image-outline"), url ? t("bg_change") : t("bg_pick"));
+      pick.addEventListener("click", () => file.click());
       const drop = url ? h("button", { class: "hp-btn ghost" }, icon("mdi:close"), t("bg_remove")) : null;
       drop?.addEventListener("click", () => {
         forget(look.bgImage);
@@ -26055,7 +26555,7 @@ function openSettings(ctx) {
         h("div", { class: "hp-set-sub" }, t("bg_own")),
         url ? h("div", { class: "hp-bg-own", style: { backgroundImage: `url("${url}")` } }) : null,
         h("p", { class: "hp-muted small" }, t("bg_own_hint")),
-        h("div", { class: "hp-row-btns" }, pick2, drop),
+        h("div", { class: "hp-row-btns" }, pick, drop),
         file
       );
     };
@@ -26163,9 +26663,9 @@ function openSettings(ctx) {
     const personPick = () => {
       const all = Object.keys(ctx.hass.states).filter((id) => id.startsWith("person.") && !ctx.hass.entities?.[id]?.hidden).sort();
       if (all.length < 2) return null;
-      const pick2 = Array.isArray(s.headerPersons) && s.headerPersons.length ? s.headerPersons : null;
+      const pick = Array.isArray(s.headerPersons) && s.headerPersons.length ? s.headerPersons : null;
       const list = h("div", { class: "hp-qlist" }, ...all.map((id) => {
-        const on = !pick2 || pick2.includes(id);
+        const on = !pick || pick.includes(id);
         return h(
           "div",
           { class: `hp-qrow ${on ? "" : "off"}` },
@@ -26191,9 +26691,9 @@ function openSettings(ctx) {
       if (!sensors.length) return null;
       const people = Object.keys(ctx.hass.states).filter((id) => id.startsWith("person.") && !ctx.hass.entities?.[id]?.hidden).sort();
       if (!people.length) return null;
-      const nameOf3 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+      const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
       return h("div", { class: "hp-set-sub-block" }, h("p", { class: "hp-muted small" }, t("pe_travel_hint")), ...people.map((p) => {
-        const sel = h("select", { class: "hp-select" }, h("option", { value: "" }, t("pe_travel_none")), ...sensors.map((id) => h("option", { value: id }, nameOf3(id))));
+        const sel = h("select", { class: "hp-select" }, h("option", { value: "" }, t("pe_travel_none")), ...sensors.map((id) => h("option", { value: id }, nameOf2(id))));
         sel.value = s.personTravel?.[p] || "";
         sel.addEventListener("change", () => S.update((x) => {
           const m = { ...x.personTravel || {} };
@@ -26201,7 +26701,7 @@ function openSettings(ctx) {
           else delete m[p];
           x.personTravel = Object.keys(m).length ? m : null;
         }));
-        const r = row2(`${t("pe_way_home")} \xB7 ${nameOf3(p)}`, sel);
+        const r = row2(`${t("pe_way_home")} \xB7 ${nameOf2(p)}`, sel);
         r.classList.add("stack");
         return r;
       }));
@@ -26418,11 +26918,11 @@ function openSettings(ctx) {
         // Modes: the chip only shows once switches or helpers are picked, so the picker sits right here.
         (() => {
           const picked = allModeIds(s);
-          const pick3 = h("button", { class: "hp-btn ghost" }, icon("mdi:playlist-edit"), t("modes_pick"));
-          pick3.addEventListener("click", () => openModesEdit(ctx, draw));
+          const pick2 = h("button", { class: "hp-btn ghost" }, icon("mdi:playlist-edit"), t("modes_pick"));
+          pick2.addEventListener("click", () => openModesEdit(ctx, draw));
           return row2(
             h("span", {}, icon("mdi:toggle-switch-variant"), " ", t("modes")),
-            h("div", { class: "hp-notice-ctl" }, pick3, toggleSwitch(cats.modes, () => {
+            h("div", { class: "hp-notice-ctl" }, pick2, toggleSwitch(cats.modes, () => {
               S.update((x) => {
                 x.cats = { ...x.cats || {}, modes: !cats.modes };
               });
@@ -26507,7 +27007,7 @@ function openSettings(ctx) {
         row2(t("xm_intro_again"), xmBtns([["wel_again", () => openXmasIntro(ctx)]]))
       );
       const style = s.homeStyle === "favorites" ? "favorites" : "rooms";
-      const pick2 = (v, ic, label, hint2) => {
+      const pick = (v, ic, label, hint2) => {
         const b = h("button", { class: `hp-home-style ${style === v ? "active" : ""}` }, icon(ic), h("b", {}, label), h("small", {}, hint2));
         b.addEventListener("click", () => {
           S.update((x) => {
@@ -26524,8 +27024,8 @@ function openSettings(ctx) {
           h(
             "div",
             { class: "hp-home-styles" },
-            pick2("rooms", "mdi:view-grid-outline", t("home_style_rooms"), t("home_style_rooms_hint")),
-            pick2("favorites", "mdi:star-outline", t("home_style_fav"), t("home_style_fav_hint"))
+            pick("rooms", "mdi:view-grid-outline", t("home_style_rooms"), t("home_style_rooms_hint")),
+            pick("favorites", "mdi:star-outline", t("home_style_fav"), t("home_style_fav_hint"))
           )
         ),
         homeBlocksSection(),
@@ -26664,7 +27164,7 @@ function openSettings(ctx) {
       }
       const poolDevs = poolDevices(ctx.hass);
       if (poolDevs.length) {
-        const nameOf3 = (id) => entityName(ctx.hass, id);
+        const nameOf2 = (id) => entityName(ctx.hass, id);
         const rows = [];
         for (const dev2 of poolDevs) {
           const auto = poolSlots(ctx.hass, dev2, null);
@@ -26672,12 +27172,12 @@ function openSettings(ctx) {
           const dn = ctx.hass.devices?.[dev2]?.name_by_user || ctx.hass.devices?.[dev2]?.name || t("pool_title");
           rows.push(h("div", { class: "hp-group-label" }, dn));
           for (const [k, doms, label] of POOL_PICKS) {
-            const autoText = auto[k] ? t("set_energy_auto", { name: nameOf3(auto[k]) }) : "\u2013";
+            const autoText = auto[k] ? t("set_energy_auto", { name: nameOf2(auto[k]) }) : "\u2013";
             const sel = h(
               "button",
               { class: "hp-chip hp-pool-pick" },
               icon(own[k] ? "mdi:pencil-outline" : "mdi:auto-fix"),
-              h("span", {}, own[k] ? `${nameOf3(own[k])}` : autoText)
+              h("span", {}, own[k] ? `${nameOf2(own[k])}` : autoText)
             );
             const save = (id) => S.update((x) => {
               const all = { ...x.poolPick || {} };
@@ -26699,7 +27199,7 @@ function openSettings(ctx) {
               onPick: (id) => {
                 save(id);
                 mineNow = id;
-                sel.replaceChildren(icon(id ? "mdi:pencil-outline" : "mdi:auto-fix"), h("span", {}, id ? nameOf3(id) : autoText));
+                sel.replaceChildren(icon(id ? "mdi:pencil-outline" : "mdi:auto-fix"), h("span", {}, id ? nameOf2(id) : autoText));
                 r.dataset.picked = id ? "1" : "";
               }
             }));
@@ -26718,7 +27218,7 @@ function openSettings(ctx) {
       }
       const cars2 = carDevices(ctx.hass);
       if (cars2.length) {
-        const nameOf3 = (id) => entityName(ctx.hass, id);
+        const nameOf2 = (id) => entityName(ctx.hass, id);
         const setCar = (dev2, k, v) => S.update((x) => {
           const all = { ...x.carPick || {} };
           const mine = { ...all[dev2] || {} };
@@ -26734,9 +27234,9 @@ function openSettings(ctx) {
           const dn = carName(ctx.hass, dev2) || t("car_title");
           rows.push(h("div", { class: "hp-group-label" }, dn));
           const auto = carSlots(ctx.hass, dev2).fuel;
-          const autoText = auto ? t("set_energy_auto", { name: nameOf3(auto) }) : "\u2013";
+          const autoText = auto ? t("set_energy_auto", { name: nameOf2(auto) }) : "\u2013";
           let mineNow = own.fuel || null;
-          const fuelB = h("button", { class: "hp-chip hp-pool-pick" }, icon(mineNow ? "mdi:pencil-outline" : "mdi:auto-fix"), h("span", {}, mineNow ? nameOf3(mineNow) : autoText));
+          const fuelB = h("button", { class: "hp-chip hp-pool-pick" }, icon(mineNow ? "mdi:pencil-outline" : "mdi:auto-fix"), h("span", {}, mineNow ? nameOf2(mineNow) : autoText));
           const fr = row2(t("car_fuel_sensor"), fuelB);
           fr.classList.add("stack");
           fr.dataset.picked = mineNow ? "1" : "";
@@ -26750,7 +27250,7 @@ function openSettings(ctx) {
             onPick: (id) => {
               setCar(dev2, "fuel", id);
               mineNow = id;
-              fuelB.replaceChildren(icon(id ? "mdi:pencil-outline" : "mdi:auto-fix"), h("span", {}, id ? nameOf3(id) : autoText));
+              fuelB.replaceChildren(icon(id ? "mdi:pencil-outline" : "mdi:auto-fix"), h("span", {}, id ? nameOf2(id) : autoText));
               fr.dataset.picked = id ? "1" : "";
             }
           }));
@@ -26778,8 +27278,8 @@ function openSettings(ctx) {
       }
       const raw = ctx.energyPrefsRaw;
       if (raw?.energy_sources?.length || raw?.device_consumption?.length) {
-        const pick3 = s.energyPick || {};
-        const nameOf3 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+        const pick2 = s.energyPick || {};
+        const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
         const sensors = powerSensors(ctx.hass);
         const setPick = (fn) => {
           S.update((x) => {
@@ -26793,9 +27293,9 @@ function openSettings(ctx) {
           const sel = h(
             "select",
             { class: "hp-select" },
-            h("option", { value: "" }, auto ? t("set_energy_auto", { name: nameOf3(auto) }) : t("set_energy_nothing")),
+            h("option", { value: "" }, auto ? t("set_energy_auto", { name: nameOf2(auto) }) : t("set_energy_nothing")),
             ...canHide ? [h("option", { value: "none" }, t("set_energy_hide"))] : [],
-            ...list.map((id) => h("option", { value: id }, nameOf3(id)))
+            ...list.map((id) => h("option", { value: id }, nameOf2(id)))
           );
           sel.value = cur || "";
           sel.addEventListener("change", () => onPick(sel.value || null));
@@ -26809,7 +27309,7 @@ function openSettings(ctx) {
           return el;
         };
         const rows = [];
-        if (grid) rows.push(stack(row2(t("set_energy_grid"), picker(pick3.grid, gridRate(grid), (v) => setPick((p) => {
+        if (grid) rows.push(stack(row2(t("set_energy_grid"), picker(pick2.grid, gridRate(grid), (v) => setPick((p) => {
           p.grid = v;
         })))));
         if (gridMeters(raw).length > 1) {
@@ -26823,7 +27323,7 @@ function openSettings(ctx) {
         }
         suns.forEach((sun, i) => {
           const label = suns.length > 1 ? `${t("set_energy_solar")} \xB7 ${solarName(ctx.hass, { energy: sun.stat_energy_from, rate: sun.stat_rate, name: sun.name }, true)}` : t("set_energy_solar");
-          const cur = pick3.solarBy?.[sun.stat_energy_from] || (i === 0 ? pick3.solar : null);
+          const cur = pick2.solarBy?.[sun.stat_energy_from] || (i === 0 ? pick2.solar : null);
           rows.push(stack(row2(label, picker(cur, sun.stat_rate, (v) => setPick((p) => {
             p.solarBy ||= {};
             if (v) p.solarBy[sun.stat_energy_from] = v;
@@ -26846,7 +27346,7 @@ function openSettings(ctx) {
           });
           rows.push(stack(row2(
             `${t("set_energy_battery")}${tag}`,
-            picker(pick3.batteryBy?.[key]?.power, b.stat_rate, (v) => set((c) => {
+            picker(pick2.batteryBy?.[key]?.power, b.stat_rate, (v) => set((c) => {
               if (v) c.power = v;
               else delete c.power;
             }))
@@ -26854,7 +27354,7 @@ function openSettings(ctx) {
           rows.push(stack(row2(
             `${t("battery_soc")}${tag}`,
             picker(
-              pick3.batteryBy?.[key]?.soc,
+              pick2.batteryBy?.[key]?.soc,
               (b.stat_soc && ctx.hass.states[b.stat_soc] ? b.stat_soc : null) || deviceSoc(ctx.hass, shape),
               (v) => set((c) => {
                 if (v) c.soc = v;
@@ -26869,7 +27369,7 @@ function openSettings(ctx) {
         const devRows = devs.map((d) => stack(row2(
           d.name || deviceName(ctx.hass, d.stat_consumption),
           picker(
-            pick3.devices?.[d.stat_consumption],
+            pick2.devices?.[d.stat_consumption],
             d.stat_rate || meterSensors2(ctx.hass, d.stat_consumption).power,
             (v) => setPick((p) => {
               p.devices ||= {};
@@ -26897,15 +27397,15 @@ function openSettings(ctx) {
     const bells2 = doorbells(ctx.hass);
     if (bells2.length) {
       const bell = bells2[0];
-      const nameOf3 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+      const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
       const setBell = (k, v) => S.update((x) => {
         x.doorbell = { ...x.doorbell || {}, [k]: v };
       });
       const on = bellEnabled(ctx);
-      const cam = h("select", { class: "hp-select" }, bellCameras(ctx.hass).map((id) => h("option", { value: id }, nameOf3(id))));
+      const cam = h("select", { class: "hp-select" }, bellCameras(ctx.hass).map((id) => h("option", { value: id }, nameOf2(id))));
       cam.value = bellCamera(ctx, bell) || "";
       cam.addEventListener("change", () => setBell("camera", cam.value));
-      const op = h("select", { class: "hp-select" }, h("option", { value: "" }, t("doorbell_none")), openers(ctx.hass, bell).map((id) => h("option", { value: id }, nameOf3(id))));
+      const op = h("select", { class: "hp-select" }, h("option", { value: "" }, t("doorbell_none")), openers(ctx.hass, bell).map((id) => h("option", { value: id }, nameOf2(id))));
       op.value = bellOpener(ctx, bell) || "";
       op.addEventListener("change", () => setBell("opener", op.value));
       const test = h("button", { class: "hp-chip" }, icon("mdi:bell-ring-outline"), t("doorbell_test"));
@@ -26923,13 +27423,13 @@ function openSettings(ctx) {
       ));
     }
     {
-      const nameOf3 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+      const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
       const setBaby = (k, v) => S.update((x) => {
         x.baby = { ...x.baby || {}, [k]: v };
       });
-      const cams = Object.keys(ctx.hass.states).filter((id) => id.startsWith("camera.") && !/letzte|letztes|_person$|_car$|snapshot|browser_mod/i.test(id)).sort((a, b) => nameOf3(a).localeCompare(nameOf3(b)));
+      const cams = Object.keys(ctx.hass.states).filter((id) => id.startsWith("camera.") && !/letzte|letztes|_person$|_car$|snapshot|browser_mod/i.test(id)).sort((a, b) => nameOf2(a).localeCompare(nameOf2(b)));
       const cur = babyCamera(ctx);
-      const cam = h("select", { class: "hp-select" }, h("option", { value: "" }, t("baby_off")), cams.map((id) => h("option", { value: id }, nameOf3(id))));
+      const cam = h("select", { class: "hp-select" }, h("option", { value: "" }, t("baby_off")), cams.map((id) => h("option", { value: id }, nameOf2(id))));
       cam.value = cur || "";
       cam.addEventListener("change", () => {
         setBaby("camera", cam.value);
@@ -27096,10 +27596,10 @@ function openSettings(ctx) {
     const linkBox = h("div", {}, ...linkList(s).map((l) => {
       const iconBtn = h("button", { class: "hp-round ghost", "aria-label": t("page_icon") }, icon(l.icon));
       iconBtn.addEventListener("click", () => {
-        const pick2 = openSheet(ctx, { title: t("page_icon"), subtitle: l.name });
-        pick2.body.append(h("div", { class: "hp-iconpick" }, ...[.../* @__PURE__ */ new Set(["mdi:link-variant", "mdi:open-in-new", "mdi:view-dashboard-outline", "mdi:doorbell-video", ...PAGE_ICONS])].map((ic) => h("button", { class: `hp-iconpick-opt ${ic === l.icon ? "active" : ""}`, "aria-label": ic.slice(4), onclick: () => {
+        const pick = openSheet(ctx, { title: t("page_icon"), subtitle: l.name });
+        pick.body.append(h("div", { class: "hp-iconpick" }, ...[.../* @__PURE__ */ new Set(["mdi:link-variant", "mdi:open-in-new", "mdi:view-dashboard-outline", "mdi:doorbell-video", ...PAGE_ICONS])].map((ic) => h("button", { class: `hp-iconpick-opt ${ic === l.icon ? "active" : ""}`, "aria-label": ic.slice(4), onclick: () => {
           setLink(l.id, (x) => x && { ...x, icon: ic });
-          pick2.close();
+          pick.close();
           ctx.rerender?.();
           draw();
         } }, icon(ic)))));
@@ -28544,14 +29044,21 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
 .hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
 @media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
-.hp-owncards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; align-items: start; margin-top: 16px; grid-column: 1 / -1; }
-.hp-owncard { position: relative; min-width: 0; }
-.hp-root[data-theme="dark"] .hp-owncard { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
-.hp-owncard { --ha-card-border-radius: var(--hp-radius, 18px); --ha-card-box-shadow: none; --primary-color: var(--hp-accent); font-family: inherit; --ha-font-family-body: inherit; --ha-card-header-font-family: inherit; }
-.hp-owncard-edit { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+.hp-owncard { position: relative; min-width: 0; align-self: start; font-family: inherit; }
+.hp-owncard.span-2 { grid-column: span 2; }
+.hp-owncard.span-3 { grid-column: 1 / -1; }
+.editing .hp-owncard-body { pointer-events: none; min-height: 60px; }
+.hp-owncard:not(.orig) { --ha-card-border-radius: var(--hp-radius, 18px); --ha-card-box-shadow: none; --primary-color: var(--hp-accent); --ha-font-family-body: inherit; --ha-card-header-font-family: inherit; }
+.hp-root[data-theme="dark"] .hp-owncard:not(.orig) { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
+.hp-owncard-edit { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
 .hp-owncard-error { padding: 16px; }
-.hp-owncards-add { justify-self: start; align-self: center; }
+.hp-owncard-css { width: 100%; box-sizing: border-box; font-family: monospace; }
 .hp-owncards-pick { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.hp-owncards-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hp-owncards-row > span { flex: 1 1 140px; min-width: 0; }
+.hp-cardedit-preview { margin: 10px 0; }
+.hp-cardedit-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.hp-sheet.hp-cardedit { --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --card-background-color: #2a2527; --ha-card-background: #2a2527; --primary-background-color: #211d1f; --secondary-background-color: #332d30; --divider-color: rgba(255,255,255,.14); --mdc-theme-surface: #2a2527; --mdc-text-field-fill-color: #332d30; --mdc-text-field-ink-color: #f4f0ee; --mdc-text-field-label-ink-color: #cfc8c5; --input-fill-color: #332d30; --input-ink-color: #f4f0ee; }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 
@@ -31837,342 +32344,6 @@ function watchRestart(conn, urlPath) {
   });
 }
 
-// custom_components/hauspanel/frontend/lib/vacuumpage.js
-init_util();
-var vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
-function findVacuumCards(config) {
-  const out = [];
-  const walk = (node) => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (!node || typeof node !== "object") return;
-    const type = typeof node.type === "string" ? node.type : "";
-    if (type.startsWith("custom:") && /vacuum/i.test(type) || type && String(node.entity || "").startsWith("vacuum.")) return void out.push(node);
-    for (const k of ["views", "sections", "cards", "card"]) walk(node[k]);
-  };
-  walk(config);
-  return out;
-}
-var WEAR = /filter|brush|bürste|mop|wisch|scale_inhibitor|dirty_water_tank|sensor.*(left|dirty)|detergent/i;
-function vacuumStats(hass, vac) {
-  const dev = hass.entities?.[vac]?.device_id;
-  const out = { battery: hass.states[vac]?.attributes.battery_level ?? null, wear: [] };
-  if (!dev) return out;
-  for (const e of Object.values(hass.entities)) {
-    if (e.device_id !== dev || e.hidden || !e.entity_id.startsWith("sensor.")) continue;
-    const st = hass.states[e.entity_id];
-    if (!st || st.attributes.unit_of_measurement !== "%" || isNaN(Number(st.state))) continue;
-    if (st.attributes.device_class === "battery" || /battery/.test(e.entity_id)) {
-      out.battery ??= Number(st.state);
-      continue;
-    }
-    if (WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
-  }
-  out.wear.sort((a, b) => a.value - b.value);
-  out.wear = out.wear.slice(0, 8);
-  return out;
-}
-var GROUPS = [
-  { title: "Funktionen", items: [["Modus", "cleaning_mode"], ["Saugst\xE4rke", "suction_level"], ["Wischfeuchte", "wetness_level", "mop_pad_humidity"], ["Route", "cleaning_route", "route"], ["CleanGenius", "cleangenius"], ["CleanGenius Modus", "cleangenius_mode"], ["Absaugen", "auto_empty_mode"]] },
-  { title: "Diese Reinigung", items: [["Status", "status"], ["Aktueller Raum", "current_room"], ["Gereinigt", "cleaned_area"], ["Dauer", "cleaning_time"], ["Aufgabe", "task_status"]] },
-  { title: "Insgesamt", items: [["Reinigungen", "cleaning_count"], ["Fl\xE4che", "total_cleaned_area"], ["Zeit", "total_cleaning_time"]] }
-];
-function findEntity(hass, vac, names) {
-  const dev = hass.entities?.[vac]?.device_id;
-  const prefix = vac.slice(7) + "_";
-  const ids = Object.keys(hass.states).filter((id) => /^(sensor|select|number)\./.test(id) && (dev ? hass.entities?.[id]?.device_id === dev : id.split(".")[1].startsWith(prefix)));
-  for (const n of names) {
-    const hit = ids.find((id) => id.split(".")[1] === prefix + n) || dev && ids.find((id) => id.endsWith(`_${n}`) && !/total_|cleangenius_|task_/.test(id.split(".")[1].slice(0, -n.length)));
-    if (hit) return hit;
-  }
-  return null;
-}
-function groupBoxes(ctx, vac) {
-  const rows = [];
-  const show = (hass, id) => {
-    const st = hass.states[id];
-    if (hass.formatEntityState) return hass.formatEntityState(st);
-    return [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
-  };
-  const boxes2 = GROUPS.map((g) => {
-    const list = g.items.map(([label, ...names]) => {
-      const id = findEntity(ctx.hass, vac, names);
-      if (!id) return null;
-      const st = ctx.hass.states[id];
-      let ctl;
-      if (id.startsWith("select.")) {
-        ctl = h("select", { "aria-label": label });
-        ctl.addEventListener("change", () => ctx.hass.callService("select", "select_option", { entity_id: id, option: ctl.value }));
-      } else if (id.startsWith("number.")) {
-        ctl = h("input", { type: "number", "aria-label": label, min: st.attributes.min, max: st.attributes.max, step: st.attributes.step });
-        ctl.addEventListener("change", () => ctx.hass.callService("number", "set_value", { entity_id: id, value: Number(ctl.value) }));
-      } else ctl = h("b", {});
-      rows.push((hass) => {
-        const now = hass.states[id];
-        if (!now) return;
-        if (ctl.localName === "select") {
-          const opts = [.../* @__PURE__ */ new Set([...now.attributes.options || [], now.state])];
-          if (ctl.dataset.opts !== opts.join("|")) {
-            ctl.dataset.opts = opts.join("|");
-            ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(now, o) : o)));
-          }
-          ctl.value = now.state;
-          ctl.disabled = now.state === "unavailable";
-        } else if (ctl.localName === "input") {
-          if (ctl.getRootNode().activeElement !== ctl) ctl.value = now.state;
-        } else ctl.textContent = show(hass, id);
-      });
-      return h("label", { class: "hp-vacpage-row" }, h("span", {}, label), ctl);
-    }).filter(Boolean);
-    return list.length ? h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, g.title), ...list) : null;
-  }).filter(Boolean);
-  return { boxes: boxes2, update: (hass) => rows.forEach((f) => f(hass)) };
-}
-var STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "F\xE4hrt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
-var ready = null;
-function prepare(hass) {
-  return ready ||= (async () => {
-    if (!window.loadCardHelpers) {
-      try {
-        await customElements.whenDefined("partial-panel-resolver");
-        const r = document.createElement("partial-panel-resolver");
-        r.hass = { panels: [{ url_path: "tmp", component_name: "lovelace" }] };
-        r._updateRoutes();
-        await r.routerOptions.routes.tmp.load();
-      } catch (e) {
-        console.warn("DiniPanel: card helpers", e);
-      }
-    }
-    let res = [];
-    try {
-      res = await hass.callWS({ type: "lovelace/resources" });
-    } catch {
-    }
-    await Promise.all(res.filter((x) => x.type === "module").map((x) => import(x.url).catch((e) => console.warn("DiniPanel: resource", x.url, e))));
-  })();
-}
-async function collectCards(hass) {
-  let boards = [];
-  try {
-    boards = await hass.callWS({ type: "lovelace/dashboards/list" });
-  } catch {
-  }
-  const paths = [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])];
-  const out = [];
-  for (const url_path of paths) {
-    try {
-      const cfg = await hass.callWS({ type: "lovelace/config", url_path });
-      const title = boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht";
-      for (const card2 of findVacuumCards(cfg)) out.push({ title, card: card2 });
-    } catch {
-    }
-  }
-  return out;
-}
-var cache = /* @__PURE__ */ new Map();
-function cardElement(config) {
-  if (config.type === "custom:xiaomi-vacuum-map-card") config = { ...config, tiles: [] };
-  const key = JSON.stringify(config);
-  if (cache.has(key)) return cache.get(key);
-  const tag = config.type.startsWith("custom:") ? config.type.slice(7) : null;
-  let el;
-  if (tag) {
-    if (!customElements.get(tag)) return null;
-    el = document.createElement(tag);
-    el.setConfig(structuredClone(config));
-  } else return null;
-  cache.clear();
-  cache.set(key, el);
-  return el;
-}
-function vacuumPage(ctx) {
-  const ids = vacuumIds(ctx.hass);
-  const saved = ctx.settings.s.vacuumCard || null;
-  const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
-  const root = h("div", { class: "hp-vacpage" });
-  const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
-  const status = h("div", { class: "hp-vacpage-status" });
-  const battery = h("div", { class: "hp-vacpage-battery" });
-  const wear = h("div", { class: "hp-vacpage-wear" });
-  const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
-  const btn2 = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
-  const groups = groupBoxes(ctx, vac);
-  const info = h(
-    "div",
-    { class: "hp-vacpage-info" },
-    h(
-      "div",
-      { class: "hp-card hp-vacpage-box" },
-      h("div", { class: "hp-label" }, ctx.hass.states[vac]?.attributes.friendly_name || vac),
-      status,
-      battery,
-      h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
-    ),
-    ...groups.boxes,
-    h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
-  );
-  root.append(mapBox, info);
-  let card2 = null;
-  const pick2 = async () => {
-    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
-    const found = await collectCards(ctx.hass);
-    mapBox.replaceChildren(h(
-      "div",
-      { class: "hp-vacpage-pick" },
-      h("b", {}, found.length ? "Welche Karte soll hier hin?" : "In deinen Dashboards habe ich keine Saugroboter-Karte gefunden."),
-      ...found.map(({ title, card: c }) => h(
-        "button",
-        { class: "hp-chip", onclick: () => ctx.settings.update((x) => {
-          x.vacuumCard = structuredClone(c);
-        }) },
-        icon("mdi:map-outline"),
-        `${c.type.replace("custom:", "")} (aus \u201E${title}\u201C)`
-      )),
-      saved ? h("button", { class: "hp-chip", onclick: draw }, "Abbrechen") : null
-    ));
-  };
-  const draw = async () => {
-    card2 = null;
-    if (!saved) {
-      mapBox.replaceChildren(h(
-        "div",
-        { class: "hp-vacpage-pick" },
-        icon("mdi:robot-vacuum"),
-        h("b", {}, "Noch keine Karte ausgew\xE4hlt"),
-        h("button", { class: "hp-chip", onclick: pick2 }, icon("mdi:plus"), "Karte ausw\xE4hlen")
-      ));
-      return;
-    }
-    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Karte wird geladen \u2026"));
-    await prepare(ctx.hass);
-    try {
-      card2 = cardElement(saved);
-      if (!card2) throw new Error(`${saved.type} ist nicht geladen`);
-      card2.hass = ctx.hass;
-      mapBox.replaceChildren(card2);
-    } catch (e) {
-      mapBox.replaceChildren(h("div", { class: "hp-vacpage-pick" }, h("b", {}, "Die Karte l\xE4sst sich nicht laden"), h("small", {}, String(e.message || e))));
-    }
-    if (ctx.editing) mapBox.append(h("button", { class: "hp-chip hp-vacpage-change", onclick: pick2 }, icon("mdi:swap-horizontal"), "Andere Karte"));
-  };
-  draw();
-  let sig = null;
-  root.update = (hass) => {
-    if (card2) card2.hass = hass;
-    groups.update(hass);
-    const s = vacuumStats(hass, vac);
-    const state = hass.states[vac]?.state;
-    const next = JSON.stringify([state, s]);
-    if (next === sig) return;
-    sig = next;
-    status.textContent = STATES[state] || state || "\u2013";
-    battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
-    wear.parentElement.hidden = !s.wear.length;
-    wear.replaceChildren(...s.wear.length ? s.wear.map((w) => h(
-      "div",
-      { class: "hp-vacpage-bar" },
-      h("div", {}, h("span", {}, w.name), h("b", {}, `${w.value} %`)),
-      h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, w.value))}%` }))
-    )) : [h("small", { class: "hp-muted" }, "Keine Werte gefunden")]);
-  };
-  root.update(ctx.hass);
-  ctx.live.push(root);
-  return root;
-}
-
-// custom_components/hauspanel/frontend/lib/owncards.js
-init_util();
-init_dialogs();
-var takesCards = (tab) => tab === "home" || tab === "vacuum" || String(tab).startsWith("page:");
-var cardsOf = (s, tab) => Array.isArray(s.cards?.[tab]) ? s.cards[tab] : [];
-var CONTAINERS = /* @__PURE__ */ new Set(["grid", "horizontal-stack", "vertical-stack"]);
-function findCards(config) {
-  const out = [];
-  const list = (cards) => {
-    for (const c of Array.isArray(cards) ? cards : []) {
-      if (!c || typeof c.type !== "string") continue;
-      out.push(c);
-      if (CONTAINERS.has(c.type)) list(c.cards);
-    }
-  };
-  for (const v of config?.views || []) {
-    list(v.cards);
-    for (const s of v.sections || []) list(s.cards);
-  }
-  return out;
-}
-function changed(list, i, d) {
-  const next = [...list];
-  const [c] = next.splice(i, 1);
-  if (d) next.splice(Math.max(0, Math.min(next.length, i + d)), 0, c);
-  return next;
-}
-var nameOf2 = (c) => c.title || c.name || c.entity || c.entities?.[0]?.entity || (typeof c.entities?.[0] === "string" ? c.entities[0] : "") || "";
-async function pick(ctx, tab) {
-  const sheet = openSheet(ctx, { title: "Karte hinzuf\xFCgen", subtitle: "Aus deinen Dashboards" });
-  sheet.body.append(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
-  let boards = [];
-  try {
-    boards = await ctx.hass.callWS({ type: "lovelace/dashboards/list" });
-  } catch {
-  }
-  const box = h("div", { class: "hp-owncards-pick" });
-  for (const url_path of [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])]) {
-    let found = [];
-    try {
-      found = findCards(await ctx.hass.callWS({ type: "lovelace/config", url_path }));
-    } catch {
-      continue;
-    }
-    if (!found.length) continue;
-    box.append(h("div", { class: "hp-label" }, boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht"));
-    for (const c of found) box.append(h("button", { class: "hp-chip", onclick: () => {
-      ctx.settings.update((x) => {
-        x.cards = { ...x.cards || {}, [tab]: [...cardsOf(x, tab), structuredClone(c)] };
-      });
-      sheet.close();
-    } }, icon("mdi:plus"), [c.type.replace("custom:", ""), nameOf2(c)].filter(Boolean).join(" \xB7 ")));
-  }
-  if (!box.children.length) box.append(h("p", { class: "hp-muted" }, "Keine Karten gefunden. Leg die Karte einmal in einem normalen Dashboard an, dann taucht sie hier auf."));
-  sheet.body.replaceChildren(box);
-}
-var cache2 = /* @__PURE__ */ new Map();
-async function element(hass, config, key) {
-  await prepare(hass);
-  if (cache2.has(key)) return cache2.get(key);
-  const helpers = await window.loadCardHelpers();
-  const el = helpers.createCardElement(structuredClone(config));
-  cache2.set(key, el);
-  return el;
-}
-function ownCards(ctx, tab) {
-  const list = cardsOf(ctx.settings.s, tab);
-  if (!list.length && !ctx.editing) return null;
-  const root = h("div", { class: "hp-owncards" });
-  const set = (next) => ctx.settings.update((x) => {
-    x.cards = { ...x.cards || {}, [tab]: next };
-  });
-  const els = [];
-  list.forEach((config, i) => {
-    const slot = h("div", { class: "hp-owncard" });
-    element(ctx.hass, config, `${tab}|${i}|${JSON.stringify(config)}`).then((el) => {
-      el.hass = ctx.hass;
-      els.push(el);
-      slot.prepend(el);
-    }, (e) => slot.prepend(h("div", { class: "hp-card hp-owncard-error" }, `Karte l\xE4sst sich nicht laden: ${e.message || e}`)));
-    if (ctx.editing) {
-      const b = (ic, label, d) => h("button", { class: "hp-round", "aria-label": label, title: label, onclick: () => set(changed(list, i, d)) }, icon(ic));
-      slot.append(h("div", { class: "hp-owncard-edit" }, b("mdi:arrow-up", "Nach vorne", -1), b("mdi:arrow-down", "Nach hinten", 1), b("mdi:delete-outline", "Entfernen", 0)));
-    }
-    root.append(slot);
-  });
-  if (ctx.editing) root.append(h("button", { class: "hp-chip hp-owncards-add", onclick: () => pick(ctx, tab) }, icon("mdi:plus"), "Karte hinzuf\xFCgen"));
-  root.update = (hass) => {
-    for (const el of els) el.hass = hass;
-  };
-  ctx.live.push(root);
-  return root;
-}
-
 // custom_components/hauspanel/frontend/hauspanel.js
 var BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
@@ -32471,12 +32642,12 @@ var HausPanelElement = class extends HTMLElement {
   /** The energy settings of Home Assistant with this house's own sensor picks (Settings → Energy). */
   get energyPrefs() {
     const raw = this.energyPrefsRaw;
-    const pick2 = this.settings?.s?.energyPick;
-    const key = JSON.stringify(pick2 || null);
+    const pick = this.settings?.s?.energyPick;
+    const key = JSON.stringify(pick || null);
     if (this._epRaw !== raw || this._epKey !== key) {
       this._epRaw = raw;
       this._epKey = key;
-      this._ep = withEnergyPicks(raw, pick2);
+      this._ep = withEnergyPicks(raw, pick);
     }
     return this._ep;
   }
@@ -32710,7 +32881,7 @@ var HausPanelElement = class extends HTMLElement {
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
     return this.settings.arrange("dock", avail);
   }
-  _roomGroups(kind, pick2, opts = {}) {
+  _roomGroups(kind, pick, opts = {}) {
     const groups = this.roomList().map((a) => ({
       container: `${kind}:${a.id}`,
       sortKey: a.id === "_other" ? null : a.id,
@@ -32719,7 +32890,7 @@ var HausPanelElement = class extends HTMLElement {
       icon: a.icon,
       area: a,
       areaName: a.name,
-      items: pick2(a),
+      items: pick(a),
       ...opts
     }));
     return groups.filter((g) => this.editing ? g.items.length || this.settings.cont(g.container).added?.length : this.settings.arrange(g.container, g.items).items.length);
@@ -32745,7 +32916,7 @@ var HausPanelElement = class extends HTMLElement {
       if (active) {
         const view = playerView(this, active, { compact: true });
         this.live.push(view);
-        const pick2 = h("div", { class: "hp-player-pick" }, m.media.map((id) => {
+        const pick = h("div", { class: "hp-player-pick" }, m.media.map((id) => {
           const b = h("button", { class: `hp-chip ${id === active ? "active" : ""}` }, this._hass.states[id]?.attributes.friendly_name || id);
           b.addEventListener("click", () => {
             this._player = id;
@@ -32754,7 +32925,7 @@ var HausPanelElement = class extends HTMLElement {
           return b;
         }));
         const big = h("button", { class: "hp-round ghost", "aria-label": t("open_player"), onclick: () => this.openPlayer(active) }, icon("mdi:arrow-expand"));
-        top.append(h("div", { class: "hp-card hp-player-card" }, view, big), pick2);
+        top.append(h("div", { class: "hp-card hp-player-card" }, view, big), pick);
       }
       return { groups, top, title: t("tab_media"), label: t("now_playing") };
     }
@@ -32762,7 +32933,7 @@ var HausPanelElement = class extends HTMLElement {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
     }
     if (tab === "vacuum") {
-      return { groups: [], top: vacuumPage(this), title: t("vacuum_tab"), label: "" };
+      return { groups: [{ container: "vacuum", title: "", items: [], emptyText: " " }], top: vacuumPage(this), title: t("vacuum_tab"), label: "" };
     }
     if (tab === "security" && !this.editing) {
       const side = { ...SIDE_DEFAULTS, ...this.settings.s.side || {} };
@@ -32865,10 +33036,6 @@ var HausPanelElement = class extends HTMLElement {
         view = renderHome(this, layout);
       }
     }
-    if (layout !== "security" && !this.phoneRoom && takesCards(this.tab)) {
-      const own = ownCards(this, this.tab);
-      if (own) (view.querySelector(".hp-side-main") || view).append(own);
-    }
     this._main.replaceChildren(view);
     const sidePanel2 = this.layout === "sidebar" ? this._main.querySelector(".hp-layout-sidebar > .hp-side-panel") : null;
     this._rootEl?.classList.toggle("side-full", !!sidePanel2);
@@ -32903,7 +33070,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || cardsOf(this.settings.s, this.tab).length || this._main.querySelector(".hp-embed")) return;
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,

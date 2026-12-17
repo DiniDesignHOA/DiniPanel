@@ -706,14 +706,21 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
 .hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
 @media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
-.hp-owncards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; align-items: start; margin-top: 16px; grid-column: 1 / -1; }
-.hp-owncard { position: relative; min-width: 0; }
-.hp-root[data-theme="dark"] .hp-owncard { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
-.hp-owncard { --ha-card-border-radius: var(--hp-radius, 18px); --ha-card-box-shadow: none; --primary-color: var(--hp-accent); font-family: inherit; --ha-font-family-body: inherit; --ha-card-header-font-family: inherit; }
-.hp-owncard-edit { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+.hp-owncard { position: relative; min-width: 0; align-self: start; font-family: inherit; }
+.hp-owncard.span-2 { grid-column: span 2; }
+.hp-owncard.span-3 { grid-column: 1 / -1; }
+.editing .hp-owncard-body { pointer-events: none; min-height: 60px; }
+.hp-owncard:not(.orig) { --ha-card-border-radius: var(--hp-radius, 18px); --ha-card-box-shadow: none; --primary-color: var(--hp-accent); --ha-font-family-body: inherit; --ha-card-header-font-family: inherit; }
+.hp-root[data-theme="dark"] .hp-owncard:not(.orig) { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
+.hp-owncard-edit { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
 .hp-owncard-error { padding: 16px; }
-.hp-owncards-add { justify-self: start; align-self: center; }
+.hp-owncard-css { width: 100%; box-sizing: border-box; font-family: monospace; }
 .hp-owncards-pick { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.hp-owncards-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hp-owncards-row > span { flex: 1 1 140px; min-width: 0; }
+.hp-cardedit-preview { margin: 10px 0; }
+.hp-cardedit-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.hp-sheet.hp-cardedit { --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --card-background-color: #2a2527; --ha-card-background: #2a2527; --primary-background-color: #211d1f; --secondary-background-color: #332d30; --divider-color: rgba(255,255,255,.14); --mdc-theme-surface: #2a2527; --mdc-text-field-fill-color: #332d30; --mdc-text-field-ink-color: #f4f0ee; --mdc-text-field-label-ink-color: #cfc8c5; --input-fill-color: #332d30; --input-ink-color: #f4f0ee; }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 

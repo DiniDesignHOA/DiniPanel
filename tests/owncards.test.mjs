@@ -1,18 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findCards, changed, takesCards } from "../custom_components/hauspanel/frontend/lib/owncards.js";
+import { findCards, resolveLink, isCardKey, cardOf } from "../custom_components/hauspanel/frontend/lib/owncards.js";
 
-test("lists cards from views and sections, stacks with their children", () => {
-  const a = { type: "markdown" }, b = { type: "tile" }, st = { type: "vertical-stack", cards: [b] };
-  assert.deepEqual(findCards({ views: [{ cards: [a] }, { sections: [{ cards: [st] }] }] }), [a, st, b]);
+const a = { type: "markdown" }, b = { type: "tile" }, st = { type: "vertical-stack", cards: [b] };
+const cfg = { views: [{ cards: [a] }, { sections: [{ cards: [st] }] }] };
+
+test("lists cards from views and sections, and every path leads back to its card", () => {
+  const found = findCards(cfg);
+  assert.deepEqual(found.map((f) => f.card), [a, st, b]);
+  for (const f of found) assert.equal(resolveLink(cfg, f.path, f.card.type), f.card);
 });
 
-test("moves and removes entries", () => {
-  assert.deepEqual(changed([1, 2, 3], 2, -1), [1, 3, 2]);
-  assert.deepEqual(changed([1, 2, 3], 1, 0), [1, 3]);
+test("a link to a card that is gone or changed its type resolves to nothing", () => {
+  assert.equal(resolveLink(cfg, ["views", 0, "cards", 5], "markdown"), null);
+  assert.equal(resolveLink(cfg, ["views", 0, "cards", 0], "tile"), null);
 });
 
-test("which tabs take cards", () => {
-  assert.ok(takesCards("home") && takesCards("vacuum") && takesCards("page:x"));
-  assert.ok(!takesCards("rooms") && !takesCards("lnk:a"));
+test("card keys", () => {
+  assert.ok(isCardKey("crd:x") && !isCardKey("lnk:x"));
+  assert.equal(cardOf({ ownCards: { x: a } }, "crd:x"), a);
 });

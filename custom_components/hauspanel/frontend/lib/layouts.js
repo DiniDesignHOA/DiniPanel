@@ -1,6 +1,7 @@
 // Layouts and the building blocks they share: home status, scenes, room cards, room view, room menu.
 import { isTodoKey, todoOfKey, todoCard, TODO_PREFIX } from "./todocard.js";
 import { MEALS_KEY, mealsCard, mealCalendars } from "./meals.js";
+import { isCardKey, cardOf, cardTile, addCardButton } from "./owncards.js";
 import { isLinkKey, linkOf, linkTile, linkList, linkSub, createLink } from "./links.js";
 import { fuelStations, fuelPrefs, fuelChipText, openFuel } from "./fuel.js";
 import { ruleOff } from "./rules.js";
@@ -68,7 +69,7 @@ const unifi = (ctx) => memo(ctx, "unifi", () => unifiNet(ctx.hass));
 const prints = (ctx, all) => memo(ctx, all ? "printersAll" : "printers", () => runningPrinters(ctx.hass, all ? { all: true } : undefined));
 const babyCam = (ctx) => memo(ctx, "babyCam", () => babyCamera(ctx));
 
-const exists = (ctx) => (k) => k.startsWith("sep:") || !!ctx.hass.states[k] || (isLinkKey(k) ? !!linkOf(ctx.settings.s, k) : false) || (isTodoKey(k) ? !!ctx.hass.states[todoOfKey(k)] : false) || (k === MEALS_KEY ? mealCalendars(ctx.hass).length > 0 : false) || (k.startsWith("bby:") ? !!babyCam(ctx) : k.startsWith("wbx:") ? boxes(ctx).includes(k.slice(4)) : /^(app|prn|car|pol|bel|hpu|net):/.test(k) && !!ctx.hass.devices?.[k.slice(4)]);
+const exists = (ctx) => (k) => k.startsWith("sep:") || !!cardOf(ctx.settings.s, k) || !!ctx.hass.states[k] || (isLinkKey(k) ? !!linkOf(ctx.settings.s, k) : false) || (isTodoKey(k) ? !!ctx.hass.states[todoOfKey(k)] : false) || (k === MEALS_KEY ? mealCalendars(ctx.hass).length > 0 : false) || (k.startsWith("bby:") ? !!babyCam(ctx) : k.startsWith("wbx:") ? boxes(ctx).includes(k.slice(4)) : /^(app|prn|car|pol|bel|hpu|net):/.test(k) && !!ctx.hass.devices?.[k.slice(4)]);
 
 /** Lights and switches of a room, for counts, dots and the power button. */
 export function roomStats(ctx, area) {
@@ -743,6 +744,7 @@ export function overview(ctx, { container = "home", own = false, onAdd = null } 
     if (k.startsWith("bby:")) return !!babyCam(ctx);
     if (k.startsWith("wbx:")) return boxes(ctx).includes(k.slice(4));
     if (isLinkKey(k)) return !!linkOf(ctx.settings.s, k);
+    if (isCardKey(k)) return !!cardOf(ctx.settings.s, k);
     if (isTodoKey(k)) return !!ctx.hass.states[todoOfKey(k)];
     if (/^(app|prn|car|pol|bel|hpu|net|bby|wbx):/.test(k)) return !!ctx.hass.devices?.[k.slice(4)];
     return k.startsWith("sep:") || !!ctx.hass.states[k];
@@ -763,6 +765,7 @@ export function overview(ctx, { container = "home", own = false, onAdd = null } 
     else if (key === "card:today") el = todayCardEl(ctx, container);
     else if (key.startsWith("sep:")) el = createSeparator(ctx, container, key, ctx.settings.sepTitle(container, key));
     else if (isLinkKey(key)) el = linkTile(ctx, key, { container });
+    else if (isCardKey(key)) el = cardTile(ctx, key, { container });
     else if (isTodoKey(key)) el = todoCard(ctx, key, { container, minus: editMinus(ctx, container, key) });
     else if (key === MEALS_KEY) { el = mealsCard(ctx, { container, minus: editMinus(ctx, container, key) }); ctx.live.push(el); }
     else if (/^(app|prn|car|pol|bel|hpu|net|bby|wbx):/.test(key)) {
@@ -772,7 +775,7 @@ export function overview(ctx, { container = "home", own = false, onAdd = null } 
       el = createTile(ctx, key, { size: own ? 1 : ctx.settings.size(key), container });
       ctx.live.push(el);
     }
-    if (el && own && !key.startsWith("sep:")) favSize(ctx, el, key);
+    if (el && own && !key.startsWith("sep:") && !isCardKey(key)) favSize(ctx, el, key);
     else if (el && (key.startsWith("room:") || key.startsWith("card:"))) applyCardSize(ctx, el, key);
     if (el) grid.append(el);
   }
@@ -781,7 +784,7 @@ export function overview(ctx, { container = "home", own = false, onAdd = null } 
   add.addEventListener("click", () => (onAdd ? onAdd() : ctx.openAdd(container, auto)));
   grid.append(add);
   sortable(grid, { onDrop: (keys) => ctx.settings.setOrder(container, keys) });
-  const tools = h("div", { class: "hp-edit-tools" },
+  const tools = h("div", { class: "hp-edit-tools" }, addCardButton(ctx, container),
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
       if (title !== null) ctx.settings.addSeparator(container, title, items);
@@ -1408,6 +1411,7 @@ export function itemsBox(ctx, g, variant) {
     let el;
     if (key.startsWith("sep:")) el = createSeparator(ctx, g.container, key, ctx.settings.sepTitle(g.container, key));
     else if (isLinkKey(key)) el = linkTile(ctx, key, { container: g.container, variant: variant === "list" ? "row" : "tile" });
+    else if (isCardKey(key)) el = cardTile(ctx, key, { container: g.container });
     else if (isTodoKey(key)) el = todoCard(ctx, key, { container: g.container, minus: editMinus(ctx, g.container, key) });
     else if (key === MEALS_KEY) { el = mealsCard(ctx, { container: g.container, minus: editMinus(ctx, g.container, key) }); ctx.live.push(el); }
     else if (/^(app|prn|car|pol|bel|hpu|net|bby|wbx):/.test(key)) el = deviceKeyTile(ctx, key, { container: g.container, variant: variant === "list" ? "row" : "tile" });
@@ -1430,6 +1434,7 @@ export function itemsBox(ctx, g, variant) {
   const wrap = h("div", { class: "hp-items-wrap" }, box);
   if (!items.length && !ctx.editing) wrap.append(h("div", { class: "hp-empty small" }, g.emptyText || t("empty_group")));
   wrap.append(h("div", { class: "hp-edit-tools" },
+    g.container === "vacuum" || g.container.startsWith("page:") ? addCardButton(ctx, g.container) : null,
     variant === "list" ? h("button", { class: "hp-chip", onclick: () => ctx.openAdd(g.container, g.items, g.addDomains) }, icon("mdi:plus"), t("add")) : null,
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
