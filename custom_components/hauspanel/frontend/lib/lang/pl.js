@@ -553,6 +553,7 @@ tap_on_short: "Przełącza", tap_off_short: "Otwiera", now_tap_switches: "dotkni
   bg_graphite: "Węgiel",
   bg_glass: "Niebieskie szkło",
   tab_planner: "Planer",
+  tab_music: "Muzyka",
   bg_daylight: "Światło dzienne",
   corners: "Rogi",
   corners_square: "Kwadratowe",

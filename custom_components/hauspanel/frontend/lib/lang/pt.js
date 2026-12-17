@@ -553,6 +553,7 @@ tap_on_short: "Alterna", tap_off_short: "Abre", now_tap_switches: "agora um toqu
   bg_graphite: "Carvão",
   bg_glass: "Vidro azul",
   tab_planner: "Agenda",
+  tab_music: "Música",
   bg_daylight: "Luz do dia",
   corners: "Cantos",
   corners_square: "Direitos",

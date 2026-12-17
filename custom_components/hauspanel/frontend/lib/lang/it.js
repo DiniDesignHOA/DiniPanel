@@ -553,6 +553,7 @@ tap_on_short: "Commuta", tap_off_short: "Apre", now_tap_switches: "ora un tocco 
   bg_graphite: "Antracite",
   bg_glass: "Vetro blu",
   tab_planner: "Agenda",
+  tab_music: "Musica",
   bg_daylight: "Luce del giorno",
   corners: "Angoli",
   corners_square: "Squadrati",

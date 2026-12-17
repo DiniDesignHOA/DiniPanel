@@ -553,6 +553,7 @@ tap_on_short: "Commute", tap_off_short: "Ouvre", now_tap_switches: "un appui com
   bg_graphite: "Anthracite",
   bg_glass: "Verre bleu",
   tab_planner: "Agenda",
+  tab_music: "Musique",
   bg_daylight: "Jour",
   corners: "Coins",
   corners_square: "Carrés",
