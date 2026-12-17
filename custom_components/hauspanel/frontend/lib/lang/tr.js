@@ -1,5 +1,6 @@
 // Turkish texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Süpürge",
   cal_month: "Ay",
   cal_week: "Hafta",
   cal_new_event: "Yeni etkinlik",

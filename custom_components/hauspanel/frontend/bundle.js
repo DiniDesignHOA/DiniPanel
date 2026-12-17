@@ -2289,6 +2289,7 @@ var init_i18n = __esm({
       cal_color_auto: "Auto",
       automatic: "Automatic",
       open_meteo: "Open-Meteo",
+      vacuum_tab: "Vacuum",
       pages: "Own pages",
       pages_hint: "Your own collections of devices, shown as extra pages.",
       dock_hint: "Reorder or hide pages in edit mode.",
@@ -3236,6 +3237,7 @@ var init_i18n = __esm({
       layout_sidebar_desc: "Links bleiben Uhrzeit, Wetter und was offen ist im Blick, rechts wechseln die R\xE4ume. F\xFCr einen Bildschirm an der Wand.",
       layout_list: "Zeilen",
       layout_list_desc: "Eine Zeile pro Ger\xE4t unter der \xDCberschrift seines Raums. Passt viel auf einen kleinen Bildschirm.",
+      vacuum_tab: "Saugroboter",
       no_floor: "Ohne Etage",
       cat_light: "Licht",
       n_on: "{n} an",
@@ -4383,7 +4385,7 @@ function moreInfoOff(s, isAdmin, hass, id) {
   if (d === "climate" && featureOff(s, false, "climate")) return true;
   return d === "alarm_control_panel" && featureOff(s, false, "alarm");
 }
-function ruledHass(hass, s, cache = {}, onBlocked = () => {
+function ruledHass(hass, s, cache2 = {}, onBlocked = () => {
 }) {
   if (!hass || isAdminUser(hass)) return hass;
   const r = adminRules(s);
@@ -4391,21 +4393,21 @@ function ruledHass(hass, s, cache = {}, onBlocked = () => {
   const sig = JSON.stringify(r);
   const hide = (id) => !mayView(s, false, id);
   const view = Object.assign(Object.create(Object.getPrototypeOf(hass)), hass);
-  if (cache.states !== hass.states || cache.sig !== sig) {
+  if (cache2.states !== hass.states || cache2.sig !== sig) {
     const out = {};
     for (const id in hass.states) if (!hide(id)) out[id] = hass.states[id];
-    cache.states = hass.states;
-    cache.filteredStates = out;
+    cache2.states = hass.states;
+    cache2.filteredStates = out;
   }
-  if (cache.entities !== hass.entities || cache.sig !== sig) {
+  if (cache2.entities !== hass.entities || cache2.sig !== sig) {
     const out = {};
     for (const id in hass.entities || {}) if (!hide(id)) out[id] = hass.entities[id];
-    cache.entities = hass.entities;
-    cache.filteredEntities = hass.entities ? out : hass.entities;
+    cache2.entities = hass.entities;
+    cache2.filteredEntities = hass.entities ? out : hass.entities;
   }
-  cache.sig = sig;
-  view.states = cache.filteredStates;
-  view.entities = cache.filteredEntities;
+  cache2.sig = sig;
+  view.states = cache2.filteredStates;
+  view.entities = cache2.filteredEntities;
   const call = hass.callService;
   if (typeof call === "function") {
     view.callService = (domain, service, data, ...rest) => {
@@ -5280,21 +5282,21 @@ function climateRing(ctx, entityId, mode, updaters) {
   });
   return wrap;
 }
-function linkedCover(hass, entityId, cache = {}) {
+function linkedCover(hass, entityId, cache2 = {}) {
   if (!entityId.startsWith("binary_sensor.")) return null;
   const st = hass.states[entityId];
-  if (st?.attributes.device_class === "lock") return linkedLock(hass, entityId, st, cache);
+  if (st?.attributes.device_class === "lock") return linkedLock(hass, entityId, st, cache2);
   if (!st || !GATE_SENSOR.has(st.attributes.device_class)) return null;
   const dev = hass.entities?.[entityId]?.device_id;
   if (dev) {
-    const same = devEntities(hass, dev, cache.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("cover.") && hass.states[e.entity_id] && GATE_COVER.has(hass.states[e.entity_id].attributes?.device_class));
+    const same = devEntities(hass, dev, cache2.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("cover.") && hass.states[e.entity_id] && GATE_COVER.has(hass.states[e.entity_id].attributes?.device_class));
     if (same) return same.entity_id;
   }
   const words = (st.attributes.friendly_name || "").toLowerCase().replace(FILLER, " ").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1);
   if (!words.length) return null;
   const phrase = words.join(" ");
-  cache.gates ||= Object.keys(hass.states).filter((k) => k.startsWith("cover.") && GATE_COVER.has(hass.states[k].attributes.device_class)).map((k) => ({ k, n: (hass.states[k].attributes.friendly_name || "").toLowerCase() }));
-  const match = cache.gates.filter((c) => words.every((w) => c.n.includes(w))).sort((a, b) => Number(b.n.startsWith(phrase)) - Number(a.n.startsWith(phrase)) || a.n.length - b.n.length);
+  cache2.gates ||= Object.keys(hass.states).filter((k) => k.startsWith("cover.") && GATE_COVER.has(hass.states[k].attributes.device_class)).map((k) => ({ k, n: (hass.states[k].attributes.friendly_name || "").toLowerCase() }));
+  const match = cache2.gates.filter((c) => words.every((w) => c.n.includes(w))).sort((a, b) => Number(b.n.startsWith(phrase)) - Number(a.n.startsWith(phrase)) || a.n.length - b.n.length);
   return match[0]?.k || null;
 }
 function remembered() {
@@ -5319,10 +5321,10 @@ function areaNameOf(hass, id) {
   const area = e?.area_id || e?.device_id && hass.devices?.[e.device_id]?.area_id;
   return area ? (hass.areas?.[area]?.name || "").toLowerCase() : "";
 }
-function linkedLock(hass, entityId, st, cache = {}) {
+function linkedLock(hass, entityId, st, cache2 = {}) {
   const dev = hass.entities?.[entityId]?.device_id;
   if (dev) {
-    const same = devEntities(hass, dev, cache.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("lock.") && hass.states[e.entity_id]);
+    const same = devEntities(hass, dev, cache2.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("lock.") && hass.states[e.entity_id]);
     if (same) return same.entity_id;
   }
   const known = remembered()[entityId];
@@ -5330,8 +5332,8 @@ function linkedLock(hass, entityId, st, cache = {}) {
   const on = st.state === "on";
   const t0 = new Date(st.last_changed).getTime();
   const name = (st.attributes.friendly_name || "").toLowerCase();
-  cache.locks ||= Object.keys(hass.states).filter((k) => k.startsWith("lock.") && !hass.entities?.[k]?.entity_category && !hass.entities?.[k]?.hidden);
-  const cands = cache.locks.filter((k) => hass.states[k].state !== "locked" === on).map((k) => {
+  cache2.locks ||= Object.keys(hass.states).filter((k) => k.startsWith("lock.") && !hass.entities?.[k]?.entity_category && !hass.entities?.[k]?.hidden);
+  const cands = cache2.locks.filter((k) => hass.states[k].state !== "locked" === on).map((k) => {
     const area = areaNameOf(hass, k);
     return { k, room: area && name.includes(area) ? 1 : 0, dt: Math.abs(new Date(hass.states[k].last_changed).getTime() - t0) };
   }).sort((a, b) => b.room - a.room || a.dt - b.dt);
@@ -10975,8 +10977,8 @@ init_windows();
 // custom_components/hauspanel/frontend/lib/doors.js
 init_domains();
 function roomDoors(hass, ids, shown = () => true) {
-  const cache = {};
-  return (ids || []).filter((id) => typeof id === "string" && id.startsWith("binary_sensor.") && hass?.states?.[id]?.attributes?.device_class === "door" && shown(id) && !linkedCover(hass, id, cache));
+  const cache2 = {};
+  return (ids || []).filter((id) => typeof id === "string" && id.startsWith("binary_sensor.") && hass?.states?.[id]?.attributes?.device_class === "door" && shown(id) && !linkedCover(hass, id, cache2));
 }
 var doorsOpen = (hass, ids) => ids.filter((id) => hass?.states?.[id]?.state === "on").length;
 
@@ -13269,8 +13271,8 @@ function statusItems(ctx, hass = ctx.hass) {
 }
 function secItems(ctx, hass) {
   const sec = ctx.securityItems();
-  const cache = hass === ctx.hass ? linkCache(ctx) : {};
-  const linked = new Set(sec.map((id) => linkedCover(hass, id, cache)).filter(Boolean));
+  const cache2 = hass === ctx.hass ? linkCache(ctx) : {};
+  const linked = new Set(sec.map((id) => linkedCover(hass, id, cache2)).filter(Boolean));
   const dc = (id) => hass.states[id]?.attributes.device_class;
   const gates = ctx.model.all.filter((id) => domainOf(id) === "cover" && GATES2.has(dc(id)) && !linked.has(id));
   const alarm = sec.filter((id) => domainOf(id) === "alarm_control_panel");
@@ -23556,7 +23558,7 @@ function openPersonMap(ctx, personId) {
   sheet.body.append(view);
   let z = MAP_ZOOM;
   let c = tileXY(start.lat, start.lon, z);
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   let frame = 0;
   const draw = () => {
     cancelAnimationFrame(frame);
@@ -23570,19 +23572,19 @@ function openPersonMap(ctx, personId) {
       for (const tl of want) {
         const key = `${tl.z}/${tl.x}/${tl.y}`;
         keep.add(key);
-        let img = cache.get(key);
+        let img = cache2.get(key);
         if (!img) {
           img = h("img", { alt: "", draggable: "false", referrerpolicy: "strict-origin-when-cross-origin" });
           img.src = tileUrl(tl);
-          cache.set(key, img);
+          cache2.set(key, img);
         }
         img.style.left = `${tl.left}px`;
         img.style.top = `${tl.top}px`;
         if (img.parentNode !== tiles) tiles.append(img);
       }
-      for (const [key, img] of cache) if (!keep.has(key)) {
+      for (const [key, img] of cache2) if (!keep.has(key)) {
         img.remove();
-        cache.delete(key);
+        cache2.delete(key);
       }
       zones.replaceChildren(...zoneCircles(ctx.hass, c.x, c.y, z, w, hh).map((zn) => h("div", { class: "hp-pm-zone", title: zn.name, style: { left: `${zn.left}px`, top: `${zn.top}px`, width: `${zn.r * 2}px`, height: `${zn.r * 2}px` } }, h("span", {}, zn.name))));
       people.replaceChildren(...Object.keys(ctx.hass.states).filter((id) => id.startsWith("person.")).map((id) => {
@@ -23603,8 +23605,8 @@ function openPersonMap(ctx, personId) {
     const f = 2 ** (nz - z);
     c = { x: c.x * f, y: c.y * f };
     z = nz;
-    for (const img of cache.values()) img.remove();
-    cache.clear();
+    for (const img of cache2.values()) img.remove();
+    cache2.clear();
     draw();
   };
   plus.addEventListener("click", () => zoom(1));
@@ -24024,7 +24026,7 @@ function photoFrame(ctx) {
       }
     }
   };
-  const prepare = async () => {
+  const prepare2 = async () => {
     if (busy || next) return;
     const mine = ++gen;
     busy = true;
@@ -24085,7 +24087,7 @@ function photoFrame(ctx) {
       sec = 0;
       gen++;
       busy = false;
-      await prepare();
+      await prepare2();
       show();
     },
     stop() {
@@ -24110,7 +24112,7 @@ function photoFrame(ctx) {
         gen++;
         busy = false;
       }
-      if (sec >= every - PHOTO_PREPARE_SEC) prepare();
+      if (sec >= every - PHOTO_PREPARE_SEC) prepare2();
       if (sec >= every) show();
     }
   };
@@ -28519,6 +28521,21 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-side-sep { height: 1px; background: var(--hp-border); margin: 4px 0; }
 .hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
+.hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
+.hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.hp-vacpage-pick { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }
+.hp-vacpage-pick > ha-icon { --mdc-icon-size: 64px; opacity: .7; }
+.hp-vacpage-change { align-self: center; }
+.hp-vacpage-info { display: grid; gap: 14px; }
+.hp-vacpage-box { padding: 16px; display: grid; gap: 10px; }
+.hp-vacpage-status { font-size: 24px; font-weight: 600; }
+.hp-vacpage-battery { opacity: .75; }
+.hp-vacpage-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-vacpage-wear { display: grid; gap: 12px; }
+.hp-vacpage-bar > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 5px; }
+.hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
+.hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
+@media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 
@@ -31804,13 +31821,195 @@ function watchRestart(conn, urlPath) {
   });
 }
 
+// custom_components/hauspanel/frontend/lib/vacuumpage.js
+init_util();
+var vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
+function findVacuumCards(config) {
+  const out = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!node || typeof node !== "object") return;
+    const type = typeof node.type === "string" ? node.type : "";
+    if (type.startsWith("custom:") && /vacuum/i.test(type) || type && String(node.entity || "").startsWith("vacuum.")) return void out.push(node);
+    for (const k of ["views", "sections", "cards", "card"]) walk(node[k]);
+  };
+  walk(config);
+  return out;
+}
+var WEAR = /filter|brush|bürste|mop|wisch|sensor.*(left|dirty)|detergent/i;
+function vacuumStats(hass, vac) {
+  const dev = hass.entities?.[vac]?.device_id;
+  const out = { battery: hass.states[vac]?.attributes.battery_level ?? null, wear: [] };
+  if (!dev) return out;
+  for (const e of Object.values(hass.entities)) {
+    if (e.device_id !== dev || e.hidden || !e.entity_id.startsWith("sensor.")) continue;
+    const st = hass.states[e.entity_id];
+    if (!st || st.attributes.unit_of_measurement !== "%" || isNaN(Number(st.state))) continue;
+    if (st.attributes.device_class === "battery" || /battery/.test(e.entity_id)) {
+      out.battery ??= Number(st.state);
+      continue;
+    }
+    if (WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
+  }
+  out.wear.sort((a, b) => a.value - b.value);
+  out.wear = out.wear.slice(0, 8);
+  return out;
+}
+var STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "F\xE4hrt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
+var ready = null;
+function prepare(hass) {
+  return ready ||= (async () => {
+    if (!window.loadCardHelpers) {
+      try {
+        await customElements.whenDefined("partial-panel-resolver");
+        const r = document.createElement("partial-panel-resolver");
+        r.hass = { panels: [{ url_path: "tmp", component_name: "lovelace" }] };
+        r._updateRoutes();
+        await r.routerOptions.routes.tmp.load();
+      } catch (e) {
+        console.warn("DiniPanel: card helpers", e);
+      }
+    }
+    let res = [];
+    try {
+      res = await hass.callWS({ type: "lovelace/resources" });
+    } catch {
+    }
+    await Promise.all(res.filter((x) => x.type === "module").map((x) => import(x.url).catch((e) => console.warn("DiniPanel: resource", x.url, e))));
+  })();
+}
+async function collectCards(hass) {
+  let boards = [];
+  try {
+    boards = await hass.callWS({ type: "lovelace/dashboards/list" });
+  } catch {
+  }
+  const paths = [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])];
+  const out = [];
+  for (const url_path of paths) {
+    try {
+      const cfg = await hass.callWS({ type: "lovelace/config", url_path });
+      const title = boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht";
+      for (const card2 of findVacuumCards(cfg)) out.push({ title, card: card2 });
+    } catch {
+    }
+  }
+  return out;
+}
+var cache = /* @__PURE__ */ new Map();
+function cardElement(config) {
+  const key = JSON.stringify(config);
+  if (cache.has(key)) return cache.get(key);
+  const tag = config.type.startsWith("custom:") ? config.type.slice(7) : null;
+  let el;
+  if (tag) {
+    if (!customElements.get(tag)) return null;
+    el = document.createElement(tag);
+    el.setConfig(structuredClone(config));
+  } else return null;
+  cache.clear();
+  cache.set(key, el);
+  return el;
+}
+function vacuumPage(ctx) {
+  const ids = vacuumIds(ctx.hass);
+  const saved = ctx.settings.s.vacuumCard || null;
+  const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
+  const root = h("div", { class: "hp-vacpage" });
+  const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
+  const status = h("div", { class: "hp-vacpage-status" });
+  const battery = h("div", { class: "hp-vacpage-battery" });
+  const wear = h("div", { class: "hp-vacpage-wear" });
+  const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
+  const btn2 = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
+  const info = h(
+    "div",
+    { class: "hp-vacpage-info" },
+    h(
+      "div",
+      { class: "hp-card hp-vacpage-box" },
+      h("div", { class: "hp-label" }, ctx.hass.states[vac]?.attributes.friendly_name || vac),
+      status,
+      battery,
+      h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
+    ),
+    h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
+  );
+  root.append(mapBox, info);
+  let card2 = null;
+  const pick = async () => {
+    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
+    const found = await collectCards(ctx.hass);
+    mapBox.replaceChildren(h(
+      "div",
+      { class: "hp-vacpage-pick" },
+      h("b", {}, found.length ? "Welche Karte soll hier hin?" : "In deinen Dashboards habe ich keine Saugroboter-Karte gefunden."),
+      ...found.map(({ title, card: c }) => h(
+        "button",
+        { class: "hp-chip", onclick: () => ctx.settings.update((x) => {
+          x.vacuumCard = structuredClone(c);
+        }) },
+        icon("mdi:map-outline"),
+        `${c.type.replace("custom:", "")} (aus \u201E${title}\u201C)`
+      )),
+      saved ? h("button", { class: "hp-chip", onclick: draw }, "Abbrechen") : null
+    ));
+  };
+  const draw = async () => {
+    card2 = null;
+    if (!saved) {
+      mapBox.replaceChildren(h(
+        "div",
+        { class: "hp-vacpage-pick" },
+        icon("mdi:robot-vacuum"),
+        h("b", {}, "Noch keine Karte ausgew\xE4hlt"),
+        h("button", { class: "hp-chip", onclick: pick }, icon("mdi:plus"), "Karte ausw\xE4hlen")
+      ));
+      return;
+    }
+    mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Karte wird geladen \u2026"));
+    await prepare(ctx.hass);
+    try {
+      card2 = cardElement(saved);
+      if (!card2) throw new Error(`${saved.type} ist nicht geladen`);
+      card2.hass = ctx.hass;
+      mapBox.replaceChildren(card2);
+    } catch (e) {
+      mapBox.replaceChildren(h("div", { class: "hp-vacpage-pick" }, h("b", {}, "Die Karte l\xE4sst sich nicht laden"), h("small", {}, String(e.message || e))));
+    }
+    if (ctx.editing) mapBox.append(h("button", { class: "hp-chip hp-vacpage-change", onclick: pick }, icon("mdi:swap-horizontal"), "Andere Karte"));
+  };
+  draw();
+  let sig = null;
+  root.update = (hass) => {
+    if (card2) card2.hass = hass;
+    const s = vacuumStats(hass, vac);
+    const state = hass.states[vac]?.state;
+    const next = JSON.stringify([state, s]);
+    if (next === sig) return;
+    sig = next;
+    status.textContent = STATES[state] || state || "\u2013";
+    battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
+    wear.replaceChildren(...s.wear.length ? s.wear.map((w) => h(
+      "div",
+      { class: "hp-vacpage-bar" },
+      h("div", {}, h("span", {}, w.name), h("b", {}, `${w.value} %`)),
+      h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, w.value))}%` }))
+    )) : [h("small", { class: "hp-muted" }, "Keine Werte gefunden")]);
+  };
+  root.update(ctx.hass);
+  ctx.live.push(root);
+  return root;
+}
+
 // custom_components/hauspanel/frontend/hauspanel.js
 var BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
   rooms: { icon: "mdi:view-grid-outline", label: "tab_rooms" },
   media: { icon: "mdi:play-box-outline", label: "tab_media" },
   security: { icon: "mdi:shield-outline", label: "tab_security" },
-  energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" }
+  energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
+  vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" }
 };
 var PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
 setLangBase(new URL("./lib/lang/", import.meta.url).href);
@@ -32335,6 +32534,7 @@ var HausPanelElement = class extends HTMLElement {
     if (m.media.length) avail.push("media");
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
+    if (vacuumIds(this._hass).length) avail.push("vacuum");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
     return this.settings.arrange("dock", avail);
@@ -32389,6 +32589,9 @@ var HausPanelElement = class extends HTMLElement {
     }
     if (tab === "energy" && !ruleOff(this, "energy")) {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
+    }
+    if (tab === "vacuum") {
+      return { groups: [], top: vacuumPage(this), title: t("vacuum_tab"), label: "" };
     }
     if (tab === "security" && !this.editing) {
       const side = { ...SIDE_DEFAULTS, ...this.settings.s.side || {} };
@@ -32525,7 +32728,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this._main.querySelector(".hp-embed")) return;
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,

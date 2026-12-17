@@ -1,5 +1,6 @@
 // Russian texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Пылесос",
   cal_month: "Месяц",
   cal_week: "Неделя",
   cal_new_event: "Новое событие",

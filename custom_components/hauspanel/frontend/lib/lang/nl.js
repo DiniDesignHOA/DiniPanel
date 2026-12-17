@@ -1,5 +1,6 @@
 // Dutch texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Stofzuiger",
   cal_month: "Maand",
   cal_week: "Week",
   cal_new_event: "Nieuwe afspraak",

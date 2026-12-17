@@ -1,5 +1,6 @@
 // Portuguese texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Aspirador",
   cal_month: "Mês",
   cal_week: "Semana",
   cal_new_event: "Novo evento",

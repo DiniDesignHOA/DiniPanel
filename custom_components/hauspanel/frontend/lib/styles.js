@@ -683,6 +683,21 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-side-sep { height: 1px; background: var(--hp-border); margin: 4px 0; }
 .hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
+.hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
+.hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.hp-vacpage-pick { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }
+.hp-vacpage-pick > ha-icon { --mdc-icon-size: 64px; opacity: .7; }
+.hp-vacpage-change { align-self: center; }
+.hp-vacpage-info { display: grid; gap: 14px; }
+.hp-vacpage-box { padding: 16px; display: grid; gap: 10px; }
+.hp-vacpage-status { font-size: 24px; font-weight: 600; }
+.hp-vacpage-battery { opacity: .75; }
+.hp-vacpage-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-vacpage-wear { display: grid; gap: 12px; }
+.hp-vacpage-bar > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 5px; }
+.hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
+.hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
+@media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 

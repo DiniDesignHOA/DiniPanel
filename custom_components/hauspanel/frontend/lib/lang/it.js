@@ -1,5 +1,6 @@
 // Italian texts. Keys and {placeholders} as in English.
 export default {
+  vacuum_tab: "Aspirapolvere",
   cal_month: "Mese",
   cal_week: "Settimana",
   cal_new_event: "Nuovo evento",
