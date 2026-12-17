@@ -28523,6 +28523,14 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }
+.hp-vacpage-row > span { opacity: .75; }
+.hp-vacpage-row > b { font-weight: 500; text-align: right; }
+.hp-vacpage-row select, .hp-vacpage-row input { font: inherit; color: inherit; background: rgba(128,128,128,.18); border: 1px solid rgba(128,128,128,.25); border-radius: 10px; padding: 7px 10px; min-width: 0; max-width: 62%; }
+.hp-vacpage-row input { width: 72px; }
+.hp-vacpage-row option { color: #111; }
+.hp-vacpage-box[hidden] { display: none; }
+.hp-root[data-theme="dark"] .hp-vacpage-map { --ha-card-background: rgba(20,20,22,.78); --card-background-color: #1c1c1e; --primary-background-color: #111113; --secondary-background-color: #232326; --primary-text-color: #f2f2f2; --secondary-text-color: #b9b9be; --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.1); color: #f2f2f2; }
 .hp-vacpage-pick { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }
 .hp-vacpage-pick > ha-icon { --mdc-icon-size: 64px; opacity: .7; }
 .hp-vacpage-change { align-self: center; }
@@ -31836,7 +31844,7 @@ function findVacuumCards(config) {
   walk(config);
   return out;
 }
-var WEAR = /filter|brush|bürste|mop|wisch|sensor.*(left|dirty)|detergent/i;
+var WEAR = /filter|brush|bürste|mop|wisch|scale_inhibitor|dirty_water_tank|sensor.*(left|dirty)|detergent/i;
 function vacuumStats(hass, vac) {
   const dev = hass.entities?.[vac]?.device_id;
   const out = { battery: hass.states[vac]?.attributes.battery_level ?? null, wear: [] };
@@ -31854,6 +31862,62 @@ function vacuumStats(hass, vac) {
   out.wear.sort((a, b) => a.value - b.value);
   out.wear = out.wear.slice(0, 8);
   return out;
+}
+var GROUPS = [
+  { title: "Funktionen", items: [["Modus", "cleaning_mode"], ["Saugst\xE4rke", "suction_level"], ["Wischfeuchte", "wetness_level", "mop_pad_humidity"], ["Route", "cleaning_route", "route"], ["CleanGenius", "cleangenius"], ["CleanGenius Modus", "cleangenius_mode"], ["Absaugen", "auto_empty_mode"]] },
+  { title: "Diese Reinigung", items: [["Status", "status"], ["Aktueller Raum", "current_room"], ["Gereinigt", "cleaned_area"], ["Dauer", "cleaning_time"], ["Aufgabe", "task_status"]] },
+  { title: "Insgesamt", items: [["Reinigungen", "cleaning_count"], ["Fl\xE4che", "total_cleaned_area"], ["Zeit", "total_cleaning_time"]] }
+];
+function findEntity(hass, vac, names) {
+  const dev = hass.entities?.[vac]?.device_id;
+  const prefix = vac.slice(7) + "_";
+  const ids = Object.keys(hass.states).filter((id) => /^(sensor|select|number)\./.test(id) && (dev ? hass.entities?.[id]?.device_id === dev : id.split(".")[1].startsWith(prefix)));
+  for (const n of names) {
+    const hit = ids.find((id) => id.split(".")[1] === prefix + n) || dev && ids.find((id) => id.endsWith(`_${n}`) && !/total_|cleangenius_|task_/.test(id.split(".")[1].slice(0, -n.length)));
+    if (hit) return hit;
+  }
+  return null;
+}
+function groupBoxes(ctx, vac) {
+  const rows = [];
+  const show = (hass, id) => {
+    const st = hass.states[id];
+    if (hass.formatEntityState) return hass.formatEntityState(st);
+    return [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
+  };
+  const boxes2 = GROUPS.map((g) => {
+    const list = g.items.map(([label, ...names]) => {
+      const id = findEntity(ctx.hass, vac, names);
+      if (!id) return null;
+      const st = ctx.hass.states[id];
+      let ctl;
+      if (id.startsWith("select.")) {
+        ctl = h("select", { "aria-label": label });
+        ctl.addEventListener("change", () => ctx.hass.callService("select", "select_option", { entity_id: id, option: ctl.value }));
+      } else if (id.startsWith("number.")) {
+        ctl = h("input", { type: "number", "aria-label": label, min: st.attributes.min, max: st.attributes.max, step: st.attributes.step });
+        ctl.addEventListener("change", () => ctx.hass.callService("number", "set_value", { entity_id: id, value: Number(ctl.value) }));
+      } else ctl = h("b", {});
+      rows.push((hass) => {
+        const now = hass.states[id];
+        if (!now) return;
+        if (ctl.localName === "select") {
+          const opts = [.../* @__PURE__ */ new Set([...now.attributes.options || [], now.state])];
+          if (ctl.dataset.opts !== opts.join("|")) {
+            ctl.dataset.opts = opts.join("|");
+            ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(now, o) : o)));
+          }
+          ctl.value = now.state;
+          ctl.disabled = now.state === "unavailable";
+        } else if (ctl.localName === "input") {
+          if (ctl.getRootNode().activeElement !== ctl) ctl.value = now.state;
+        } else ctl.textContent = show(hass, id);
+      });
+      return h("label", { class: "hp-vacpage-row" }, h("span", {}, label), ctl);
+    }).filter(Boolean);
+    return list.length ? h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, g.title), ...list) : null;
+  }).filter(Boolean);
+  return { boxes: boxes2, update: (hass) => rows.forEach((f) => f(hass)) };
 }
 var STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "F\xE4hrt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
 var ready = null;
@@ -31898,6 +31962,7 @@ async function collectCards(hass) {
 }
 var cache = /* @__PURE__ */ new Map();
 function cardElement(config) {
+  if (config.type === "custom:xiaomi-vacuum-map-card") config = { ...config, tiles: [] };
   const key = JSON.stringify(config);
   if (cache.has(key)) return cache.get(key);
   const tag = config.type.startsWith("custom:") ? config.type.slice(7) : null;
@@ -31922,6 +31987,7 @@ function vacuumPage(ctx) {
   const wear = h("div", { class: "hp-vacpage-wear" });
   const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
   const btn2 = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
+  const groups = groupBoxes(ctx, vac);
   const info = h(
     "div",
     { class: "hp-vacpage-info" },
@@ -31933,6 +31999,7 @@ function vacuumPage(ctx) {
       battery,
       h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
     ),
+    ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
   );
   root.append(mapBox, info);
@@ -31983,6 +32050,7 @@ function vacuumPage(ctx) {
   let sig = null;
   root.update = (hass) => {
     if (card2) card2.hass = hass;
+    groups.update(hass);
     const s = vacuumStats(hass, vac);
     const state = hass.states[vac]?.state;
     const next = JSON.stringify([state, s]);
@@ -31990,6 +32058,7 @@ function vacuumPage(ctx) {
     sig = next;
     status.textContent = STATES[state] || state || "\u2013";
     battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
+    wear.parentElement.hidden = !s.wear.length;
     wear.replaceChildren(...s.wear.length ? s.wear.map((w) => h(
       "div",
       { class: "hp-vacpage-bar" },

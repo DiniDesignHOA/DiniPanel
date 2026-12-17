@@ -685,6 +685,14 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }
+.hp-vacpage-row > span { opacity: .75; }
+.hp-vacpage-row > b { font-weight: 500; text-align: right; }
+.hp-vacpage-row select, .hp-vacpage-row input { font: inherit; color: inherit; background: rgba(128,128,128,.18); border: 1px solid rgba(128,128,128,.25); border-radius: 10px; padding: 7px 10px; min-width: 0; max-width: 62%; }
+.hp-vacpage-row input { width: 72px; }
+.hp-vacpage-row option { color: #111; }
+.hp-vacpage-box[hidden] { display: none; }
+.hp-root[data-theme="dark"] .hp-vacpage-map { --ha-card-background: rgba(20,20,22,.78); --card-background-color: #1c1c1e; --primary-background-color: #111113; --secondary-background-color: #232326; --primary-text-color: #f2f2f2; --secondary-text-color: #b9b9be; --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.1); color: #f2f2f2; }
 .hp-vacpage-pick { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 20px; }
 .hp-vacpage-pick > ha-icon { --mdc-icon-size: 64px; opacity: .7; }
 .hp-vacpage-change { align-self: center; }
