@@ -669,6 +669,13 @@ export function cameraEditor(ctx) {
     h("p", { class: "hp-muted small" }, t("cameras_order_hint")), wall, tools);
 }
 
+/** The camera wall alone (own page in the bottom bar). */
+export function cameraView(ctx) {
+  const cams = cameraList(ctx).items;
+  if (!cams.length) return h("div", { class: "hp-empty small" }, t("cameras"));
+  return h("div", { class: "hp-secview" }, h("div", { class: `hp-camwall n${Math.min(cams.length, 4)}` }, cams.map((id) => cameraCard(ctx, id))));
+}
+
 export function securityView(ctx, summary, { status = true } = {}) {
   // false: switched off in the settings (A240); what is open still shows as pills.
   const off = summary === false;

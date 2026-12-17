@@ -14323,6 +14323,11 @@ function cameraEditor(ctx) {
     tools
   );
 }
+function cameraView(ctx) {
+  const cams = cameraList(ctx).items;
+  if (!cams.length) return h("div", { class: "hp-empty small" }, t("cameras"));
+  return h("div", { class: "hp-secview" }, h("div", { class: `hp-camwall n${Math.min(cams.length, 4)}` }, cams.map((id) => cameraCard(ctx, id))));
+}
 function securityView(ctx, summary, { status = true } = {}) {
   const off = summary === false;
   if (off) summary = null;
@@ -32334,8 +32339,13 @@ var BUILT_IN_TABS = {
   media: { icon: "mdi:play-box-outline", label: "tab_media" },
   security: { icon: "mdi:shield-outline", label: "tab_security" },
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
-  vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" }
+  vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
+  light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
+  climate: { icon: "mdi:thermostat", label: "climate" },
+  cover: { icon: "mdi:blinds", label: "shades" },
+  camera: { icon: "mdi:cctv", label: "cameras" }
 };
+var KIND_TABS = { light: "light", climate: "climate", cover: "cover" };
 var PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
 setLangBase(new URL("./lib/lang/", import.meta.url).href);
 var BAND_ROW = { energy: ".hp-en-bar-top", rooms: ".hp-ph-views" };
@@ -32860,6 +32870,8 @@ var HausPanelElement = class extends HTMLElement {
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
+    for (const [tab, domain] of Object.entries(KIND_TABS)) if (m.all.some((id) => domainOf(id) === domain)) avail.push(tab);
+    if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
     return this.settings.arrange("dock", avail);
@@ -32914,6 +32926,14 @@ var HausPanelElement = class extends HTMLElement {
     }
     if (tab === "energy" && !ruleOff(this, "energy")) {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
+    }
+    if (KIND_TABS[tab]) {
+      const domain = KIND_TABS[tab];
+      const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
+      return { groups, top: null, title: this.tabLabel(tab), label: "" };
+    }
+    if (tab === "camera") {
+      return { groups: [], top: this.editing ? cameraEditor(this) : cameraView(this), title: this.tabLabel(tab), label: "" };
     }
     if (tab === "vacuum") {
       return { groups: [], top: vacuumPage(this, groupsBox(this, [{ container: "vacuum", title: "", items: [], emptyText: " " }], "grid", {})), title: t("vacuum_tab"), label: "" };
