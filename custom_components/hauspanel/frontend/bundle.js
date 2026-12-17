@@ -32568,18 +32568,30 @@ function musicPage(ctx) {
     const p = targetPlayer();
     if (p) hass0().callService("media_player", "volume_set", { entity_id: p, volume_level: Number(vol.value) / 100 });
   });
+  const sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function wake() {
+    const t2 = target || current(hass0());
+    if (!t2) return;
+    await hass0().callService("media_player", "select_source", { entity_id: sp, source: t2 });
+    for (let i = 0; i < 8; i++) {
+      await sleep2(700);
+      if (hass0().states[sp]?.state !== "idle") break;
+    }
+    await sleep2(500);
+  }
   async function play(c) {
+    if (!target) target = current(hass0());
     if (!target) return ctx.toast("Bitte erst ein Ziel w\xE4hlen.");
     try {
-      await hass0().callService("media_player", "select_source", { entity_id: sp, source: target });
+      await wake();
       await hass0().callService("media_player", "play_media", { entity_id: sp, media_content_id: c.media_content_id, media_content_type: c.media_content_type });
       ctx.toast(`${c.title} spielt auf ${target}`);
     } catch (e) {
       ctx.toast(`Abspielen nicht m\xF6glich: ${e.message || e}`);
     }
   }
-  async function load2(node, back) {
-    browse.replaceChildren(h("div", { class: "hp-muted" }, "L\xE4dt \u2026"));
+  async function load2(node, back, woke) {
+    browse.replaceChildren(h("div", { class: "hp-muted" }, woke ? "Weckt Spotify auf \u2026" : "L\xE4dt \u2026"));
     try {
       const res = await hass0().callWS({ type: "media_player/browse_media", entity_id: sp, ...node ? { media_content_id: node.media_content_id, media_content_type: node.media_content_type } : {} });
       const grid = h("div", { class: "hp-browse-grid" });
@@ -32607,7 +32619,18 @@ function musicPage(ctx) {
         grid
       ].filter(Boolean));
     } catch (e) {
-      browse.replaceChildren(h("div", { class: "hp-muted" }, `Deine Musik l\xE4sst sich nicht laden: ${e.message || e}`));
+      if (!woke) {
+        try {
+          await wake();
+          return load2(node, back, true);
+        } catch {
+        }
+      }
+      browse.replaceChildren(
+        h("div", { class: "hp-muted" }, `Deine Musik l\xE4sst sich nicht laden: ${e.message || e}`),
+        h("div", { class: "hp-muted" }, "Spotify l\xE4sst Home Assistant nur durchsuchen, wenn es gerade aktiv ist. Starte einmal kurz Musik in der Spotify-App (am besten auf dem gew\xE4hlten Echo) und tippe dann auf \u201ENochmal versuchen\u201C. Au\xDFerdem braucht die Integration Spotify Premium."),
+        h("button", { class: "hp-chip small", onclick: () => load2(node, back) }, icon("mdi:refresh"), "Nochmal versuchen")
+      );
     }
   }
   let sig = "";
