@@ -54,6 +54,7 @@ import { ruledHass, ruleOff, adminRules } from "./lib/rules.js";
 import { watchRestart, LIVE } from "./lib/restart.js";
 
 import { vacuumPage, vacuumIds } from "./lib/vacuumpage.js";
+import { ownCards, takesCards, cardsOf } from "./lib/owncards.js";
 
 const BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
@@ -844,6 +845,10 @@ class HausPanelElement extends HTMLElement {
         view = renderHome(this, layout);
       }
     }
+    if (layout !== "security" && !this.phoneRoom && takesCards(this.tab)) {
+      const own = ownCards(this, this.tab);
+      if (own) (view.querySelector(".hp-side-main") || view).append(own);
+    }
     this._main.replaceChildren(view);
     // Panel layout with its sidebar showing (A236): the sidebar runs the full height, the header floats beside it.
     const sidePanel = this.layout === "sidebar" ? this._main.querySelector(".hp-layout-sidebar > .hp-side-panel") : null;
@@ -884,7 +889,7 @@ class HausPanelElement extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || cardsOf(this.settings.s, this.tab).length || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, { editing: this.editing, size: this.settings.device.tileSize, height: this.settings.device.tileHeight, cols: colsFor(this.settings.device, "home"), colsRoom: colsFor(this.settings.device, "room"),
       colsRooms: colsFor(this.settings.device, "rooms"), roomRows: this.isPhone ? 0 : this.settings.device.roomRows || 0 }));
   }

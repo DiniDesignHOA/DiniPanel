@@ -101,7 +101,7 @@ const STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pa
 
 let ready = null;
 /** A custom panel has neither the card helpers nor the dashboard resources; load both once. */
-function prepare(hass) {
+export function prepare(hass) {
   return (ready ||= (async () => {
     if (!window.loadCardHelpers) {
       try {

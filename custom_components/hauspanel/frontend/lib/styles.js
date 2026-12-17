@@ -706,6 +706,14 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
 .hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
 @media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
+.hp-owncards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; align-items: start; margin-top: 16px; grid-column: 1 / -1; }
+.hp-owncard { position: relative; min-width: 0; }
+.hp-root[data-theme="dark"] .hp-owncard { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
+.hp-owncard { --ha-card-border-radius: var(--hp-radius, 18px); --ha-card-box-shadow: none; --primary-color: var(--hp-accent); font-family: inherit; --ha-font-family-body: inherit; --ha-card-header-font-family: inherit; }
+.hp-owncard-edit { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+.hp-owncard-error { padding: 16px; }
+.hp-owncards-add { justify-self: start; align-self: center; }
+.hp-owncards-pick { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 
