@@ -1938,6 +1938,10 @@ export function renderRooms(ctx, layout) {
 
 /** Media, Security, Scenes and own pages. */
 export function renderPage(ctx, layout, page) {
+  if (page.embed) {
+    if (layout === "sidebar" && !ctx.narrow) return sideLayout(ctx, null, h("div", { class: "hp-side-main hp-embed-main" }, page.embed));
+    return h("div", { class: "hp-layout hp-embed-main" }, page.embed);
+  }
   const variant = layout === "list" ? "list" : layout === "focus" ? "focus" : "grid";
   const body = h("div", {}, page.title ? h("div", { class: "hp-room-head hp-page-head" }, h("div", {}, h("div", { class: "hp-label" }, page.label || ""), h("div", { class: "hp-room-title" }, page.title))) : null,
     page.top, groupsBox(ctx, page.groups, variant, page));

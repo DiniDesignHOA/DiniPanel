@@ -89,3 +89,53 @@ export async function createLink(ctx, { tab = false } = {}) {
   ctx.settings.update((x) => { x.links = { ...(x.links || {}), [id]: { name, icon: "mdi:link-variant", url, ...(tab ? { tab: true } : {}) } }; });
   return LINK_PREFIX + id;
 }
+
+// A tab that leads to a Home Assistant dashboard opens inside the panel, so tab bar and sidebar stay.
+const OWN_PANELS = /^\/(hauspanel|mobilepanel|iphonepanel|securitypanel)([-/?#]|$)/i;
+
+/** The path a tab shows inside the panel, or null (outside address, one of our own panels, not a tab). */
+export function embedPath(s, key) {
+  const l = linkOf(s, key);
+  const tg = l?.tab ? linkTarget(l.url) : null;
+  return tg?.kind === "ha" && tg.path !== "/" && !OWN_PANELS.test(tg.path) ? tg.path : null;
+}
+
+// Inside the frame Home Assistant would draw its sidebar and toolbar a second time.
+const FRAME_CSS = {
+  "HA-DRAWER": ":host { --mdc-drawer-width: 0px !important; --ha-sidebar-width: 0px !important; }",
+  "HOME-ASSISTANT-MAIN": ":host { --mdc-drawer-width: 0px !important; --ha-sidebar-width: 0px !important; } ha-sidebar { display: none !important; }",
+  "HUI-ROOT": ".header { display: none !important; } #view, hui-view-container { padding-top: 0 !important; min-height: 100% !important; }",
+};
+
+function stripChrome(root) {
+  for (const el of root.querySelectorAll("*")) {
+    if (!el.shadowRoot) continue;
+    const css = FRAME_CSS[el.tagName];
+    if (css && !el.shadowRoot.querySelector("style[data-hp-embed]")) {
+      const st = el.ownerDocument.createElement("style");
+      st.dataset.hpEmbed = "";
+      st.textContent = css;
+      el.shadowRoot.append(st);
+    }
+    // Cards need no styling; not descending into them keeps this cheap.
+    if (el.tagName !== "HUI-VIEW") stripChrome(el.shadowRoot);
+  }
+}
+
+export function embedFrame(path, title) {
+  const f = document.createElement("iframe");
+  f.className = "hp-embed";
+  f.title = title;
+  f.src = path;
+  let timer = null;
+  f.addEventListener("load", () => {
+    clearInterval(timer);
+    const tick = () => {
+      if (!f.isConnected) return clearInterval(timer);
+      try { if (f.contentDocument) stripChrome(f.contentDocument); } catch { clearInterval(timer); }
+    };
+    tick();
+    timer = setInterval(tick, 500);
+  });
+  return f;
+}

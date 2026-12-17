@@ -3609,7 +3609,46 @@ async function createLink(ctx, { tab = false } = {}) {
   });
   return LINK_PREFIX + id;
 }
-var LINK_PREFIX, isLinkKey, linkOf, newLinkId;
+function embedPath(s, key) {
+  const l = linkOf(s, key);
+  const tg = l?.tab ? linkTarget(l.url) : null;
+  return tg?.kind === "ha" && tg.path !== "/" && !OWN_PANELS.test(tg.path) ? tg.path : null;
+}
+function stripChrome(root) {
+  for (const el of root.querySelectorAll("*")) {
+    if (!el.shadowRoot) continue;
+    const css = FRAME_CSS[el.tagName];
+    if (css && !el.shadowRoot.querySelector("style[data-hp-embed]")) {
+      const st = el.ownerDocument.createElement("style");
+      st.dataset.hpEmbed = "";
+      st.textContent = css;
+      el.shadowRoot.append(st);
+    }
+    if (el.tagName !== "HUI-VIEW") stripChrome(el.shadowRoot);
+  }
+}
+function embedFrame(path, title) {
+  const f = document.createElement("iframe");
+  f.className = "hp-embed";
+  f.title = title;
+  f.src = path;
+  let timer = null;
+  f.addEventListener("load", () => {
+    clearInterval(timer);
+    const tick = () => {
+      if (!f.isConnected) return clearInterval(timer);
+      try {
+        if (f.contentDocument) stripChrome(f.contentDocument);
+      } catch {
+        clearInterval(timer);
+      }
+    };
+    tick();
+    timer = setInterval(tick, 500);
+  });
+  return f;
+}
+var LINK_PREFIX, isLinkKey, linkOf, newLinkId, OWN_PANELS, FRAME_CSS;
 var init_links = __esm({
   "custom_components/hauspanel/frontend/lib/links.js"() {
     init_util();
@@ -3618,6 +3657,12 @@ var init_links = __esm({
     isLinkKey = (k) => typeof k === "string" && k.startsWith(LINK_PREFIX);
     linkOf = (s, key) => isLinkKey(key) ? s?.links?.[key.slice(LINK_PREFIX.length)] || null : null;
     newLinkId = () => Math.random().toString(36).slice(2, 9);
+    OWN_PANELS = /^\/(hauspanel|mobilepanel|iphonepanel|securitypanel)([-/?#]|$)/i;
+    FRAME_CSS = {
+      "HA-DRAWER": ":host { --mdc-drawer-width: 0px !important; --ha-sidebar-width: 0px !important; }",
+      "HOME-ASSISTANT-MAIN": ":host { --mdc-drawer-width: 0px !important; --ha-sidebar-width: 0px !important; } ha-sidebar { display: none !important; }",
+      "HUI-ROOT": ".header { display: none !important; } #view, hui-view-container { padding-top: 0 !important; min-height: 100% !important; }"
+    };
   }
 });
 
@@ -22766,6 +22811,10 @@ function renderRooms(ctx, layout) {
   return h("div", { class: "hp-layout hp-layout-rooms" }, h("div", { class: "hp-rooms" }, roomNav(ctx, sel.id, { allRooms: overviewOk }), roomView(ctx, sel, layout === "list" ? "list" : "grid")));
 }
 function renderPage(ctx, layout, page) {
+  if (page.embed) {
+    if (layout === "sidebar" && !ctx.narrow) return sideLayout(ctx, null, h("div", { class: "hp-side-main hp-embed-main" }, page.embed));
+    return h("div", { class: "hp-layout hp-embed-main" }, page.embed);
+  }
   const variant = layout === "list" ? "list" : layout === "focus" ? "focus" : "grid";
   const body = h(
     "div",
@@ -28468,6 +28517,8 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-side-ev.todo { grid-template-columns: 14px minmax(0, 1fr); }
 .hp-side-ev.todo ha-icon { --mdc-icon-size: 14px; color: var(--hp-sub); }
 .hp-side-sep { height: 1px; background: var(--hp-border); margin: 4px 0; }
+.hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
+.hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 
@@ -32155,7 +32206,7 @@ var HausPanelElement = class extends HTMLElement {
   /** A tab from the bar or the sidebar list: a link opens its target, everything else switches. */
   openTab(key) {
     if (this.editing) return;
-    if (isLinkKey(key)) {
+    if (isLinkKey(key) && !embedPath(this.settings.s, key)) {
       openLink(linkOf(this.settings.s, key));
       return;
     }
@@ -32349,6 +32400,10 @@ var HausPanelElement = class extends HTMLElement {
       const groups = this._roomGroups("security", (a) => a.all.filter((id) => m.security.includes(id) && !id.startsWith("camera.")), { addDomains: ["lock", "alarm_control_panel", "binary_sensor", "cover"] });
       return { groups, top: h("div", { class: "hp-sec-edit" }, this._securitySummary(), cameraEditor(this)), title: t("tab_security"), label: t("security") };
     }
+    const embed = embedPath(this.settings.s, tab);
+    if (embed) {
+      return { groups: [], embed: embedFrame(embed, this.tabLabel(tab)), title: this.tabLabel(tab) };
+    }
     if (tab.startsWith("page:")) {
       const p = this.settings.s.pages.find((x) => `page:${x.id}` === tab);
       if (p) {
@@ -32402,6 +32457,9 @@ var HausPanelElement = class extends HTMLElement {
   // ---- drawing ----
   rerender() {
     if (!this._ready) return;
+    const embedSig = embedPath(this.settings.s, this.tab) && !this.editing ? JSON.stringify([this.tab, this.layout, this.narrow, this.phoneRoom, this.settings.s, this.settings.device]) : null;
+    if (embedSig && embedSig === this._embedSig && this._main.querySelector(".hp-embed")) return;
+    this._embedSig = embedSig;
     this._memo.states = null;
     const scroller = this._main.querySelector(".hp-side-main, .hp-layout");
     const scroll = scroller?.scrollTop ?? 0;
@@ -32467,7 +32525,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security") return;
+    if (this.isPhone || this.layout === "security" || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,

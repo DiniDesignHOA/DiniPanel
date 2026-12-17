@@ -34,3 +34,13 @@ test("links from the house setting: by name, broken ones left out, keys lnk:<id>
   assert.deepEqual(linkList({}), []);
   assert.ok(HOUSE_KEYS.includes("links"));
 });
+
+test("only a tab to another Home Assistant dashboard opens inside the panel", async () => {
+  const { embedPath } = await import("../custom_components/hauspanel/frontend/lib/links.js");
+  const p = (url, tab = true) => embedPath({ links: { a: { url, tab } } }, "lnk:a");
+  assert.equal(p("/dashboard-saugroboter"), "/dashboard-saugroboter");
+  assert.equal(p("/dashboard-saugroboter", false), null);
+  assert.equal(p("https://example.org"), null);
+  assert.equal(p("/mobilepanel"), null);
+  assert.equal(p("/hauspanel/x"), null);
+});

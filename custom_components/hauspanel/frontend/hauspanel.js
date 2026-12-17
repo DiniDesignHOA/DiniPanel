@@ -2,7 +2,7 @@
 import { moveDefaultPanel } from "./lib/defaultpanel.js";
 import { isLight, litVars, LIGHT_BACKGROUNDS, backgroundOf } from "./lib/look.js";
 import { weatherLayer, fxKind, fxOn } from "./lib/weatherfx.js";
-import { isLinkKey, linkOf, linkList, openLink } from "./lib/links.js";
+import { isLinkKey, linkOf, linkList, openLink, embedPath, embedFrame } from "./lib/links.js";
 import { h, icon, formatTime, formatDate, fireHass, debounce, formatNumber, memoBox, typingIn, movedPath } from "./lib/util.js";
 import { setHueGroups, buildModel, registrySignature, isOn, roomHasContent, visiblePersons, countedLights, securityLabelHidden, dedupeSensorGroups } from "./lib/model.js";
 import { Settings } from "./lib/store.js";
@@ -521,7 +521,7 @@ class HausPanelElement extends HTMLElement {
   /** A tab from the bar or the sidebar list: a link opens its target, everything else switches. */
   openTab(key) {
     if (this.editing) return;
-    if (isLinkKey(key)) { openLink(linkOf(this.settings.s, key)); return; }
+    if (isLinkKey(key) && !embedPath(this.settings.s, key)) { openLink(linkOf(this.settings.s, key)); return; }
     this.tab = key;
     this.phoneRoom = null;
     this.rerender();
@@ -743,6 +743,10 @@ class HausPanelElement extends HTMLElement {
       const groups = this._roomGroups("security", (a) => a.all.filter((id) => m.security.includes(id) && !id.startsWith("camera.")), { addDomains: ["lock", "alarm_control_panel", "binary_sensor", "cover"] });
       return { groups, top: h("div", { class: "hp-sec-edit" }, this._securitySummary(), cameraEditor(this)), title: t("tab_security"), label: t("security") };
     }
+    const embed = embedPath(this.settings.s, tab);
+    if (embed) {
+      return { groups: [], embed: embedFrame(embed, this.tabLabel(tab)), title: this.tabLabel(tab) };
+    }
     if (tab.startsWith("page:")) {
       const p = this.settings.s.pages.find((x) => `page:${x.id}` === tab);
       if (p) {
@@ -795,6 +799,11 @@ class HausPanelElement extends HTMLElement {
   // ---- drawing ----
   rerender() {
     if (!this._ready) return;
+    // Re-attaching an iframe reloads it, so an open dashboard stays as it is while nothing around it changed.
+    const embedSig = embedPath(this.settings.s, this.tab) && !this.editing
+      ? JSON.stringify([this.tab, this.layout, this.narrow, this.phoneRoom, this.settings.s, this.settings.device]) : null;
+    if (embedSig && embedSig === this._embedSig && this._main.querySelector(".hp-embed")) return;
+    this._embedSig = embedSig;
     // A new screen asks everything anew: settings may have changed, not only states (see memo).
     this._memo.states = null;
     const scroller = this._main.querySelector(".hp-side-main, .hp-layout");
@@ -868,7 +877,7 @@ class HausPanelElement extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security") return; // phones scroll; the security layout sizes itself
+    if (this.isPhone || this.layout === "security" || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, { editing: this.editing, size: this.settings.device.tileSize, height: this.settings.device.tileHeight, cols: colsFor(this.settings.device, "home"), colsRoom: colsFor(this.settings.device, "room"),
       colsRooms: colsFor(this.settings.device, "rooms"), roomRows: this.isPhone ? 0 : this.settings.device.roomRows || 0 }));
   }

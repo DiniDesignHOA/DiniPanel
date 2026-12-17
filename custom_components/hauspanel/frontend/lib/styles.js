@@ -681,6 +681,8 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-side-ev.todo { grid-template-columns: 14px minmax(0, 1fr); }
 .hp-side-ev.todo ha-icon { --mdc-icon-size: 14px; color: var(--hp-sub); }
 .hp-side-sep { height: 1px; background: var(--hp-border); margin: 4px 0; }
+.hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
+.hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-side-main { overflow-y: auto; padding: 14px 0 110px; scrollbar-width: none; }
 .hp-side-title { font-size: 32px; font-weight: 400; margin: 6px 0 16px; }
 
