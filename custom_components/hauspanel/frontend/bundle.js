@@ -33045,7 +33045,11 @@ var HausPanelElement = class extends HTMLElement {
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
     if (this.agenda.calendars().length || this.agenda.todoLists().length) avail.push("planner");
-    for (const [tab, domain] of Object.entries(KIND_TABS)) if (m.all.some((id) => domainOf(id) === domain)) avail.push(tab);
+    const SHADES = /* @__PURE__ */ new Set(["shutter", "blind", "curtain", "shade", "awning", "damper"]);
+    for (const [tab, domain] of Object.entries(KIND_TABS)) {
+      const ok = (id) => domainOf(id) === domain && (tab !== "cover" || SHADES.has(this._hass.states[id]?.attributes?.device_class));
+      if (m.all.some(ok)) avail.push(tab);
+    }
     if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
