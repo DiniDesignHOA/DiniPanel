@@ -16,6 +16,7 @@ export const LIGHT_BACKGROUNDS = {
   forest: "radial-gradient(120% 90% at 30% 20%, #f2f7f1, #dde8dd)",
   aurora: "radial-gradient(120% 90% at 30% 20%, #eef8f5, #dde4ef)",
   graphite: "radial-gradient(120% 90% at 30% 20%, #f6f5f4, #e5e3e1)",
+  glass: "radial-gradient(110% 90% at 70% 0%, #e4f0ff, #c4dbf8)",
 };
 
 export const THEMES = ["dark", "light", "auto"];

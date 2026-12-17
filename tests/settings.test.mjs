@@ -83,7 +83,7 @@ test("the look: light or dark per screen, and the colours of cards that are on (
 test("A153: every background brings its own veil and popup colour, plum unchanged (#103)", async () => {
   const { BACKGROUNDS } = await import(LIB + "settings.js");
   const names = Object.keys(BACKGROUNDS);
-  assert.equal(names.length, 8, "eight backgrounds");
+  assert.equal(names.length, 9, "nine backgrounds");
   for (const name of names) {
     const b = BACKGROUNDS[name];
     for (const k of ["base", "glow", "veil", "veilSoft", "sheet"]) {
@@ -98,7 +98,7 @@ test("A153: every background brings its own veil and popup colour, plum unchange
   assert.equal(BACKGROUNDS.plum.veilSoft, "rgba(30,15,25,.35)");
   assert.equal(BACKGROUNDS.plum.sheet, "#1e1a1f");
   // And no two backgrounds share a popup colour, or there would be no point to the change.
-  assert.equal(new Set(names.map((n) => BACKGROUNDS[n].sheet)).size, 8);
+  assert.equal(new Set(names.map((n) => BACKGROUNDS[n].sheet)).size, 9);
 });
 
 // --- A156 (#105): a background picture of your own ----------------------------------------------

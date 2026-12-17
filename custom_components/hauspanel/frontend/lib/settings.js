@@ -51,7 +51,7 @@ export const CARD_COLORS = {
 /** Vivid colour for lit icons, light dots, sliders and counters. */
 export const ACCENTS = {
   sea: "#6cc7b2", amber: "#f4c244", orange: "#f39c3c", coral: "#f07a5a", red: "#ef5f67", pink: "#f06fa5", violet: "#a985f5",
-  indigo: "#7f86f6", blue: "#4ea5f5", cyan: "#3cc7dd", teal: "#2fc4a2", green: "#5cc879", lime: "#b7d94a",
+  indigo: "#7f86f6", ice: "#8fcbff", blue: "#4ea5f5", cyan: "#3cc7dd", teal: "#2fc4a2", green: "#5cc879", lime: "#b7d94a",
 };
 
 /** Backgrounds; "glow" fades in with the lights that are on. */
@@ -71,6 +71,7 @@ export const BACKGROUNDS = {
   ember: { base: "radial-gradient(120% 90% at 30% 20%, #6a3a3a 0%, #4c2a2c 45%, #2c1819 100%)", glow: "radial-gradient(70% 60% at 30% 30%, rgba(255,170,120,.24), transparent 70%)", veil: "rgba(26,12,12,.5)", veilSoft: "rgba(36,18,18,.35)", sheet: "#271a1a", bar: "rgba(92,52,52,.55)", barSolid: "rgba(48,26,27,.78)", barShadow: "rgba(26,8,8,.35)", dock: "rgba(62,34,35,.72)" },
   forest: { base: "radial-gradient(120% 90% at 30% 20%, #3b5a44 0%, #2a4232 45%, #18261d 100%)", glow: "radial-gradient(70% 60% at 30% 30%, rgba(200,240,170,.16), transparent 70%)", veil: "rgba(10,22,14,.5)", veilSoft: "rgba(16,30,20,.35)", sheet: "#1a241c", bar: "rgba(52,80,60,.55)", barSolid: "rgba(26,40,30,.78)", barShadow: "rgba(8,20,12,.35)", dock: "rgba(32,52,38,.72)" },
   aurora: { base: "radial-gradient(120% 90% at 30% 20%, #2f5c5a 0%, #2b3d55 50%, #1e1c33 100%)", glow: "radial-gradient(70% 60% at 25% 25%, rgba(120,255,210,.18), transparent 70%), radial-gradient(60% 50% at 85% 85%, rgba(190,130,255,.16), transparent 70%)", veil: "rgba(10,20,26,.5)", veilSoft: "rgba(16,28,34,.35)", sheet: "#1c222b", bar: "rgba(42,78,82,.55)", barSolid: "rgba(24,34,48,.78)", barShadow: "rgba(8,16,22,.35)", dock: "rgba(28,46,56,.72)" },
+  glass: { base: "radial-gradient(100% 80% at 78% 0%, #3f8cff 0%, transparent 62%), radial-gradient(90% 80% at 0% 100%, #1d55d6 0%, transparent 62%), linear-gradient(160deg, #123b92, #081a45)", glow: "radial-gradient(60% 50% at 30% 28%, rgba(170,215,255,.28), transparent 70%)", veil: "rgba(4,12,38,.55)", veilSoft: "rgba(6,18,52,.4)", sheet: "#0f1d3d", bar: "rgba(90,150,235,.32)", barSolid: "rgba(14,34,84,.8)", barShadow: "rgba(2,8,30,.4)", dock: "rgba(40,86,170,.5)" },
   graphite: { base: "radial-gradient(120% 90% at 30% 20%, #3c3a3e 0%, #2a292c 50%, #19181a 100%)", glow: "radial-gradient(70% 60% at 30% 30%, rgba(255,255,255,.08), transparent 70%)", veil: "rgba(14,14,15,.5)", veilSoft: "rgba(20,20,22,.35)", sheet: "#1d1c1e", bar: "rgba(58,56,60,.55)", barSolid: "rgba(30,29,32,.78)", barShadow: "rgba(10,10,12,.35)", dock: "rgba(40,39,42,.72)" },
 };
 

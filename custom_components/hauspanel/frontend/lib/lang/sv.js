@@ -551,6 +551,7 @@ tap_on_short: "Växlar", tap_off_short: "Öppnar", now_tap_switches: "ett tryck 
   bg_forest: "Skog",
   bg_ocean: "Djuphav",
   bg_graphite: "Kol",
+  bg_glass: "Blått glas",
   bg_daylight: "Dagsljus",
   corners: "Hörn",
   corners_square: "Kantiga",

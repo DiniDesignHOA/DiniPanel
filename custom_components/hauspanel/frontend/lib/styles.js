@@ -170,6 +170,9 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 /* ---------- cards and tiles ---------- */
 .hp-tile, .hp-card { position: relative; border-radius: var(--hp-radius); background: var(--hp-glass); border: 1px solid var(--hp-border); color: var(--hp-text); padding: 14px 14px 13px; min-width: 0;
   transition: background .3s, color .3s, border-color .3s, transform .12s; }
+/* Blue glass: shiny, see-through panes with a light edge. */
+.hp-root[data-bg="glass"][data-theme="dark"] :is(.hp-tile:not(.on), .hp-card:not(.lit), .hp-side-panel, .hp-list-card) { background: linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,.07)); border-color: rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 12px 32px rgba(2,9,32,.35); }
+.hp-root[data-bg="glass"][data-theme="dark"] .hp-dock-tabs { border-color: rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 12px 32px rgba(2,9,32,.4); }
 [data-glass="1"] .hp-tile, [data-glass="1"] .hp-card, [data-glass="1"] .hp-list-card, [data-glass="1"] .hp-side-panel { backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); }
 [data-frame="0"] .hp-tile, [data-frame="0"] .hp-card { border-color: transparent; }
 .hp-tile { display: flex; flex-direction: column; overflow: hidden; cursor: pointer; touch-action: manipulation; }

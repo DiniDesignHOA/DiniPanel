@@ -3,7 +3,7 @@ import { moveDefaultPanel } from "./lib/defaultpanel.js";
 import { isLight, litVars, LIGHT_BACKGROUNDS, backgroundOf } from "./lib/look.js";
 import { weatherLayer, fxKind, fxOn } from "./lib/weatherfx.js";
 import { isLinkKey, linkOf, linkList, openLink, embedPath, embedFrame } from "./lib/links.js";
-import { h, icon, formatTime, formatDate, fireHass, debounce, formatNumber, memoBox, typingIn, movedPath } from "./lib/util.js";
+import { h, icon, formatTime, formatDate, fireHass, debounce, formatNumber, memoBox, typingIn, movedPath, domainOf } from "./lib/util.js";
 import { setHueGroups, buildModel, registrySignature, isOn, roomHasContent, visiblePersons, countedLights, securityLabelHidden, dedupeSensorGroups } from "./lib/model.js";
 import { Settings } from "./lib/store.js";
 import { renderHome, renderRooms, renderPage, groupsBox, specialTiles, byHomeOrder } from "./lib/layouts.js";
@@ -33,7 +33,7 @@ import { openGoodNight } from "./lib/goodnight.js";
 import { openRoomPopup } from "./lib/roompop.js";
 import { openBaby, isBabyCam } from "./lib/baby.js";
 import { loadPlugLinks } from "./lib/usage.js";
-import { securityView, cameraEditor, openSecuritySheet, setSecAllowSource, openSecurity } from "./lib/securityview.js";
+import { securityView, cameraView, cameraEditor, openSecuritySheet, setSecAllowSource, openSecurity } from "./lib/securityview.js";
 import { colsFor, fitToScreen, railSide } from "./lib/fit.js";
 import { loadEnergyPrefs, hasEnergy, energyView, withEnergyPicks } from "./lib/energy.js";
 import { startUpdateCheck, codeVersion } from "./lib/update.js";
@@ -62,7 +62,13 @@ const BUILT_IN_TABS = {
   security: { icon: "mdi:shield-outline", label: "tab_security" },
   energy: { icon: "mdi:lightning-bolt-outline", label: "tab_energy" },
   vacuum: { icon: "mdi:robot-vacuum", label: "vacuum_tab" },
+  light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
+  climate: { icon: "mdi:thermostat", label: "climate" },
+  cover: { icon: "mdi:blinds", label: "shades" },
+  camera: { icon: "mdi:cctv", label: "cameras" },
 };
+// Pages for one kind of device across the whole house, room by room (bottom bar: Light, Climate, Shades, Cameras).
+const KIND_TABS = { light: "light", climate: "climate", cover: "cover" };
 
 const PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
 
@@ -667,6 +673,8 @@ class HausPanelElement extends HTMLElement {
     if (m.security.length) avail.push("security");
     if (hasEnergy(this) && !ruleOff(this, "energy")) avail.push("energy");
     if (vacuumIds(this._hass).length) avail.push("vacuum");
+    for (const [tab, domain] of Object.entries(KIND_TABS)) if (m.all.some((id) => domainOf(id) === domain)) avail.push(tab);
+    if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     // Links picked as a tab (Settings → Navigation) open their target instead of a page.
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
@@ -730,6 +738,14 @@ class HausPanelElement extends HTMLElement {
     }
     if (tab === "energy" && !ruleOff(this, "energy")) {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
+    }
+    if (KIND_TABS[tab]) {
+      const domain = KIND_TABS[tab];
+      const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
+      return { groups, top: null, title: this.tabLabel(tab), label: "" };
+    }
+    if (tab === "camera") {
+      return { groups: [], top: this.editing ? cameraEditor(this) : cameraView(this), title: this.tabLabel(tab), label: "" };
     }
     if (tab === "vacuum") {
       return { groups: [], top: vacuumPage(this, groupsBox(this, [{ container: "vacuum", title: "", items: [], emptyText: " " }], "grid", {})), title: t("vacuum_tab"), label: "" };
@@ -918,6 +934,7 @@ class HausPanelElement extends HTMLElement {
     r.setProperty("--hp-bar-dock", bg.dock || BACKGROUNDS.slate.dock);
     this._rootEl.dataset.frame = look.frame === false ? "0" : "1";
     this._rootEl.dataset.glass = look.glass === false ? "0" : "1";
+    this._rootEl.dataset.bg = look.background || "";
   }
 
   /** The background glows the more lights are on (when that option is on). */
