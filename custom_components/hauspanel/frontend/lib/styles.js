@@ -701,6 +701,8 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacrooms-modes { display: flex; flex-wrap: wrap; }
 .hp-vacrooms-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .hp-vacrooms-start:disabled { opacity: .45; }
+.hp-vacpage-size { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 14px; }
+.hp-vacpage-map { justify-self: center; box-sizing: border-box; max-width: 100%; }
 .hp-vacpage-left { display: grid; gap: 14px; min-width: 0; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
 .hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }

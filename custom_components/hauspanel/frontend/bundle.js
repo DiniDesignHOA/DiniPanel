@@ -11146,6 +11146,19 @@ function vacuumPage(ctx, cards) {
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
   const root = h("div", { class: "hp-vacpage" });
   const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
+  const pct = Math.min(100, Math.max(30, Number(ctx.settings.s.vacuumMapSize) || 100));
+  mapBox.style.width = `${pct}%`;
+  const resize = (d) => ctx.settings.update((x) => {
+    x.vacuumMapSize = Math.min(100, Math.max(30, pct + d));
+  });
+  const sizeBar = h(
+    "div",
+    { class: "hp-vacpage-size" },
+    h("span", {}, "Kartengr\xF6\xDFe"),
+    h("button", { class: "hp-round ghost small", "aria-label": "Kleiner", onclick: () => resize(-10) }, icon("mdi:minus")),
+    h("b", {}, `${pct} %`),
+    h("button", { class: "hp-round ghost small", "aria-label": "Gr\xF6\xDFer", onclick: () => resize(10) }, icon("mdi:plus"))
+  );
   const status = h("div", { class: "hp-vacpage-status" });
   const battery = h("div", { class: "hp-vacpage-battery" });
   const wear = h("div", { class: "hp-vacpage-wear" });
@@ -11166,7 +11179,7 @@ function vacuumPage(ctx, cards) {
     ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
   );
-  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, roomsBox(ctx, vac), cards || null), info);
+  root.append(h("div", { class: "hp-vacpage-left" }, ctx.editing ? sizeBar : null, mapBox, roomsBox(ctx, vac), cards || null), info);
   let card2 = null;
   const pick = async () => {
     mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
@@ -29165,6 +29178,8 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacrooms-modes { display: flex; flex-wrap: wrap; }
 .hp-vacrooms-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .hp-vacrooms-start:disabled { opacity: .45; }
+.hp-vacpage-size { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 14px; }
+.hp-vacpage-map { justify-self: center; box-sizing: border-box; max-width: 100%; }
 .hp-vacpage-left { display: grid; gap: 14px; min-width: 0; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
 .hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }

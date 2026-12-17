@@ -158,6 +158,14 @@ export function vacuumPage(ctx, cards) {
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
   const root = h("div", { class: "hp-vacpage" });
   const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
+  // Size of the map card (percent of the column), set in edit mode.
+  const pct = Math.min(100, Math.max(30, Number(ctx.settings.s.vacuumMapSize) || 100));
+  mapBox.style.width = `${pct}%`;
+  const resize = (d) => ctx.settings.update((x) => { x.vacuumMapSize = Math.min(100, Math.max(30, pct + d)); });
+  const sizeBar = h("div", { class: "hp-vacpage-size" }, h("span", {}, "Kartengröße"),
+    h("button", { class: "hp-round ghost small", "aria-label": "Kleiner", onclick: () => resize(-10) }, icon("mdi:minus")),
+    h("b", {}, `${pct} %`),
+    h("button", { class: "hp-round ghost small", "aria-label": "Größer", onclick: () => resize(10) }, icon("mdi:plus")));
   const status = h("div", { class: "hp-vacpage-status" });
   const battery = h("div", { class: "hp-vacpage-battery" });
   const wear = h("div", { class: "hp-vacpage-wear" });
@@ -170,7 +178,7 @@ export function vacuumPage(ctx, cards) {
       h("div", { class: "hp-vacpage-btns" }, btn("mdi:play", "Start", "start"), btn("mdi:pause", "Pause", "pause"), btn("mdi:home-import-outline", "Zur Station", "return_to_base"))),
     ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear));
-  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, roomsBox(ctx, vac), cards || null), info);
+  root.append(h("div", { class: "hp-vacpage-left" }, ctx.editing ? sizeBar : null, mapBox, roomsBox(ctx, vac), cards || null), info);
 
   let card = null;
   const pick = async () => {
