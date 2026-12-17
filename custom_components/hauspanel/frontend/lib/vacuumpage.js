@@ -151,7 +151,7 @@ function cardElement(config) {
   return el;
 }
 
-export function vacuumPage(ctx) {
+export function vacuumPage(ctx, cards) {
   const ids = vacuumIds(ctx.hass);
   const saved = ctx.settings.s.vacuumCard || null;
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
@@ -169,7 +169,7 @@ export function vacuumPage(ctx) {
       h("div", { class: "hp-vacpage-btns" }, btn("mdi:play", "Start", "start"), btn("mdi:pause", "Pause", "pause"), btn("mdi:home-import-outline", "Zur Station", "return_to_base"))),
     ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear));
-  root.append(mapBox, info);
+  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, cards || null), info);
 
   let card = null;
   const pick = async () => {

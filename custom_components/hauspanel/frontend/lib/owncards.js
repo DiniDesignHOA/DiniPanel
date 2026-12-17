@@ -1,6 +1,6 @@
 // DiniPanel: Lovelace cards as tiles. A card is the key "crd:<id>" in a container (Home, an own page, the vacuum page),
 // so it is sorted and removed like every other tile. Kept in the setting ownCards:
-// { [id]: { config, style: "panel"|"orig", css, span: 1|2|3, link: { url_path, path } | null } }
+// { [id]: { config, style: "panel"|"orig", css, span: 1|2|3 } }. Each panel (HausPanel, MobilePanel) keeps its own, like separate dashboards.
 import { h, icon } from "./util.js";
 import { openSheet } from "./dialogs.js";
 import { prepare } from "./vacuumpage.js";
@@ -25,13 +25,6 @@ export function findCards(config) {
   return out;
 }
 
-/** The card a link points at, or null when it is gone or became another kind of card. */
-export function resolveLink(config, path, type) {
-  let node = config;
-  for (const k of path || []) node = node?.[k];
-  return node && node.type === type ? node : null;
-}
-
 function patch(ctx, key, change) {
   const id = key.slice(CARD_PREFIX.length);
   ctx.settings.update((x) => {
@@ -42,7 +35,7 @@ function patch(ctx, key, change) {
 
 function create(ctx, container, data) {
   const id = Math.random().toString(36).slice(2, 10);
-  ctx.settings.update((x) => { x.ownCards = { ...(x.ownCards || {}), [id]: { style: "panel", css: "", span: 1, link: null, ...data } }; });
+  ctx.settings.update((x) => { x.ownCards = { ...(x.ownCards || {}), [id]: { style: "panel", css: "", span: 1, ...data } }; });
   ctx.settings.add(container, CARD_PREFIX + id, []);
 }
 
@@ -98,7 +91,7 @@ async function newCard(ctx, container) {
 }
 
 async function fromDashboards(ctx, container) {
-  const sheet = openSheet(ctx, { title: "Aus meinen Dashboards", subtitle: "Kopieren oder verknüpfen", cls: "tall" });
+  const sheet = openSheet(ctx, { title: "Aus meinen Dashboards", subtitle: "Die Karte wird kopiert und gehört dann dem Panel", cls: "tall" });
   sheet.body.append(h("p", { class: "hp-muted" }, "Suche deine Karten …"));
   let boards = [];
   try { boards = await ctx.hass.callWS({ type: "lovelace/dashboards/list" }); } catch { /* only the default one */ }
@@ -108,12 +101,10 @@ async function fromDashboards(ctx, container) {
     try { found = findCards(await ctx.hass.callWS({ type: "lovelace/config", url_path })); } catch { continue; }
     if (!found.length) continue;
     box.append(h("div", { class: "hp-label" }, boards.find((b) => b.url_path === url_path)?.title || "Übersicht"));
-    for (const { card, path } of found) {
+    for (const { card } of found) {
       const name = [card.type.replace("custom:", ""), card.title || card.name || card.entity].filter(Boolean).join(" · ");
-      const add = (link) => { create(ctx, container, { config: structuredClone(card), link }); sheet.close(); };
       box.append(h("div", { class: "hp-owncards-row" }, h("span", {}, name),
-        h("button", { class: "hp-chip", onclick: () => add(null) }, "Kopieren"),
-        h("button", { class: "hp-chip", onclick: () => add({ url_path, path }) }, "Verknüpfen")));
+        h("button", { class: "hp-chip", onclick: () => { create(ctx, container, { config: structuredClone(card) }); sheet.close(); } }, "Kopieren")));
     }
   }
   if (!box.children.length) box.append(h("p", { class: "hp-muted" }, "Keine Karten gefunden."));
@@ -139,21 +130,9 @@ function cssSheet(ctx, key, data) {
 }
 
 const cache = new Map();
-const boards = new Map();
-async function configOf(hass, data) {
-  if (!data.link) return data.config;
-  const k = String(data.link.url_path);
-  let hit = boards.get(k);
-  if (!hit || Date.now() - hit.at > 5000) {
-    hit = { at: Date.now(), p: hass.callWS({ type: "lovelace/config", url_path: data.link.url_path }).catch(() => null) };
-    boards.set(k, hit);
-  }
-  return resolveLink(await hit.p, data.link.path, data.config.type) || data.config;
-}
-
 async function element(hass, key, data) {
   await prepare(hass);
-  const config = await configOf(hass, data);
+  const config = data.config;
   const sig = JSON.stringify([config, data.css]);
   const hit = cache.get(key);
   if (hit?.sig === sig) return hit.el;
@@ -209,8 +188,7 @@ export function cardTile(ctx, key, { container }) {
     slot.append(h("div", { class: "hp-owncard-edit" },
       b("mdi:pencil-outline", "Bearbeiten", async () => {
         await loadEditors(ctx.hass);
-        // Saving makes a linked card a copy of its own.
-        editSheet(ctx, { config: await configOf(ctx.hass, data), onSave: (config) => patch(ctx, key, { config, link: null }) });
+        editSheet(ctx, { config: data.config, onSave: (config) => patch(ctx, key, { config }) });
       }),
       b("mdi:arrow-expand-horizontal", "Breite", () => patch(ctx, key, { span: ((data.span || 1) % 3) + 1 })),
       b(data.style === "orig" ? "mdi:palette-outline" : "mdi:palette", data.style === "orig" ? "Panel-Stil" : "Original", () => patch(ctx, key, { style: data.style === "orig" ? "panel" : "orig" })),

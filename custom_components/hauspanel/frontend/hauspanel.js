@@ -6,7 +6,7 @@ import { isLinkKey, linkOf, linkList, openLink, embedPath, embedFrame } from "./
 import { h, icon, formatTime, formatDate, fireHass, debounce, formatNumber, memoBox, typingIn, movedPath } from "./lib/util.js";
 import { setHueGroups, buildModel, registrySignature, isOn, roomHasContent, visiblePersons, countedLights, securityLabelHidden, dedupeSensorGroups } from "./lib/model.js";
 import { Settings } from "./lib/store.js";
-import { renderHome, renderRooms, renderPage, specialTiles, byHomeOrder } from "./lib/layouts.js";
+import { renderHome, renderRooms, renderPage, groupsBox, specialTiles, byHomeOrder } from "./lib/layouts.js";
 import { SIDE_DEFAULTS, sideShownOn, sideFolded } from "./lib/sidepanel.js";
 import { sortable } from "./lib/drag.js";
 import { confirmDialog, promptDialog, detailsDialog, addDialog, hiddenDialog, toast } from "./lib/dialogs.js";
@@ -732,7 +732,7 @@ class HausPanelElement extends HTMLElement {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
     }
     if (tab === "vacuum") {
-      return { groups: [{ container: "vacuum", title: "", items: [], emptyText: " " }], top: vacuumPage(this), title: t("vacuum_tab"), label: "" };
+      return { groups: [], top: vacuumPage(this, groupsBox(this, [{ container: "vacuum", title: "", items: [], emptyText: " " }], "grid", {})), title: t("vacuum_tab"), label: "" };
     }
     if (tab === "security" && !this.editing) {
       // Overview: status row and live cameras. Edit mode shows the rooms, to hide or add things.

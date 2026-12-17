@@ -10984,17 +10984,17 @@ function prepare(hass) {
   })();
 }
 async function collectCards(hass) {
-  let boards2 = [];
+  let boards = [];
   try {
-    boards2 = await hass.callWS({ type: "lovelace/dashboards/list" });
+    boards = await hass.callWS({ type: "lovelace/dashboards/list" });
   } catch {
   }
-  const paths = [.../* @__PURE__ */ new Set([null, ...boards2.map((b) => b.url_path)])];
+  const paths = [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])];
   const out = [];
   for (const url_path of paths) {
     try {
       const cfg = await hass.callWS({ type: "lovelace/config", url_path });
-      const title = boards2.find((b) => b.url_path === url_path)?.title || "\xDCbersicht";
+      const title = boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht";
       for (const card2 of findVacuumCards(cfg)) out.push({ title, card: card2 });
     } catch {
     }
@@ -11017,7 +11017,7 @@ function cardElement(config) {
   cache.set(key, el);
   return el;
 }
-function vacuumPage(ctx) {
+function vacuumPage(ctx, cards) {
   const ids = vacuumIds(ctx.hass);
   const saved = ctx.settings.s.vacuumCard || null;
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
@@ -11043,7 +11043,7 @@ function vacuumPage(ctx) {
     ...groups.boxes,
     h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
   );
-  root.append(mapBox, info);
+  root.append(h("div", { class: "hp-vacpage-left" }, mapBox, cards || null), info);
   let card2 = null;
   const pick = async () => {
     mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
@@ -11130,11 +11130,6 @@ function findCards(config) {
   });
   return out;
 }
-function resolveLink(config, path, type) {
-  let node = config;
-  for (const k of path || []) node = node?.[k];
-  return node && node.type === type ? node : null;
-}
 function patch(ctx, key, change2) {
   const id = key.slice(CARD_PREFIX.length);
   ctx.settings.update((x) => {
@@ -11145,7 +11140,7 @@ function patch(ctx, key, change2) {
 function create(ctx, container, data) {
   const id = Math.random().toString(36).slice(2, 10);
   ctx.settings.update((x) => {
-    x.ownCards = { ...x.ownCards || {}, [id]: { style: "panel", css: "", span: 1, link: null, ...data } };
+    x.ownCards = { ...x.ownCards || {}, [id]: { style: "panel", css: "", span: 1, ...data } };
   });
   ctx.settings.add(container, CARD_PREFIX + id, []);
 }
@@ -11212,15 +11207,15 @@ async function newCard(ctx, container) {
   sheet.body.replaceChildren(picker);
 }
 async function fromDashboards(ctx, container) {
-  const sheet = openSheet(ctx, { title: "Aus meinen Dashboards", subtitle: "Kopieren oder verkn\xFCpfen", cls: "tall" });
+  const sheet = openSheet(ctx, { title: "Aus meinen Dashboards", subtitle: "Die Karte wird kopiert und geh\xF6rt dann dem Panel", cls: "tall" });
   sheet.body.append(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
-  let boards2 = [];
+  let boards = [];
   try {
-    boards2 = await ctx.hass.callWS({ type: "lovelace/dashboards/list" });
+    boards = await ctx.hass.callWS({ type: "lovelace/dashboards/list" });
   } catch {
   }
   const box = h("div", { class: "hp-owncards-pick" });
-  for (const url_path of [.../* @__PURE__ */ new Set([null, ...boards2.map((b) => b.url_path)])]) {
+  for (const url_path of [.../* @__PURE__ */ new Set([null, ...boards.map((b) => b.url_path)])]) {
     let found = [];
     try {
       found = findCards(await ctx.hass.callWS({ type: "lovelace/config", url_path }));
@@ -11228,19 +11223,17 @@ async function fromDashboards(ctx, container) {
       continue;
     }
     if (!found.length) continue;
-    box.append(h("div", { class: "hp-label" }, boards2.find((b) => b.url_path === url_path)?.title || "\xDCbersicht"));
-    for (const { card: card2, path } of found) {
+    box.append(h("div", { class: "hp-label" }, boards.find((b) => b.url_path === url_path)?.title || "\xDCbersicht"));
+    for (const { card: card2 } of found) {
       const name = [card2.type.replace("custom:", ""), card2.title || card2.name || card2.entity].filter(Boolean).join(" \xB7 ");
-      const add = (link) => {
-        create(ctx, container, { config: structuredClone(card2), link });
-        sheet.close();
-      };
       box.append(h(
         "div",
         { class: "hp-owncards-row" },
         h("span", {}, name),
-        h("button", { class: "hp-chip", onclick: () => add(null) }, "Kopieren"),
-        h("button", { class: "hp-chip", onclick: () => add({ url_path, path }) }, "Verkn\xFCpfen")
+        h("button", { class: "hp-chip", onclick: () => {
+          create(ctx, container, { config: structuredClone(card2) });
+          sheet.close();
+        } }, "Kopieren")
       ));
     }
   }
@@ -11271,20 +11264,9 @@ function cssSheet(ctx, key, data) {
   } }, icon("mdi:check"), "Speichern")));
 }
 var cache2 = /* @__PURE__ */ new Map();
-var boards = /* @__PURE__ */ new Map();
-async function configOf(hass, data) {
-  if (!data.link) return data.config;
-  const k = String(data.link.url_path);
-  let hit = boards.get(k);
-  if (!hit || Date.now() - hit.at > 5e3) {
-    hit = { at: Date.now(), p: hass.callWS({ type: "lovelace/config", url_path: data.link.url_path }).catch(() => null) };
-    boards.set(k, hit);
-  }
-  return resolveLink(await hit.p, data.link.path, data.config.type) || data.config;
-}
 async function element(hass, key, data) {
   await prepare(hass);
-  const config = await configOf(hass, data);
+  const config = data.config;
   const sig = JSON.stringify([config, data.css]);
   const hit = cache2.get(key);
   if (hit?.sig === sig) return hit.el;
@@ -11344,7 +11326,7 @@ function cardTile(ctx, key, { container }) {
       { class: "hp-owncard-edit" },
       b("mdi:pencil-outline", "Bearbeiten", async () => {
         await loadEditors(ctx.hass);
-        editSheet(ctx, { config: await configOf(ctx.hass, data), onSave: (config) => patch(ctx, key, { config, link: null }) });
+        editSheet(ctx, { config: data.config, onSave: (config) => patch(ctx, key, { config }) });
       }),
       b("mdi:arrow-expand-horizontal", "Breite", () => patch(ctx, key, { span: (data.span || 1) % 3 + 1 })),
       b(data.style === "orig" ? "mdi:palette-outline" : "mdi:palette", data.style === "orig" ? "Panel-Stil" : "Original", () => patch(ctx, key, { style: data.style === "orig" ? "panel" : "orig" })),
@@ -29022,6 +29004,7 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-embed { display: block; width: 100%; height: 100%; border: 0; border-radius: var(--hp-radius, 18px); background: transparent; }
 .hp-root .hp-embed-main.hp-embed-main { display: block !important; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden !important; padding-bottom: 88px !important; }
 .hp-vacpage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); gap: 14px; align-items: start; container-type: inline-size; }
+.hp-vacpage-left { display: grid; gap: 14px; min-width: 0; }
 .hp-vacpage-map { padding: 10px; min-height: 260px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
 .hp-vacpage-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; min-height: 30px; }
 .hp-vacpage-row > span { opacity: .75; }
@@ -32933,7 +32916,7 @@ var HausPanelElement = class extends HTMLElement {
       return { groups: [], top: energyView(this), title: t("tab_energy"), label: t("energy") };
     }
     if (tab === "vacuum") {
-      return { groups: [{ container: "vacuum", title: "", items: [], emptyText: " " }], top: vacuumPage(this), title: t("vacuum_tab"), label: "" };
+      return { groups: [], top: vacuumPage(this, groupsBox(this, [{ container: "vacuum", title: "", items: [], emptyText: " " }], "grid", {})), title: t("vacuum_tab"), label: "" };
     }
     if (tab === "security" && !this.editing) {
       const side = { ...SIDE_DEFAULTS, ...this.settings.s.side || {} };
