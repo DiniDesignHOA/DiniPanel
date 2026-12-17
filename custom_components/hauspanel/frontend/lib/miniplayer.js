@@ -29,6 +29,7 @@ export function miniPlayer(panel) {
     if (next === sig) return;
     sig = next;
     el.hidden = !i;
+    panel._rootEl?.classList.toggle("has-mini", !!i);
     if (!i) return;
     title.textContent = i.title;
     sub.textContent = i.sub;
