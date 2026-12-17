@@ -2267,6 +2267,7 @@ var init_i18n = __esm({
       bg_forest: "Forest",
       bg_ocean: "Deep sea",
       bg_graphite: "Charcoal",
+      bg_glass: "Blue glass",
       bg_daylight: "Daylight",
       corners: "Corners",
       corners_square: "Square",
@@ -3363,6 +3364,7 @@ var init_i18n = __esm({
       bg_forest: "Wald",
       bg_ocean: "Tiefsee",
       bg_graphite: "Kohle",
+      bg_glass: "Blaues Glas",
       bg_daylight: "Tag",
       corners: "Ecken",
       corners_square: "Eckig",
@@ -10253,7 +10255,8 @@ var LIGHT_BACKGROUNDS = {
   ember: "radial-gradient(120% 90% at 30% 20%, #fcf2ef, #eedcd6)",
   forest: "radial-gradient(120% 90% at 30% 20%, #f2f7f1, #dde8dd)",
   aurora: "radial-gradient(120% 90% at 30% 20%, #eef8f5, #dde4ef)",
-  graphite: "radial-gradient(120% 90% at 30% 20%, #f6f5f4, #e5e3e1)"
+  graphite: "radial-gradient(120% 90% at 30% 20%, #f6f5f4, #e5e3e1)",
+  glass: "radial-gradient(110% 90% at 70% 0%, #e4f0ff, #c4dbf8)"
 };
 var THEMES = ["dark", "light", "auto"];
 function isLight(theme, haDark) {
@@ -25566,6 +25569,7 @@ var ACCENTS = {
   pink: "#f06fa5",
   violet: "#a985f5",
   indigo: "#7f86f6",
+  ice: "#8fcbff",
   blue: "#4ea5f5",
   cyan: "#3cc7dd",
   teal: "#2fc4a2",
@@ -25581,6 +25585,7 @@ var BACKGROUNDS = {
   ember: { base: "radial-gradient(120% 90% at 30% 20%, #6a3a3a 0%, #4c2a2c 45%, #2c1819 100%)", glow: "radial-gradient(70% 60% at 30% 30%, rgba(255,170,120,.24), transparent 70%)", veil: "rgba(26,12,12,.5)", veilSoft: "rgba(36,18,18,.35)", sheet: "#271a1a", bar: "rgba(92,52,52,.55)", barSolid: "rgba(48,26,27,.78)", barShadow: "rgba(26,8,8,.35)", dock: "rgba(62,34,35,.72)" },
   forest: { base: "radial-gradient(120% 90% at 30% 20%, #3b5a44 0%, #2a4232 45%, #18261d 100%)", glow: "radial-gradient(70% 60% at 30% 30%, rgba(200,240,170,.16), transparent 70%)", veil: "rgba(10,22,14,.5)", veilSoft: "rgba(16,30,20,.35)", sheet: "#1a241c", bar: "rgba(52,80,60,.55)", barSolid: "rgba(26,40,30,.78)", barShadow: "rgba(8,20,12,.35)", dock: "rgba(32,52,38,.72)" },
   aurora: { base: "radial-gradient(120% 90% at 30% 20%, #2f5c5a 0%, #2b3d55 50%, #1e1c33 100%)", glow: "radial-gradient(70% 60% at 25% 25%, rgba(120,255,210,.18), transparent 70%), radial-gradient(60% 50% at 85% 85%, rgba(190,130,255,.16), transparent 70%)", veil: "rgba(10,20,26,.5)", veilSoft: "rgba(16,28,34,.35)", sheet: "#1c222b", bar: "rgba(42,78,82,.55)", barSolid: "rgba(24,34,48,.78)", barShadow: "rgba(8,16,22,.35)", dock: "rgba(28,46,56,.72)" },
+  glass: { base: "radial-gradient(100% 80% at 78% 0%, #3f8cff 0%, transparent 62%), radial-gradient(90% 80% at 0% 100%, #1d55d6 0%, transparent 62%), linear-gradient(160deg, #123b92, #081a45)", glow: "radial-gradient(60% 50% at 30% 28%, rgba(170,215,255,.28), transparent 70%)", veil: "rgba(4,12,38,.55)", veilSoft: "rgba(6,18,52,.4)", sheet: "#0f1d3d", bar: "rgba(90,150,235,.32)", barSolid: "rgba(14,34,84,.8)", barShadow: "rgba(2,8,30,.4)", dock: "rgba(40,86,170,.5)" },
   graphite: { base: "radial-gradient(120% 90% at 30% 20%, #3c3a3e 0%, #2a292c 50%, #19181a 100%)", glow: "radial-gradient(70% 60% at 30% 30%, rgba(255,255,255,.08), transparent 70%)", veil: "rgba(14,14,15,.5)", veilSoft: "rgba(20,20,22,.35)", sheet: "#1d1c1e", bar: "rgba(58,56,60,.55)", barSolid: "rgba(30,29,32,.78)", barShadow: "rgba(10,10,12,.35)", dock: "rgba(40,39,42,.72)" }
 };
 async function getDefaultPanel(hass, scope) {
@@ -28495,6 +28500,9 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 /* ---------- cards and tiles ---------- */
 .hp-tile, .hp-card { position: relative; border-radius: var(--hp-radius); background: var(--hp-glass); border: 1px solid var(--hp-border); color: var(--hp-text); padding: 14px 14px 13px; min-width: 0;
   transition: background .3s, color .3s, border-color .3s, transform .12s; }
+/* Blue glass: shiny, see-through panes with a light edge. */
+.hp-root[data-bg="glass"][data-theme="dark"] :is(.hp-tile:not(.on), .hp-card:not(.lit), .hp-side-panel, .hp-list-card) { background: linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,.07)); border-color: rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 12px 32px rgba(2,9,32,.35); }
+.hp-root[data-bg="glass"][data-theme="dark"] .hp-dock-tabs { border-color: rgba(255,255,255,.3); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 12px 32px rgba(2,9,32,.4); }
 [data-glass="1"] .hp-tile, [data-glass="1"] .hp-card, [data-glass="1"] .hp-list-card, [data-glass="1"] .hp-side-panel { backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); }
 [data-frame="0"] .hp-tile, [data-frame="0"] .hp-card { border-color: transparent; }
 .hp-tile { display: flex; flex-direction: column; overflow: hidden; cursor: pointer; touch-action: manipulation; }
@@ -33110,6 +33118,7 @@ var HausPanelElement = class extends HTMLElement {
     r.setProperty("--hp-bar-dock", bg.dock || BACKGROUNDS.slate.dock);
     this._rootEl.dataset.frame = look.frame === false ? "0" : "1";
     this._rootEl.dataset.glass = look.glass === false ? "0" : "1";
+    this._rootEl.dataset.bg = look.background || "";
   }
   /** The background glows the more lights are on (when that option is on). */
   _updateGlow() {

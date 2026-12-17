@@ -551,6 +551,7 @@ tap_on_short: "Cambia", tap_off_short: "Abre", now_tap_switches: "ahora un toque
   bg_forest: "Bosque",
   bg_ocean: "Mar profundo",
   bg_graphite: "Carbón",
+  bg_glass: "Cristal azul",
   bg_daylight: "Luz del día",
   corners: "Esquinas",
   corners_square: "Cuadradas",

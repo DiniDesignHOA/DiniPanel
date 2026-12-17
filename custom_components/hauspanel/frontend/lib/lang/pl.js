@@ -551,6 +551,7 @@ tap_on_short: "Przełącza", tap_off_short: "Otwiera", now_tap_switches: "dotkni
   bg_forest: "Las",
   bg_ocean: "Głębia morska",
   bg_graphite: "Węgiel",
+  bg_glass: "Niebieskie szkło",
   bg_daylight: "Światło dzienne",
   corners: "Rogi",
   corners_square: "Kwadratowe",

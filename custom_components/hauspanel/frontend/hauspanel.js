@@ -934,6 +934,7 @@ class HausPanelElement extends HTMLElement {
     r.setProperty("--hp-bar-dock", bg.dock || BACKGROUNDS.slate.dock);
     this._rootEl.dataset.frame = look.frame === false ? "0" : "1";
     this._rootEl.dataset.glass = look.glass === false ? "0" : "1";
+    this._rootEl.dataset.bg = look.background || "";
   }
 
   /** The background glows the more lights are on (when that option is on). */

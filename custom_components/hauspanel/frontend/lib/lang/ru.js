@@ -650,6 +650,7 @@ tap_on_short: "Переключает", tap_off_short: "Открывает", now
   bg_forest: "Лес",
   bg_ocean: "Морская глубина",
   bg_graphite: "Графит",
+  bg_glass: "Синее стекло",
   bg_daylight: "Дневной свет",
   corners: "Углы",
   corners_square: "Прямые",

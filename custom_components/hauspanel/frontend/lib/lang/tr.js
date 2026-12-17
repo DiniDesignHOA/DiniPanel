@@ -645,6 +645,7 @@ tap_on_short: "Değiştirir", tap_off_short: "Açar", now_tap_switches: "artık 
   bg_forest: "Orman",
   bg_ocean: "Derin deniz",
   bg_graphite: "Kurşun",
+  bg_glass: "Mavi cam",
   bg_daylight: "Gün ışığı",
   corners: "Köşeler",
   corners_square: "Keskin",
