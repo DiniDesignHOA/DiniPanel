@@ -25981,7 +25981,11 @@ var PAGE_ICONS = [
   "mdi:water-outline",
   "mdi:mailbox-outline",
   "mdi:printer-3d",
-  "mdi:wrench-outline"
+  "mdi:wrench-outline",
+  // DiniPanel: the calendar symbols of the Planner tab, so an own page can look the same.
+  "mdi:calendar-month-outline",
+  "mdi:calendar-outline",
+  "mdi:calendar-clock-outline"
 ];
 function nextPageIcon(pages) {
   return PAGE_ICONS.find((ic) => !pages.some((p) => p.icon === ic)) || PAGE_ICONS[pages.length % PAGE_ICONS.length];
