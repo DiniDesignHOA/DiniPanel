@@ -7067,7 +7067,9 @@ function spaceToDock(scroller, el) {
   scroller.classList.toggle("hp-fitted", scroller.classList.contains("hp-side-main"));
   const H = spaceFor(scroller, el);
   const dock = scroller.getRootNode().querySelector?.(".hp-dock");
-  const dockTop = dock?.getClientRects().length ? dock.getBoundingClientRect().top : Infinity;
+  const root = scroller.getRootNode();
+  const top = (b) => b?.getClientRects().length ? b.getBoundingClientRect().top : Infinity;
+  const dockTop = Math.min(top(dock), top(root.querySelector?.(".hp-mini:not([hidden])")));
   return Math.min(H, dockTop - 12 - el.getBoundingClientRect().top);
 }
 function fitCamWall(scroller, wall) {
@@ -28678,7 +28680,9 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-browse-pin { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
 .hp-browse-pin.on { color: #ffd54a; }
 .hp-mini { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 14px; border-radius: 22px; background: var(--hp-glass); border: 1px solid var(--hp-border); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); max-width: min(460px, calc(100% - 300px)); }
-.hp-root.has-mini .hp-layout { padding-bottom: 175px; }
+.hp-root.has-mini:not(.layout-sidebar) .hp-layout { padding-bottom: 175px; }
+/* Sidebar layout: only a page that scrolls keeps room for the strip. A fitted page is fitted above it (fit.js), and the page never gets a cut-off edge. */
+.hp-root.has-mini.layout-sidebar:not(.no-dock) .hp-side-main:not(.hp-fitted) { padding-bottom: 160px !important; }
 .hp-mini[hidden] { display: none; }
 .hp-mini-info { min-width: 0; flex: 1; cursor: pointer; }
 .hp-mini-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -30544,6 +30548,13 @@ ha-icon.hp-rc-touch-ic { --mdc-icon-size: 40px; opacity: .3; pointer-events: non
 .side-full .hp-side-main > .hp-side-title, .side-full .hp-rooms-title, .side-full .hp-page-head { display: none !important; }
 .side-full .hp-rooms-top.side { justify-content: flex-end; }
 .side-full.layout-sidebar .hp-dock { left: calc(50% + var(--hp-side-right, 328px) / 2); max-width: calc(100% - var(--hp-side-right, 328px) - 60px); }
+/* The now-playing strip sits over the bar, on the same middle. */
+.side-full.layout-sidebar .hp-mini { left: calc(50% + var(--hp-side-right, 328px) / 2); max-width: min(460px, calc(100% - var(--hp-side-right, 328px) - 60px)); }
+/* A wide screen has room for the bar in the middle of the whole panel, not just of the part beside the sidebar. */
+@media (min-width: 1800px) {
+  .side-full.layout-sidebar .hp-dock, .side-full.layout-sidebar .hp-mini { left: 50%; }
+  .side-full.layout-sidebar .hp-dock { max-width: calc(100% - 2 * var(--hp-side-right, 328px) - 60px); }
+}
 .layout-sidebar .hp-side-main > .hp-scenes-block { margin-right: 0 !important; }
 .layout-sidebar .hp-side-main > .hp-scenes-block .hp-label { display: flex !important; }
 .hp-page-nav { display: flex; flex-direction: column; gap: 2px; }

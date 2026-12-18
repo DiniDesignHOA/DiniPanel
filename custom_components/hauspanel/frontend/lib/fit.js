@@ -203,7 +203,10 @@ function spaceToDock(scroller, el) {
   scroller.classList.toggle("hp-fitted", scroller.classList.contains("hp-side-main"));
   const H = spaceFor(scroller, el);
   const dock = scroller.getRootNode().querySelector?.(".hp-dock");
-  const dockTop = dock?.getClientRects().length ? dock.getBoundingClientRect().top : Infinity;
+  const root = scroller.getRootNode();
+  const top = (b) => (b?.getClientRects().length ? b.getBoundingClientRect().top : Infinity);
+  // The now-playing strip sits over the bar: the page ends above it.
+  const dockTop = Math.min(top(dock), top(root.querySelector?.(".hp-mini:not([hidden])")));
   return Math.min(H, dockTop - 12 - el.getBoundingClientRect().top);
 }
 
