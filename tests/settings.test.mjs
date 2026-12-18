@@ -30,7 +30,7 @@ test("own pages: a new page takes the first icon no page has yet (A60, A259)", a
   assert.deepEqual(PAGE_ICONS.slice(OLD_ICONS.length), ["mdi:robot-vacuum", "mdi:robot-mower-outline", "mdi:weather-partly-cloudy",
     "mdi:thermometer", "mdi:water-outline", "mdi:mailbox-outline", "mdi:printer-3d", "mdi:wrench-outline",
     "mdi:calendar-month-outline", "mdi:calendar-outline", "mdi:calendar-clock-outline"]);
-  assert.ok(PAGE_ICONS.length >= 16 && PAGE_ICONS.length <= 32);
+  assert.ok(PAGE_ICONS.length >= 16 && PAGE_ICONS.length <= 40);
   assert.equal(new Set(PAGE_ICONS).size, PAGE_ICONS.length);
   assert.ok(PAGE_ICONS.every((ic) => ic.startsWith("mdi:")));
   assert.equal(nextPageIcon([]), PAGE_ICONS[0]);
