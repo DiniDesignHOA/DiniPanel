@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.45.0 (DiniPanel)
+
+- **Own pages**: the calendar symbols (the one of the Planner tab among them) can now be picked as a page symbol.
+
 ## 1.44.0 (DiniPanel)
 
 - **Bottom bar and now-playing strip**: on a wide screen both sit in the middle of the panel, on a tablet on the same line in the middle of the page beside the sidebar. Before, the strip and the bar were off to either side of each other.

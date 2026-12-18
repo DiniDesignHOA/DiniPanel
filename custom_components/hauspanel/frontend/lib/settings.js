@@ -236,7 +236,9 @@ export const PAGE_ICONS = ["mdi:star-outline", "mdi:sofa-outline", "mdi:baby-fac
   "mdi:television", "mdi:music", "mdi:chart-line", "mdi:tools",
   // #162: appended, so the first one a page gets stays the same for pages made before.
   "mdi:robot-vacuum", "mdi:robot-mower-outline", "mdi:weather-partly-cloudy", "mdi:thermometer", "mdi:water-outline",
-  "mdi:mailbox-outline", "mdi:printer-3d", "mdi:wrench-outline"];
+  "mdi:mailbox-outline", "mdi:printer-3d", "mdi:wrench-outline",
+  // DiniPanel: the calendar symbols of the Planner tab, so an own page can look the same.
+  "mdi:calendar-month-outline", "mdi:calendar-outline", "mdi:calendar-clock-outline"];
 
 export function nextPageIcon(pages) {
   return PAGE_ICONS.find((ic) => !pages.some((p) => p.icon === ic)) || PAGE_ICONS[pages.length % PAGE_ICONS.length];
