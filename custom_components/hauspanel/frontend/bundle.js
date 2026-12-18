@@ -11326,6 +11326,12 @@ function vacuumPage(ctx, cards) {
 var CARD_PREFIX = "crd:";
 var isCardKey = (k) => typeof k === "string" && k.startsWith(CARD_PREFIX);
 var cardOf = (s, key) => isCardKey(key) ? s?.ownCards?.[key.slice(CARD_PREFIX.length)] || null : null;
+function cardSize(data, cols = 3) {
+  const w = Number.isFinite(data?.width) ? data.width : data?.span === 3 ? 0 : data?.span || 1;
+  const height = Number.isFinite(data?.height) && data.height > 0 ? Math.round(data.height) : 0;
+  const c = Math.max(1, cols);
+  return { gridColumn: w <= 0 || w >= c ? "1 / -1" : `span ${w}`, height };
+}
 var CONTAINERS = /* @__PURE__ */ new Set(["grid", "horizontal-stack", "vertical-stack"]);
 function findCards(config) {
   const out = [];
@@ -11473,6 +11479,42 @@ function cssSheet(ctx, key, data) {
     sheet.close();
   } }, icon("mdi:check"), "Speichern")));
 }
+function sizeSheet(ctx, key, slot, body, getEl) {
+  const data = cardOf(ctx.settings.s, key) || {};
+  const cur = cardSize(data, 99);
+  const sheet = openSheet(ctx, { title: "Gr\xF6\xDFe", subtitle: "Gilt nur f\xFCr diese Karte" });
+  let width = Number.isFinite(data.width) ? data.width : data.span === 3 ? 0 : data.span || 1;
+  let height = cur.height;
+  const label = (v) => v ? `${v} px` : "Automatisch";
+  const hv = h("b", {}, label(height));
+  const slider2 = h("input", { type: "range", min: "0", max: "1400", step: "10", value: String(height), class: "hp-slider", style: "width:100%" });
+  slider2.addEventListener("input", () => {
+    height = Number(slider2.value);
+    hv.textContent = label(height);
+    applyHeight(getEl(), body, height);
+  });
+  slider2.addEventListener("change", () => patch(ctx, key, { height }));
+  const chips = h("div", { class: "hp-owncards-widths" });
+  const draw = () => chips.replaceChildren(...[[1, "1 Spalte"], [2, "2 Spalten"], [3, "3 Spalten"], [4, "4 Spalten"], [0, "Ganze Zeile"]].map(([v, l]) => h("button", { class: `hp-chip${width === v ? " lit" : ""}`, onclick: () => {
+    width = v;
+    patch(ctx, key, { width: v });
+    draw();
+  } }, l)));
+  draw();
+  sheet.body.append(
+    h("div", { class: "hp-label" }, "Breite"),
+    chips,
+    h("div", { class: "hp-label" }, "H\xF6he ", hv),
+    slider2,
+    h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => {
+      height = 0;
+      slider2.value = "0";
+      hv.textContent = label(0);
+      applyHeight(getEl(), body, 0);
+      patch(ctx, key, { height: 0 });
+    } }, icon("mdi:restore"), "H\xF6he automatisch"))
+  );
+}
 var cache2 = /* @__PURE__ */ new Map();
 async function element(hass, key, data) {
   await prepare(hass);
@@ -11497,11 +11539,31 @@ function applyCss(el, css, tries = 20) {
   st.textContent = css;
   root.append(st);
 }
-function fitRows(slot, body) {
+function applyHeight(el, body, height, tries = 20) {
+  body.style.height = height ? `${height}px` : "";
+  body.classList.toggle("sized", !!height);
+  if (!el) return;
+  const root = el.shadowRoot;
+  if (!root) {
+    if (tries) setTimeout(() => applyHeight(el, body, height, tries - 1), 150);
+    return;
+  }
+  let st = root.querySelector("style[data-dinipanel-size]");
+  if (!height) return st?.remove();
+  if (!st) {
+    st = document.createElement("style");
+    st.dataset.dinipanelSize = "";
+    root.append(st);
+  }
+  st.textContent = ":host { display: block; height: 100%; } ha-card { height: 100%; box-sizing: border-box; }";
+}
+function fitRows(slot, body, getData) {
   const ro = new ResizeObserver(() => {
     const grid = slot.parentElement;
     if (!grid) return;
     const cs = getComputedStyle(grid);
+    const cols = cs.gridTemplateColumns.split(" ").filter(Boolean).length || 3;
+    slot.style.gridColumn = cardSize(getData(), cols).gridColumn;
     const row3 = parseFloat(cs.gridAutoRows);
     const gap = parseFloat(cs.rowGap) || 0;
     const tall = body.offsetHeight + (slot.querySelector(".hp-owncard-edit")?.offsetHeight || 0);
@@ -11519,8 +11581,11 @@ function cardTile(ctx, key, { container }) {
     el.hass = ctx.hass;
     body.replaceChildren(el);
     applyCss(el, data.css);
+    if (cardSize(data).height) applyHeight(el, body, cardSize(data).height);
   }, (e) => body.replaceChildren(h("div", { class: "hp-card hp-owncard-error" }, `Karte l\xE4sst sich nicht laden: ${e.message || e}`)));
-  fitRows(slot, body);
+  fitRows(slot, body, () => cardOf(ctx.settings.s, key) || data);
+  const size = cardSize(data);
+  if (size.height) applyHeight(null, body, size.height);
   if (ctx.editing) {
     const b = (ic, label, fn) => {
       const x = h("button", { class: "hp-round", "aria-label": label, title: label }, icon(ic));
@@ -11538,7 +11603,7 @@ function cardTile(ctx, key, { container }) {
         await loadEditors(ctx.hass);
         editSheet(ctx, { config: data.config, onSave: (config) => patch(ctx, key, { config }) });
       }),
-      b("mdi:arrow-expand-horizontal", "Breite", () => patch(ctx, key, { span: (data.span || 1) % 3 + 1 })),
+      b("mdi:resize", "Gr\xF6\xDFe", () => sizeSheet(ctx, key, slot, body, () => el)),
       b(data.style === "orig" ? "mdi:palette-outline" : "mdi:palette", data.style === "orig" ? "Panel-Stil" : "Original", () => patch(ctx, key, { style: data.style === "orig" ? "panel" : "orig" })),
       b("mdi:code-tags", "Eigenes CSS", () => cssSheet(ctx, key, data)),
       b("mdi:minus", "Entfernen", () => ctx.hideItem(container, key))
@@ -29336,6 +29401,10 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-root[data-theme="dark"] .hp-owncard:not(.orig) { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
 .hp-owncard-edit { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
 .hp-owncard-error { padding: 16px; }
+.hp-owncard-body.sized { overflow: hidden; }
+.hp-owncard-body.sized > * { display: block; height: 100%; }
+.hp-owncards-widths { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.hp-owncards-widths .hp-chip.lit { background: color-mix(in srgb, var(--hp-accent, #7fc8f8) 28%, transparent); border-color: color-mix(in srgb, var(--hp-accent, #7fc8f8) 50%, transparent); }
 .hp-owncard-css { width: 100%; box-sizing: border-box; font-family: monospace; }
 .hp-owncards-pick { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .hp-owncards-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

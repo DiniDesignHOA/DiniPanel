@@ -9,6 +9,18 @@ export const CARD_PREFIX = "crd:";
 export const isCardKey = (k) => typeof k === "string" && k.startsWith(CARD_PREFIX);
 export const cardOf = (s, key) => (isCardKey(key) ? s?.ownCards?.[key.slice(CARD_PREFIX.length)] || null : null);
 
+/**
+ * How big a card is meant to be. `width`: columns (1..6), 0 for the whole row; without it the old `span` counts
+ * (1, 2, or 3 = whole row). `height`: pixels, 0 or nothing for "as tall as the card is". `cols` is how many
+ * columns the grid has right now: a card is never wider than that.
+ */
+export function cardSize(data, cols = 3) {
+  const w = Number.isFinite(data?.width) ? data.width : data?.span === 3 ? 0 : data?.span || 1;
+  const height = Number.isFinite(data?.height) && data.height > 0 ? Math.round(data.height) : 0;
+  const c = Math.max(1, cols);
+  return { gridColumn: w <= 0 || w >= c ? "1 / -1" : `span ${w}`, height };
+}
+
 const CONTAINERS = new Set(["grid", "horizontal-stack", "vertical-stack"]);
 /** The cards of a dashboard config one by one, each with its path in the config; stacks also give their children. */
 export function findCards(config) {
@@ -129,6 +141,27 @@ function cssSheet(ctx, key, data) {
   sheet.body.append(area, h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => { patch(ctx, key, { css: area.value }); sheet.close(); } }, icon("mdi:check"), "Speichern")));
 }
 
+/** Width in columns and height in pixels of one card; the card follows while the slider moves. */
+function sizeSheet(ctx, key, slot, body, getEl) {
+  const data = cardOf(ctx.settings.s, key) || {};
+  const cur = cardSize(data, 99);
+  const sheet = openSheet(ctx, { title: "Größe", subtitle: "Gilt nur für diese Karte" });
+  let width = Number.isFinite(data.width) ? data.width : data.span === 3 ? 0 : data.span || 1;
+  let height = cur.height;
+  const label = (v) => (v ? `${v} px` : "Automatisch");
+  const hv = h("b", {}, label(height));
+  const slider = h("input", { type: "range", min: "0", max: "1400", step: "10", value: String(height), class: "hp-slider", style: "width:100%" });
+  slider.addEventListener("input", () => { height = Number(slider.value); hv.textContent = label(height); applyHeight(getEl(), body, height); });
+  slider.addEventListener("change", () => patch(ctx, key, { height }));
+  const chips = h("div", { class: "hp-owncards-widths" });
+  const draw = () => chips.replaceChildren(...[[1, "1 Spalte"], [2, "2 Spalten"], [3, "3 Spalten"], [4, "4 Spalten"], [0, "Ganze Zeile"]].map(([v, l]) =>
+    h("button", { class: `hp-chip${width === v ? " lit" : ""}`, onclick: () => { width = v; patch(ctx, key, { width: v }); draw(); } }, l)));
+  draw();
+  sheet.body.append(h("div", { class: "hp-label" }, "Breite"), chips,
+    h("div", { class: "hp-label" }, "Höhe ", hv), slider,
+    h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => { height = 0; slider.value = "0"; hv.textContent = label(0); applyHeight(getEl(), body, 0); patch(ctx, key, { height: 0 }); } }, icon("mdi:restore"), "Höhe automatisch")));
+}
+
 const cache = new Map();
 async function element(hass, key, data) {
   await prepare(hass);
@@ -152,12 +185,27 @@ function applyCss(el, css, tries = 20) {
   root.append(st);
 }
 
+/** A fixed height: the card element fills it, and so does the card inside. */
+function applyHeight(el, body, height, tries = 20) {
+  body.style.height = height ? `${height}px` : "";
+  body.classList.toggle("sized", !!height);
+  if (!el) return;
+  const root = el.shadowRoot;
+  if (!root) { if (tries) setTimeout(() => applyHeight(el, body, height, tries - 1), 150); return; }
+  let st = root.querySelector("style[data-dinipanel-size]");
+  if (!height) return st?.remove();
+  if (!st) { st = document.createElement("style"); st.dataset.dinipanelSize = ""; root.append(st); }
+  st.textContent = ":host { display: block; height: 100%; } ha-card { height: 100%; box-sizing: border-box; }";
+}
+
 /** A card is as tall as it is: in a grid with fixed rows it takes as many rows as it needs. */
-function fitRows(slot, body) {
+function fitRows(slot, body, getData) {
   const ro = new ResizeObserver(() => {
     const grid = slot.parentElement;
     if (!grid) return;
     const cs = getComputedStyle(grid);
+    const cols = cs.gridTemplateColumns.split(" ").filter(Boolean).length || 3;
+    slot.style.gridColumn = cardSize(getData(), cols).gridColumn;
     const row = parseFloat(cs.gridAutoRows);
     const gap = parseFloat(cs.rowGap) || 0;
     const tall = body.offsetHeight + (slot.querySelector(".hp-owncard-edit")?.offsetHeight || 0);
@@ -176,8 +224,11 @@ export function cardTile(ctx, key, { container }) {
     el.hass = ctx.hass;
     body.replaceChildren(el);
     applyCss(el, data.css);
+    if (cardSize(data).height) applyHeight(el, body, cardSize(data).height);
   }, (e) => body.replaceChildren(h("div", { class: "hp-card hp-owncard-error" }, `Karte lässt sich nicht laden: ${e.message || e}`)));
-  fitRows(slot, body);
+  fitRows(slot, body, () => cardOf(ctx.settings.s, key) || data);
+  const size = cardSize(data);
+  if (size.height) applyHeight(null, body, size.height);
   if (ctx.editing) {
     const b = (ic, label, fn) => {
       const x = h("button", { class: "hp-round", "aria-label": label, title: label }, icon(ic));
@@ -190,7 +241,7 @@ export function cardTile(ctx, key, { container }) {
         await loadEditors(ctx.hass);
         editSheet(ctx, { config: data.config, onSave: (config) => patch(ctx, key, { config }) });
       }),
-      b("mdi:arrow-expand-horizontal", "Breite", () => patch(ctx, key, { span: ((data.span || 1) % 3) + 1 })),
+      b("mdi:resize", "Größe", () => sizeSheet(ctx, key, slot, body, () => el)),
       b(data.style === "orig" ? "mdi:palette-outline" : "mdi:palette", data.style === "orig" ? "Panel-Stil" : "Original", () => patch(ctx, key, { style: data.style === "orig" ? "panel" : "orig" })),
       b("mdi:code-tags", "Eigenes CSS", () => cssSheet(ctx, key, data)),
       b("mdi:minus", "Entfernen", () => ctx.hideItem(container, key))));

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.46.0 (DiniPanel)
+
+- **Own cards**: a size dialog (edit mode, the resize button on a card) replaces the width button. Width in 1 to 4 columns or the whole row, height free with a slider (or automatic). Cards made before keep their width.
+
 ## 1.45.0 (DiniPanel)
 
 - **Own pages**: the calendar symbols (the one of the Planner tab among them) can now be picked as a page symbol.

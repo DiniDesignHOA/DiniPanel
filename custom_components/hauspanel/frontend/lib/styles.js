@@ -780,6 +780,10 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-root[data-theme="dark"] .hp-owncard:not(.orig) { --ha-card-background: rgba(255,255,255,.07); --card-background-color: #2a2527; --primary-text-color: #f4f0ee; --secondary-text-color: rgba(244,240,238,.68); --divider-color: rgba(255,255,255,.12); --ha-card-border-color: rgba(255,255,255,.12); --state-icon-color: #f4f0ee; color: #f4f0ee; }
 .hp-owncard-edit { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding-top: 8px; }
 .hp-owncard-error { padding: 16px; }
+.hp-owncard-body.sized { overflow: hidden; }
+.hp-owncard-body.sized > * { display: block; height: 100%; }
+.hp-owncards-widths { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.hp-owncards-widths .hp-chip.lit { background: color-mix(in srgb, var(--hp-accent, #7fc8f8) 28%, transparent); border-color: color-mix(in srgb, var(--hp-accent, #7fc8f8) 50%, transparent); }
 .hp-owncard-css { width: 100%; box-sizing: border-box; font-family: monospace; }
 .hp-owncards-pick { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .hp-owncards-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
