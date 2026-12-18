@@ -111,6 +111,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-clim-target { stroke: currentColor; opacity: .35; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .hp-clim-chart span:not(.hp-muted) { position: absolute; font-size: 10.5px; opacity: .5; }
 .hp-clim-max { right: 2px; top: 0; } .hp-clim-min { right: 2px; bottom: 12px; } .hp-clim-from { left: 2px; bottom: -2px; } .hp-clim-to { right: 2px; bottom: -2px; }
+.hp-clim-card { cursor: pointer; }
+.hp-clim-pop-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
+.hp-clim-pop-tabs .hp-btn.lit { background: color-mix(in srgb, #7fc8f8 24%, transparent); border-color: color-mix(in srgb, #7fc8f8 45%, transparent); }
+.hp-clim-pop-list { display: grid; gap: 4px; }
+.hp-clim-pop-item .hp-app-chart { margin-top: 8px; }
+.hp-clim-pop-head { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.hp-clim-pop-head span { margin-right: auto; opacity: .85; }
+.hp-clim-pop-head b { font-size: 18px; font-weight: 600; }
+.hp-clim-pop-head ha-icon { --mdc-icon-size: 18px; opacity: .7; }
+.hp-pk-chart .line.hum { stroke: #7fc8f8; }
+.hp-pk-chart .area.hum { fill: color-mix(in srgb, #7fc8f8 18%, transparent); }
 .hp-clim-card.heating { box-shadow: inset 0 0 0 1px rgba(255,152,0,.45); }
 .hp-music-pins[hidden] { display: none; }
 .hp-browse-item { position: relative; }

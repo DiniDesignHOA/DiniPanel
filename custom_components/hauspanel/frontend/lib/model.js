@@ -152,7 +152,7 @@ export function isHelperGroup(hass, entityId, reg) {
 }
 
 /** Sensors that measure a thing, not the air of the room: pool, oven, heating water, printer, fridge, tank. */
-const NOT_AIR = /pool|wasser|water|vorlauf|r(ü|u|ue)cklauf|flow|return|speicher|kessel|boiler|misch|tank|zisterne|cistern|level|kondens|garraum|oven|ofen|dampf|steam|druck|d(ü|u|ue)se|nozzle|bett|bed_temp|cpu|chip|board|akku|batter|k(ü|u|ue)hl|gefrier|fridge|freezer|sauna|grill|soil|boden|ziel|target|soll|setpoint|regulated|\bema\b/i;
+export const NOT_AIR = /pool|wasser|water|vorlauf|r(ü|u|ue)cklauf|flow|return|speicher|kessel|boiler|misch|tank|zisterne|cistern|level|kondens|garraum|oven|ofen|dampf|steam|druck|d(ü|u|ue)se|nozzle|bett|bed_temp|cpu|chip|board|akku|batter|k(ü|u|ue)hl|gefrier|fridge|freezer|sauna|grill|soil|boden|ziel|target|soll|setpoint|regulated|\bema\b/i;
 export const OUTSIDE = /au(ß|ss)en|outdoor|outside|exterior/i;
 // A winter garden is indoors, so it is taken out of the name before the test.
 // Not a lookbehind: Safari parses those only from 16.4, and an iPad left on iPadOS 15
