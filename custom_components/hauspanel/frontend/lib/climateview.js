@@ -1,7 +1,7 @@
 // DiniPanel: the climate page as a wall of rooms, each with its temperature curve of the last 24 hours.
 import { h, icon } from "./util.js";
 import { domainOf } from "./util.js";
-import { NOT_AIR } from "./model.js";
+import { NOT_AIR, weatherPlatforms } from "./model.js";
 import { openSheet } from "./dialogs.js";
 import { historyChart } from "./popkit.js";
 
@@ -55,6 +55,7 @@ const num = (st) => { const v = Number(st?.state); return Number.isFinite(v) ? v
 export function roomSensors(a, hass) {
   const ids = [...new Set([a.temperature, a.humidity, ...(a.sensors || []), ...(a.all || [])].filter(Boolean))];
   const out = [];
+  const outdoor = weatherPlatforms(hass);
   for (const id of ids) {
     const st = hass.states[id];
     if (!st || domainOf(id) !== "sensor" || !Number.isFinite(Number(st.state))) continue;
@@ -62,7 +63,7 @@ export function roomSensors(a, hass) {
     if (dc !== "temperature" && dc !== "humidity") continue;
     const picked = id === a.temperature || id === a.humidity;
     const reg = hass.entities?.[id];
-    if (!picked && (reg?.platform === "versatile_thermostat" || NOT_AIR.test(`${st.attributes?.friendly_name || ""} ${id}`))) continue;
+    if (!picked && (reg?.platform === "versatile_thermostat" || outdoor.has(reg?.platform) || NOT_AIR.test(`${st.attributes?.friendly_name || ""} ${id}`))) continue;
     out.push({ id, kind: dc, value: Number(st.state), unit: st.attributes?.unit_of_measurement || (dc === "humidity" ? "%" : "°C"), name: st.attributes?.friendly_name || id });
   }
   return out.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "temperature" ? -1 : 1));

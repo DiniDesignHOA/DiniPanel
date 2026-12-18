@@ -3803,6 +3803,11 @@ function isHelperGroup(hass, entityId, reg) {
   }
   return false;
 }
+function weatherPlatforms(hass) {
+  const out = /* @__PURE__ */ new Set();
+  for (const [id, reg] of Object.entries(hass.entities || {})) if (id.startsWith("weather.") && reg?.platform) out.add(reg.platform);
+  return out;
+}
 function meterDevices(hass) {
   const out = /* @__PURE__ */ new Set();
   for (const e of Object.values(hass.entities || {})) {
@@ -3970,14 +3975,16 @@ function buildModel(hass, hide) {
     } else if (domain === "sensor" || domain === "binary_sensor") {
       area.sensors.push(entityId);
       const dc = st.attributes.device_class;
-      if (dc === "temperature" && reg?.platform !== "versatile_thermostat") (area._temps ||= []).push(entityId);
-      if (dc === "humidity" && !area.humidity) area.humidity = entityId;
+      const outside = !!reg?.platform && outdoor.has(reg.platform);
+      if (dc === "temperature" && reg?.platform !== "versatile_thermostat" && !outside) (area._temps ||= []).push(entityId);
+      if (dc === "humidity" && !area.humidity && !outside) area.humidity = entityId;
       if (!reg?.entity_category) {
         if (dc === "carbon_dioxide" && !area.co2) area.co2 = entityId;
         if (dc === "pm25" && !area.pm25) area.pm25 = entityId;
       }
     }
   };
+  const outdoor = weatherPlatforms(hass);
   for (const [id, reg] of Object.entries(hass.entities || {})) consider(id, reg);
   for (const id of Object.keys(hass.states)) {
     const d = domainOf(id);
@@ -32767,6 +32774,7 @@ var num5 = (st) => {
 function roomSensors(a, hass) {
   const ids = [...new Set([a.temperature, a.humidity, ...a.sensors || [], ...a.all || []].filter(Boolean))];
   const out = [];
+  const outdoor = weatherPlatforms(hass);
   for (const id of ids) {
     const st = hass.states[id];
     if (!st || domainOf(id) !== "sensor" || !Number.isFinite(Number(st.state))) continue;
@@ -32774,7 +32782,7 @@ function roomSensors(a, hass) {
     if (dc !== "temperature" && dc !== "humidity") continue;
     const picked2 = id === a.temperature || id === a.humidity;
     const reg = hass.entities?.[id];
-    if (!picked2 && (reg?.platform === "versatile_thermostat" || NOT_AIR.test(`${st.attributes?.friendly_name || ""} ${id}`))) continue;
+    if (!picked2 && (reg?.platform === "versatile_thermostat" || outdoor.has(reg?.platform) || NOT_AIR.test(`${st.attributes?.friendly_name || ""} ${id}`))) continue;
     out.push({ id, kind: dc, value: Number(st.state), unit: st.attributes?.unit_of_measurement || (dc === "humidity" ? "%" : "\xB0C"), name: st.attributes?.friendly_name || id });
   }
   return out.sort((x, y) => x.kind === y.kind ? 0 : x.kind === "temperature" ? -1 : 1);
