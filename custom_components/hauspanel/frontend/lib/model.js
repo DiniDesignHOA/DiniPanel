@@ -152,6 +152,13 @@ export function isHelperGroup(hass, entityId, reg) {
 }
 
 /** Sensors that measure a thing, not the air of the room: pool, oven, heating water, printer, fridge, tank. */
+/** The integrations that deliver a weather entity: what their temperature and humidity sensors say is the outside, never a room. */
+export function weatherPlatforms(hass) {
+  const out = new Set();
+  for (const [id, reg] of Object.entries(hass.entities || {})) if (id.startsWith("weather.") && reg?.platform) out.add(reg.platform);
+  return out;
+}
+
 export const NOT_AIR = /pool|wasser|water|vorlauf|r(ü|u|ue)cklauf|flow|return|speicher|kessel|boiler|misch|tank|zisterne|cistern|level|kondens|garraum|oven|ofen|dampf|steam|druck|d(ü|u|ue)se|nozzle|bett|bed_temp|cpu|chip|board|akku|batter|k(ü|u|ue)hl|gefrier|fridge|freezer|sauna|grill|soil|boden|ziel|target|soll|setpoint|regulated|\bema\b/i;
 export const OUTSIDE = /au(ß|ss)en|outdoor|outside|exterior/i;
 // A winter garden is indoors, so it is taken out of the name before the test.
@@ -411,8 +418,10 @@ export function buildModel(hass, hide) {
       area.sensors.push(entityId);
       const dc = st.attributes.device_class;
       // A Versatile Thermostat's helper sensors (regulated, EMA) are setpoints and smoothing values, not the room's air.
-      if (dc === "temperature" && reg?.platform !== "versatile_thermostat") (area._temps ||= []).push(entityId);
-      if (dc === "humidity" && !area.humidity) area.humidity = entityId;
+      // The sensors of a weather service (OpenWeatherMap, Met.no ...) are the outside, even when their device sits in a room.
+      const outside = !!reg?.platform && outdoor.has(reg.platform);
+      if (dc === "temperature" && reg?.platform !== "versatile_thermostat" && !outside) (area._temps ||= []).push(entityId);
+      if (dc === "humidity" && !area.humidity && !outside) area.humidity = entityId;
       // The air of the room, shown next to temperature and humidity (#104). A diagnostic sensor says
       // something about the device, not about the room, so it is left out.
       if (!reg?.entity_category) {
@@ -422,6 +431,7 @@ export function buildModel(hass, hide) {
     }
   };
 
+  const outdoor = weatherPlatforms(hass);
   for (const [id, reg] of Object.entries(hass.entities || {})) consider(id, reg);
   // Entities without a registry entry (no unique_id) still count for a few domains.
   for (const id of Object.keys(hass.states)) {

@@ -975,3 +975,25 @@ test("a Versatile Thermostat's helper sensors are not taken as the room temperat
   });
   assert.equal(buildModel(h, {}).areaById.get("kid").temperature, "sensor.klima_display_kizi_temperature");
 });
+
+test("the sensors of a weather service are the outside, not the air of the room they sit in", () => {
+  const T = { device_class: "temperature", unit_of_measurement: "°C" };
+  const h = fakeHass({
+    areas: { cr: { area_id: "cr", name: "ControlRoom" } },
+    entities: {
+      "weather.openweathermap": { entity_id: "weather.openweathermap", area_id: "cr", platform: "openweathermap" },
+      "sensor.owm_temperature": { entity_id: "sensor.owm_temperature", area_id: "cr", platform: "openweathermap" },
+      "sensor.owm_humidity": { entity_id: "sensor.owm_humidity", area_id: "cr", platform: "openweathermap" },
+      "sensor.zentrale_temperature": { entity_id: "sensor.zentrale_temperature", area_id: "cr", platform: "zha" },
+    },
+    states: {
+      "weather.openweathermap": { state: "clear-night", attributes: { temperature: 3.1, humidity: 85 } },
+      "sensor.owm_temperature": { state: "3.1", attributes: { ...T, friendly_name: "OpenWeatherMap Temperature" } },
+      "sensor.owm_humidity": { state: "85", attributes: { device_class: "humidity", unit_of_measurement: "%", friendly_name: "OpenWeatherMap Humidity" } },
+      "sensor.zentrale_temperature": { state: "21.0", attributes: { ...T, friendly_name: "Zentrale Temperatur" } },
+    },
+  });
+  const a = buildModel(h, {}).areaById.get("cr");
+  assert.equal(a.temperature, "sensor.zentrale_temperature");
+  assert.equal(a.humidity, null);
+});

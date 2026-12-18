@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.47.0 (DiniPanel)
+
+- **Rooms**: the temperature and humidity sensors of a weather service (OpenWeatherMap, Met.no ...) are no longer taken as the air of the room their device sits in. That stops a "ventilate" hint at 85 % outside humidity and an outside temperature on a control room.
+
 ## 1.46.0 (DiniPanel)
 
 - **Own cards**: a size dialog (edit mode, the resize button on a card) replaces the width button. Width in 1 to 4 columns or the whole row, height free with a slider (or automatic). Cards made before keep their width.
