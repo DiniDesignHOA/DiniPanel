@@ -49,8 +49,7 @@ async function load(hass, ids) {
 const num = (st) => { const v = Number(st?.state); return Number.isFinite(v) ? v : null; };
 
 /** One entry per room that has a thermometer or a thermostat. */
-export function climateRooms(ctx) {
-  const hass = ctx.hass;
+export function climateRooms(ctx, hass = ctx.hass) {
   return ctx.roomList().map((a) => {
     const tiles = [...new Set([...(a.tiles || []), ...(a.all || [])])];
     const clim = tiles.filter((id) => domainOf(id) === "climate" && hass.states[id]);
@@ -93,7 +92,7 @@ export function climateView(ctx) {
   let sig = "";
   let loading = false;
   const draw = (hass) => {
-    const rooms = climateRooms({ ...ctx, hass });
+    const rooms = climateRooms(ctx, hass);
     const s = JSON.stringify(rooms) + Math.floor(Date.now() / 60000);
     if (s === sig) return;
     sig = s;
