@@ -3970,7 +3970,7 @@ function buildModel(hass, hide) {
     } else if (domain === "sensor" || domain === "binary_sensor") {
       area.sensors.push(entityId);
       const dc = st.attributes.device_class;
-      if (dc === "temperature") (area._temps ||= []).push(entityId);
+      if (dc === "temperature" && reg?.platform !== "versatile_thermostat") (area._temps ||= []).push(entityId);
       if (dc === "humidity" && !area.humidity) area.humidity = entityId;
       if (!reg?.entity_category) {
         if (dc === "carbon_dioxide" && !area.co2) area.co2 = entityId;
@@ -4143,7 +4143,7 @@ var init_model = __esm({
     };
     isSensorGroup = (hass, id) => typeof id === "string" && id.startsWith("binary_sensor.") && Array.isArray(hass?.states?.[id]?.attributes?.entity_id);
     countedLights = (s, ids) => ids.filter((id) => !s?.uncounted?.[id]);
-    NOT_AIR = /pool|wasser|water|vorlauf|r(ü|u|ue)cklauf|flow|return|speicher|kessel|boiler|misch|tank|zisterne|cistern|level|kondens|garraum|oven|ofen|dampf|steam|druck|d(ü|u|ue)se|nozzle|bett|bed_temp|cpu|chip|board|akku|batter|k(ü|u|ue)hl|gefrier|fridge|freezer|sauna|grill|soil|boden|ziel|target|soll|setpoint/i;
+    NOT_AIR = /pool|wasser|water|vorlauf|r(ü|u|ue)cklauf|flow|return|speicher|kessel|boiler|misch|tank|zisterne|cistern|level|kondens|garraum|oven|ofen|dampf|steam|druck|d(ü|u|ue)se|nozzle|bett|bed_temp|cpu|chip|board|akku|batter|k(ü|u|ue)hl|gefrier|fridge|freezer|sauna|grill|soil|boden|ziel|target|soll|setpoint|regulated|\bema\b/i;
     OUTSIDE = /au(ß|ss)en|outdoor|outside|exterior/i;
     WINTER_GARDEN = /winter[ _-]?(?:garten|garden)/gi;
     OUTSIDE_AREA = /garten|garden|einfahrt|drive|terrasse|terrace|hof|yard|outdoor|außen|aussen|pool/i;

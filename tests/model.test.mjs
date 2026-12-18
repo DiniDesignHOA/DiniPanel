@@ -957,3 +957,21 @@ test("A271: the climate chip and card leave outdoor rooms and the weather sensor
   c = climateSummary({ model, settings: { s: {} } }, hass, []);
   assert.equal(c.range, "2–22°", "an indoor sensor counts when it is not the weather's");
 });
+
+test("a Versatile Thermostat's helper sensors are not taken as the room temperature", () => {
+  const T = { device_class: "temperature", unit_of_measurement: "°C" };
+  const h = fakeHass({
+    areas: { kid: { area_id: "kid", name: "Manuel" } },
+    entities: {
+      "sensor.heizung_kinderzimmer_regulated_temperature": { entity_id: "sensor.heizung_kinderzimmer_regulated_temperature", area_id: "kid", platform: "versatile_thermostat" },
+      "sensor.heizung_kinderzimmer_ema_temperature": { entity_id: "sensor.heizung_kinderzimmer_ema_temperature", area_id: "kid", platform: "versatile_thermostat" },
+      "sensor.klima_display_kizi_temperature": { entity_id: "sensor.klima_display_kizi_temperature", area_id: "kid", platform: "zha" },
+    },
+    states: {
+      "sensor.heizung_kinderzimmer_regulated_temperature": { state: "23.5", attributes: { ...T, friendly_name: "Heizungssteuerung_Kinderzimmer Regulated temperature" } },
+      "sensor.heizung_kinderzimmer_ema_temperature": { state: "20.4", attributes: { ...T, friendly_name: "Heizungssteuerung_Kinderzimmer EMA temperature" } },
+      "sensor.klima_display_kizi_temperature": { state: "20.4", attributes: { ...T, friendly_name: "Klima_Display_KiZi Temperature" } },
+    },
+  });
+  assert.equal(buildModel(h, {}).areaById.get("kid").temperature, "sensor.klima_display_kizi_temperature");
+});
