@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.44.0 (DiniPanel)
+
+- **Bottom bar and now-playing strip**: on a wide screen both sit in the middle of the panel, on a tablet on the same line in the middle of the page beside the sidebar. Before, the strip and the bar were off to either side of each other.
+- **Now-playing strip**: it no longer cuts the page off at the bottom edge. A page that fits ends above the strip, a page that scrolls keeps room to scroll past it.
+
 ## 1.43.0 (DiniPanel)
 
 - **Climate page**: a tap on a room card opens the history of every temperature and humidity sensor in that room, for 24 hours or 7 days.
