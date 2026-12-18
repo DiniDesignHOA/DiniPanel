@@ -24,3 +24,13 @@ test("chartPath: the target line value widens the range", () => {
 test("chartPath: no points, no path", () => {
   assert.equal(chartPath([], 0, 1, 10, 10).line, "");
 });
+
+import { climateRooms } from "../custom_components/hauspanel/frontend/lib/climateview.js";
+test("climateRooms: works on a panel whose roomList is a prototype method (no object spread)", () => {
+  class Panel { constructor() { this.hass = { states: { "sensor.t": { state: "21.5", attributes: {} } } }; } roomList() { return [{ id: "a", name: "Flur", temperature: "sensor.t", humidity: null, tiles: [], all: [] }]; } }
+  const p = new Panel();
+  const rooms = climateRooms(p);
+  assert.equal(rooms.length, 1);
+  assert.equal(rooms[0].temp, 21.5);
+  assert.equal(climateRooms(p, { states: { "sensor.t": { state: "19", attributes: {} } } })[0].temp, 19);
+});

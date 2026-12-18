@@ -32666,8 +32666,7 @@ var num5 = (st) => {
   const v = Number(st?.state);
   return Number.isFinite(v) ? v : null;
 };
-function climateRooms(ctx) {
-  const hass = ctx.hass;
+function climateRooms(ctx, hass = ctx.hass) {
   return ctx.roomList().map((a) => {
     const tiles = [.../* @__PURE__ */ new Set([...a.tiles || [], ...a.all || []])];
     const clim = tiles.filter((id) => domainOf(id) === "climate" && hass.states[id]);
@@ -32718,7 +32717,7 @@ function climateView(ctx) {
   let sig = "";
   let loading = false;
   const draw = (hass) => {
-    const rooms = climateRooms({ ...ctx, hass });
+    const rooms = climateRooms(ctx, hass);
     const s = JSON.stringify(rooms) + Math.floor(Date.now() / 6e4);
     if (s === sig) return;
     sig = s;
