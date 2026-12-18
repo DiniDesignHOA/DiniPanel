@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.48.0 (DiniPanel)
+
+- **Ventilate hint**: the humidity sensor of a weather service (OpenWeatherMap ...) no longer asks the room it sits in to be aired.
+
 ## 1.47.0 (DiniPanel)
 
 - **Rooms**: the temperature and humidity sensors of a weather service (OpenWeatherMap, Met.no ...) are no longer taken as the air of the room their device sits in. That stops a "ventilate" hint at 85 % outside humidity and an outside temperature on a control room.

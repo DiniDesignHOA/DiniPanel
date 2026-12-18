@@ -54,3 +54,12 @@ test("A145: a room with a tilted window is being aired already (#95)", () => {
   assert.deepEqual(airRooms(mk("open")), []);
   assert.equal(airRooms(mk("closed")).length, 1, "shut and 1800 ppm: time to air");
 });
+
+test("the humidity sensor of a weather service doesn't ask a room to be aired", () => {
+  const hass = fakeHass({
+    areas: { cr: { name: "ControlRoom" } },
+    states: { "weather.owm": { state: "clear-night", attributes: {} }, "sensor.owm_humidity": hum(85) },
+    entities: { "weather.owm": { area_id: "cr", platform: "openweathermap" }, "sensor.owm_humidity": { area_id: "cr", platform: "openweathermap" } },
+  });
+  assert.deepEqual(airRooms(hass), []);
+});
