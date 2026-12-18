@@ -1,7 +1,7 @@
 // Notices: entities you pick yourself ("Mail is here", "Washing done") that show on Home only while they say so.
 import { h, icon, domainOf, bindTapHold, entityName, toggleSwitch, formatNumber, devEntities, devIdx } from "./util.js";
 import { entityIcon, stateText, HAZARD, hazardInfo } from "./domains.js";
-import { candidateEntities, isOutdoorRoom, OUTSIDE, hideMatcher } from "./model.js";
+import { candidateEntities, isOutdoorRoom, OUTSIDE, hideMatcher, weatherPlatforms } from "./model.js";
 import { warningInfo, warningLine, openWarnings } from "./warnings.js";
 import { haNotes, haNotesOn, notesLine, openHaNotes } from "./hanotes.js";
 import { openSheet } from "./dialogs.js";
@@ -99,6 +99,8 @@ export function isHeating(st) {
  */
 export function windowHeatRooms(hass) {
   const rooms = new Map();
+  // A weather service's sensors measure the outside, even when their device sits in a room.
+  const weatherSide = weatherPlatforms(hass);
   const of = (area) => rooms.get(area) || rooms.set(area, { area, windows: [], climates: [] }).get(area);
   // Windows first, through windowState: a tilted one counts as open here, because the heat goes out
   // either way, and a window with a state sensor is counted once, not once per contact (#95).
@@ -167,6 +169,8 @@ export function airRooms(hass, lim = DEFAULT_LIMITS, hide = null) {
   // What is hidden under Settings → Hiding counts as little as what is hidden in HA (#138).
   const hidden = hide ? hideMatcher(hass, hide) : () => false;
   const rooms = new Map();
+  // A weather service's sensors measure the outside, even when their device sits in a room.
+  const weatherSide = weatherPlatforms(hass);
   const of = (area) => rooms.get(area) || rooms.set(area, { area, co2: null, co2Id: null, humidity: null, humidityId: null, open: false }).get(area);
   for (const [id, st] of Object.entries(hass.states)) {
     if (hass.entities?.[id]?.hidden || hidden(id)) continue;
@@ -176,6 +180,7 @@ export function airRooms(hass, lim = DEFAULT_LIMITS, hide = null) {
     if (id.startsWith("binary_sensor.") && ["window", "opening"].includes(dc)) continue;
     if (!id.startsWith("sensor.") || !["carbon_dioxide", "humidity"].includes(dc)) continue;
     if (OUTSIDE.test(`${st.attributes.friendly_name || ""} ${id}`)) continue;
+    if (weatherSide.has(hass.entities?.[id]?.platform)) continue;
     const v = Number(st.state);
     if (st.state === "" || !Number.isFinite(v)) continue;
     const r = of(area);

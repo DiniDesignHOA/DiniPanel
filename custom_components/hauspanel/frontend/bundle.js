@@ -15929,6 +15929,7 @@ function isHeating(st) {
 }
 function windowHeatRooms(hass) {
   const rooms = /* @__PURE__ */ new Map();
+  const weatherSide = weatherPlatforms(hass);
   const of = (area) => rooms.get(area) || rooms.set(area, { area, windows: [], climates: [] }).get(area);
   for (const w of windowsOf(hass, (id) => !hass.entities?.[id]?.hidden)) {
     if (!windowAjar(w.state)) continue;
@@ -15981,6 +15982,7 @@ var DEFAULT_LIMITS = airLimits({});
 function airRooms(hass, lim = DEFAULT_LIMITS, hide = null) {
   const hidden = hide ? hideMatcher(hass, hide) : () => false;
   const rooms = /* @__PURE__ */ new Map();
+  const weatherSide = weatherPlatforms(hass);
   const of = (area) => rooms.get(area) || rooms.set(area, { area, co2: null, co2Id: null, humidity: null, humidityId: null, open: false }).get(area);
   for (const [id, st] of Object.entries(hass.states)) {
     if (hass.entities?.[id]?.hidden || hidden(id)) continue;
@@ -15990,6 +15992,7 @@ function airRooms(hass, lim = DEFAULT_LIMITS, hide = null) {
     if (id.startsWith("binary_sensor.") && ["window", "opening"].includes(dc)) continue;
     if (!id.startsWith("sensor.") || !["carbon_dioxide", "humidity"].includes(dc)) continue;
     if (OUTSIDE.test(`${st.attributes.friendly_name || ""} ${id}`)) continue;
+    if (weatherSide.has(hass.entities?.[id]?.platform)) continue;
     const v = Number(st.state);
     if (st.state === "" || !Number.isFinite(v)) continue;
     const r = of(area);
