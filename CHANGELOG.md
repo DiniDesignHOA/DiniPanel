@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.42.0 (DiniPanel)
+
+First DiniPanel release with its own numbering: from here on every update gets the next number (1.43, 1.44, ...) and a GitHub release, so HACS shows a version instead of a commit.
+
+- **Pages**: Lights, Climate, Shades (only for real shades), Cameras, Planner, Robot vacuum and Music as bottom-bar pages, blue glass look, own Lovelace cards as tiles, dashboard links.
+- **Robot vacuum**: map card picker, room tiles with "last cleaned" and estimated time, saved room combinations.
+- **Music**: Spotify playlists, favourites, target chips (incl. Alexa groups), wake-up of an idle Spotify session, mini player above the dock.
+- **Climate**: room cards with a 24 h temperature curve, set point line and badges.
+- **Fixes**: bottom-bar tabs can be dragged again; the Climate page opens again; a Versatile Thermostat's helper sensors (Regulated, EMA) are no longer picked as a room's temperature.
+
 ## 1.41.0
 
 - **Light popup** (*Light chip*): three small numbers on top instead of the big ring, the filter and *All off* in one bar, and every room with its lamps as chips: a tap switches a lamp, holding it opens its details, a tap on the room's name shows its lamps with a dimmer each. Two columns where there is room.
