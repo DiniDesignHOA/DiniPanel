@@ -4391,7 +4391,7 @@ function moreInfoOff(s, isAdmin, hass, id) {
   if (d === "climate" && featureOff(s, false, "climate")) return true;
   return d === "alarm_control_panel" && featureOff(s, false, "alarm");
 }
-function ruledHass(hass, s, cache3 = {}, onBlocked = () => {
+function ruledHass(hass, s, cache4 = {}, onBlocked = () => {
 }) {
   if (!hass || isAdminUser(hass)) return hass;
   const r = adminRules(s);
@@ -4399,21 +4399,21 @@ function ruledHass(hass, s, cache3 = {}, onBlocked = () => {
   const sig = JSON.stringify(r);
   const hide = (id) => !mayView(s, false, id);
   const view = Object.assign(Object.create(Object.getPrototypeOf(hass)), hass);
-  if (cache3.states !== hass.states || cache3.sig !== sig) {
+  if (cache4.states !== hass.states || cache4.sig !== sig) {
     const out = {};
     for (const id in hass.states) if (!hide(id)) out[id] = hass.states[id];
-    cache3.states = hass.states;
-    cache3.filteredStates = out;
+    cache4.states = hass.states;
+    cache4.filteredStates = out;
   }
-  if (cache3.entities !== hass.entities || cache3.sig !== sig) {
+  if (cache4.entities !== hass.entities || cache4.sig !== sig) {
     const out = {};
     for (const id in hass.entities || {}) if (!hide(id)) out[id] = hass.entities[id];
-    cache3.entities = hass.entities;
-    cache3.filteredEntities = hass.entities ? out : hass.entities;
+    cache4.entities = hass.entities;
+    cache4.filteredEntities = hass.entities ? out : hass.entities;
   }
-  cache3.sig = sig;
-  view.states = cache3.filteredStates;
-  view.entities = cache3.filteredEntities;
+  cache4.sig = sig;
+  view.states = cache4.filteredStates;
+  view.entities = cache4.filteredEntities;
   const call = hass.callService;
   if (typeof call === "function") {
     view.callService = (domain, service, data, ...rest) => {
@@ -5288,21 +5288,21 @@ function climateRing(ctx, entityId, mode, updaters) {
   });
   return wrap;
 }
-function linkedCover(hass, entityId, cache3 = {}) {
+function linkedCover(hass, entityId, cache4 = {}) {
   if (!entityId.startsWith("binary_sensor.")) return null;
   const st = hass.states[entityId];
-  if (st?.attributes.device_class === "lock") return linkedLock(hass, entityId, st, cache3);
+  if (st?.attributes.device_class === "lock") return linkedLock(hass, entityId, st, cache4);
   if (!st || !GATE_SENSOR.has(st.attributes.device_class)) return null;
   const dev = hass.entities?.[entityId]?.device_id;
   if (dev) {
-    const same = devEntities(hass, dev, cache3.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("cover.") && hass.states[e.entity_id] && GATE_COVER.has(hass.states[e.entity_id].attributes?.device_class));
+    const same = devEntities(hass, dev, cache4.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("cover.") && hass.states[e.entity_id] && GATE_COVER.has(hass.states[e.entity_id].attributes?.device_class));
     if (same) return same.entity_id;
   }
   const words = (st.attributes.friendly_name || "").toLowerCase().replace(FILLER, " ").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1);
   if (!words.length) return null;
   const phrase = words.join(" ");
-  cache3.gates ||= Object.keys(hass.states).filter((k) => k.startsWith("cover.") && GATE_COVER.has(hass.states[k].attributes.device_class)).map((k) => ({ k, n: (hass.states[k].attributes.friendly_name || "").toLowerCase() }));
-  const match = cache3.gates.filter((c) => words.every((w) => c.n.includes(w))).sort((a, b) => Number(b.n.startsWith(phrase)) - Number(a.n.startsWith(phrase)) || a.n.length - b.n.length);
+  cache4.gates ||= Object.keys(hass.states).filter((k) => k.startsWith("cover.") && GATE_COVER.has(hass.states[k].attributes.device_class)).map((k) => ({ k, n: (hass.states[k].attributes.friendly_name || "").toLowerCase() }));
+  const match = cache4.gates.filter((c) => words.every((w) => c.n.includes(w))).sort((a, b) => Number(b.n.startsWith(phrase)) - Number(a.n.startsWith(phrase)) || a.n.length - b.n.length);
   return match[0]?.k || null;
 }
 function remembered() {
@@ -5327,10 +5327,10 @@ function areaNameOf(hass, id) {
   const area = e?.area_id || e?.device_id && hass.devices?.[e.device_id]?.area_id;
   return area ? (hass.areas?.[area]?.name || "").toLowerCase() : "";
 }
-function linkedLock(hass, entityId, st, cache3 = {}) {
+function linkedLock(hass, entityId, st, cache4 = {}) {
   const dev = hass.entities?.[entityId]?.device_id;
   if (dev) {
-    const same = devEntities(hass, dev, cache3.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("lock.") && hass.states[e.entity_id]);
+    const same = devEntities(hass, dev, cache4.idx ||= devIndex(hass)).find((e) => e.entity_id.startsWith("lock.") && hass.states[e.entity_id]);
     if (same) return same.entity_id;
   }
   const known = remembered()[entityId];
@@ -5338,8 +5338,8 @@ function linkedLock(hass, entityId, st, cache3 = {}) {
   const on = st.state === "on";
   const t0 = new Date(st.last_changed).getTime();
   const name = (st.attributes.friendly_name || "").toLowerCase();
-  cache3.locks ||= Object.keys(hass.states).filter((k) => k.startsWith("lock.") && !hass.entities?.[k]?.entity_category && !hass.entities?.[k]?.hidden);
-  const cands = cache3.locks.filter((k) => hass.states[k].state !== "locked" === on).map((k) => {
+  cache4.locks ||= Object.keys(hass.states).filter((k) => k.startsWith("lock.") && !hass.entities?.[k]?.entity_category && !hass.entities?.[k]?.hidden);
+  const cands = cache4.locks.filter((k) => hass.states[k].state !== "locked" === on).map((k) => {
     const area = areaNameOf(hass, k);
     return { k, room: area && name.includes(area) ? 1 : 0, dt: Math.abs(new Date(hass.states[k].last_changed).getTime() - t0) };
   }).sort((a, b) => b.room - a.room || a.dt - b.dt);
@@ -11662,8 +11662,8 @@ init_windows();
 // custom_components/hauspanel/frontend/lib/doors.js
 init_domains();
 function roomDoors(hass, ids, shown = () => true) {
-  const cache3 = {};
-  return (ids || []).filter((id) => typeof id === "string" && id.startsWith("binary_sensor.") && hass?.states?.[id]?.attributes?.device_class === "door" && shown(id) && !linkedCover(hass, id, cache3));
+  const cache4 = {};
+  return (ids || []).filter((id) => typeof id === "string" && id.startsWith("binary_sensor.") && hass?.states?.[id]?.attributes?.device_class === "door" && shown(id) && !linkedCover(hass, id, cache4));
 }
 var doorsOpen = (hass, ids) => ids.filter((id) => hass?.states?.[id]?.state === "on").length;
 
@@ -11868,7 +11868,7 @@ function keepSnapshot(el, art, getState) {
   let shown = "";
   let seen = false;
   let misses = 0;
-  const load2 = () => {
+  const load3 = () => {
     if (document.hidden) return;
     const url = snapshotUrl(getState());
     if (!url || url === shown) return;
@@ -11883,17 +11883,17 @@ function keepSnapshot(el, art, getState) {
   const first = () => {
     if (el.isConnected) {
       seen = true;
-      load2();
+      load3();
     } else if (++misses < 20) setTimeout(first, 150);
   };
   first();
   const timer = setInterval(() => {
     if (el.isConnected) {
       seen = true;
-      load2();
+      load3();
     } else if (seen || ++misses > 40) clearInterval(timer);
   }, SNAPSHOT_EVERY);
-  return load2;
+  return load3;
 }
 async function streamElement() {
   if (!customElements.get("ha-camera-stream")) {
@@ -13745,7 +13745,7 @@ function calendarParts(ctx) {
     const f = calFeatures(hass.states[e.cal]);
     return !!e.uid && (f.edit || f.del);
   };
-  const reload = () => load2();
+  const reload = () => load3();
   const tapEvent = (e) => canTouch(e) ? openEventEditor(ctx, { ev: e, onDone: reload }) : null;
   const addOn = (day3) => openEventEditor(ctx, { day: day3, onDone: reload });
   const plusBtn = (day3) => {
@@ -13812,7 +13812,7 @@ function calendarParts(ctx) {
     drawDay();
   };
   let loadNo = 0;
-  const load2 = async () => {
+  const load3 = async () => {
     const no = ++loadNo;
     let start;
     let end;
@@ -13829,12 +13829,12 @@ function calendarParts(ctx) {
   prev.addEventListener("click", () => {
     if (view === "week") weekStart = addDays(weekStart, -7);
     else month = new Date(month.getFullYear(), month.getMonth() - 1, 1);
-    load2();
+    load3();
   });
   next.addEventListener("click", () => {
     if (view === "week") weekStart = addDays(weekStart, 7);
     else month = new Date(month.getFullYear(), month.getMonth() + 1, 1);
-    load2();
+    load3();
   });
   todayBtn.addEventListener("click", () => {
     month = /* @__PURE__ */ new Date();
@@ -13842,7 +13842,7 @@ function calendarParts(ctx) {
     month = startOfDay(month);
     selected = startOfDay(/* @__PURE__ */ new Date());
     weekStart = weekRange(/* @__PURE__ */ new Date(), firstDay).start;
-    load2();
+    load3();
   });
   const setView = (v) => {
     if (v === view) return;
@@ -13855,12 +13855,12 @@ function calendarParts(ctx) {
     else {
       month = new Date(weekStart.getFullYear(), weekStart.getMonth(), 1);
     }
-    load2();
+    load3();
   };
   const nav = h("div", { class: "hp-month-nav" }, views, todayBtn, prev, title, next);
   return { nav, body: [viewsBody, layout, week], start: () => {
     draw();
-    load2();
+    load3();
   } };
 }
 function openCalendar(ctx) {
@@ -13971,8 +13971,8 @@ function statusItems(ctx, hass = ctx.hass) {
 }
 function secItems(ctx, hass) {
   const sec = ctx.securityItems();
-  const cache3 = hass === ctx.hass ? linkCache(ctx) : {};
-  const linked = new Set(sec.map((id) => linkedCover(hass, id, cache3)).filter(Boolean));
+  const cache4 = hass === ctx.hass ? linkCache(ctx) : {};
+  const linked = new Set(sec.map((id) => linkedCover(hass, id, cache4)).filter(Boolean));
   const dc = (id) => hass.states[id]?.attributes.device_class;
   const gates = ctx.model.all.filter((id) => domainOf(id) === "cover" && GATES2.has(dc(id)) && !linked.has(id));
   const alarm = sec.filter((id) => domainOf(id) === "alarm_control_panel");
@@ -14884,13 +14884,13 @@ function openClimateSheet(ctx, climates, { title = null } = {}) {
     return row3;
   });
   const list = h("div", { class: "hp-qlist" }, rows);
-  const num5 = (v) => Number.isFinite(Number(v)) && v !== null ? formatNumber(ctx.hass, Number(v), 1) : null;
+  const num6 = (v) => Number.isFinite(Number(v)) && v !== null ? formatNumber(ctx.hass, Number(v), 1) : null;
   const draw = (hass) => {
     rows.forEach((row3, i) => {
       const id = ids[i];
       const a = hass.states[id]?.attributes || {};
-      const cur = num5(a.current_temperature);
-      const target = num5(a.temperature ?? a.target_temp_low);
+      const cur = num6(a.current_temperature);
+      const target = num6(a.temperature ?? a.target_temp_low);
       row3.temp.textContent = [cur ? `${cur}\xB0` : null, target ? `\u2192 ${target}\xB0` : null].filter(Boolean).join(" ");
       row3.sub.textContent = [roomOf(ctx, id), heats(hass, id) ? t("heating_now") : cools(hass, id) ? t("cooling_now") : hass.states[id]?.state === "off" ? t("off") : null].filter(Boolean).join(" \xB7 ");
       row3.classList.toggle("heating", heats(hass, id));
@@ -15800,13 +15800,13 @@ function noticeActive(st, n) {
   const when2 = (n?.when || []).map((s) => String(s).trim()).filter(Boolean);
   if (!when2.length) return isOnOff(st.entity_id) && st.state === "on";
   const state = String(st.state).toLowerCase();
-  const num5 = Number(st.state);
+  const num6 = Number(st.state);
   return when2.some((w) => {
     const m = /^([<>]=?)\s*(-?\d+(?:[.,]\d+)?)$/.exec(w);
     if (m) {
-      if (!Number.isFinite(num5) || st.state === "") return false;
+      if (!Number.isFinite(num6) || st.state === "") return false;
       const v = Number(m[2].replace(",", "."));
-      return m[1] === ">" ? num5 > v : m[1] === ">=" ? num5 >= v : m[1] === "<" ? num5 < v : num5 <= v;
+      return m[1] === ">" ? num6 > v : m[1] === ">=" ? num6 >= v : m[1] === "<" ? num6 < v : num6 <= v;
     }
     return w.toLowerCase() === state;
   });
@@ -17194,7 +17194,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
     return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
   };
   const label = (e) => subLabel(e) || t(`vis_l_${e.label}`) || e.label;
-  pick.addEventListener("click", () => openMotionCams(ctx, camIds, () => load2()));
+  pick.addEventListener("click", () => openMotionCams(ctx, camIds, () => load3()));
   const clipItem = (c) => {
     const camName = hass.states[c.camera]?.attributes?.friendly_name || c.camera;
     const el = h(
@@ -17233,7 +17233,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
     });
     return el;
   };
-  const load2 = async () => {
+  const load3 = async () => {
     const hasFrigate = frigateCams(hass).length > 0;
     const hasClips = clipSources(ctx.settings?.s).length > 0;
     if (!hasFrigate && !hasClips) {
@@ -17343,7 +17343,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
       return el;
     }
   };
-  load2();
+  load3();
   return box;
 }
 
@@ -18522,14 +18522,14 @@ function openLightOverview(ctx, lights, openClassic, byRoom) {
   const pct = (st) => isOn(st) ? st.attributes.brightness != null ? Math.round(st.attributes.brightness / 255 * 100) : 100 : 0;
   const rooms = (byRoom ? byRoom() : ctx.model.areas.map((a) => ({ a, ids: all.filter((id) => ctx.model.areaOf[id] === a.id) }))).filter((r) => r.ids.length).sort((x, y) => y.ids.some((id) => isOn(ctx.hass.states[id])) - x.ids.some((id) => isOn(ctx.hass.states[id])));
   let onlyOn = rooms.some((r) => r.ids.some((id) => isOn(ctx.hass.states[id])));
-  const num5 = (cls) => {
+  const num6 = (cls) => {
     const b = h("b");
     const s = h("span");
     return { el: h("div", { class: `hp-lc-num ${cls}` }, b, s), b, s };
   };
-  const nOn = num5("warm");
-  const nRooms = num5("");
-  const nAvg = num5("");
+  const nOn = num6("warm");
+  const nRooms = num6("");
+  const nAvg = num6("");
   nOn.s.textContent = t("lc_lamps_on");
   nRooms.s.textContent = t("lc_rooms");
   nAvg.s.textContent = t("lc_avg");
@@ -24268,7 +24268,7 @@ function openPersonMap(ctx, personId) {
   sheet.body.append(view);
   let z = MAP_ZOOM;
   let c = tileXY(start.lat, start.lon, z);
-  const cache3 = /* @__PURE__ */ new Map();
+  const cache4 = /* @__PURE__ */ new Map();
   let frame = 0;
   const draw = () => {
     cancelAnimationFrame(frame);
@@ -24282,19 +24282,19 @@ function openPersonMap(ctx, personId) {
       for (const tl of want) {
         const key = `${tl.z}/${tl.x}/${tl.y}`;
         keep.add(key);
-        let img = cache3.get(key);
+        let img = cache4.get(key);
         if (!img) {
           img = h("img", { alt: "", draggable: "false", referrerpolicy: "strict-origin-when-cross-origin" });
           img.src = tileUrl(tl);
-          cache3.set(key, img);
+          cache4.set(key, img);
         }
         img.style.left = `${tl.left}px`;
         img.style.top = `${tl.top}px`;
         if (img.parentNode !== tiles) tiles.append(img);
       }
-      for (const [key, img] of cache3) if (!keep.has(key)) {
+      for (const [key, img] of cache4) if (!keep.has(key)) {
         img.remove();
-        cache3.delete(key);
+        cache4.delete(key);
       }
       zones.replaceChildren(...zoneCircles(ctx.hass, c.x, c.y, z, w, hh).map((zn) => h("div", { class: "hp-pm-zone", title: zn.name, style: { left: `${zn.left}px`, top: `${zn.top}px`, width: `${zn.r * 2}px`, height: `${zn.r * 2}px` } }, h("span", {}, zn.name))));
       people.replaceChildren(...Object.keys(ctx.hass.states).filter((id) => id.startsWith("person.")).map((id) => {
@@ -24315,8 +24315,8 @@ function openPersonMap(ctx, personId) {
     const f = 2 ** (nz - z);
     c = { x: c.x * f, y: c.y * f };
     z = nz;
-    for (const img of cache3.values()) img.remove();
-    cache3.clear();
+    for (const img of cache4.values()) img.remove();
+    cache4.clear();
     draw();
   };
   plus.addEventListener("click", () => zoom(1));
@@ -24682,7 +24682,7 @@ function photoFrame(ctx) {
   let gen = 0;
   const shapes = /* @__PURE__ */ new Map();
   const dev = () => ctx.settings.device;
-  const load2 = async () => {
+  const load3 = async () => {
     const id = dev().saverPhotos;
     if (!id) return list = [];
     const r = await ctx.hass.callWS({ type: "media_source/browse_media", media_content_id: id });
@@ -24744,7 +24744,7 @@ function photoFrame(ctx) {
       if (gen === mine) busy = false;
     }, PHOTO_PREPARE_TIMEOUT_MS);
     try {
-      if (folder !== dev().saverPhotos + "|" + (dev().saverPhotoOrder || "") || Date.now() - loadedAt > PHOTO_REFRESH_MS) await load2();
+      if (folder !== dev().saverPhotos + "|" + (dev().saverPhotoOrder || "") || Date.now() - loadedAt > PHOTO_REFRESH_MS) await load3();
       for (let tries = 0; tries < Math.min(list.length, 5); tries++) {
         const i = nextPhoto(list.length, idx);
         if (i == null) break;
@@ -28644,6 +28644,24 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-main { overflow: hidden; min-height: 0; }
 .hp-layout { height: 100%; overflow-y: auto; overflow-x: hidden; padding: 8px 28px 110px; scrollbar-width: none; }
 .hp-layout::-webkit-scrollbar { display: none; }
+.hp-clim-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.hp-clim-card { padding: 14px 16px 10px; display: grid; gap: 6px; }
+.hp-clim-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hp-clim-head b { font-size: 15px; font-weight: 600; margin-right: auto; }
+.hp-clim-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: rgba(128,128,128,.2); }
+.hp-clim-badge.heat { background: rgba(255,152,0,.28); }
+.hp-clim-badge.warn { background: rgba(239,83,80,.28); }
+.hp-clim-vals { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hp-clim-temp { font-size: 30px; font-weight: 600; letter-spacing: -.5px; }
+.hp-clim-sub { opacity: .65; font-size: 13px; }
+.hp-clim-chart { position: relative; height: 96px; margin-top: 2px; display: grid; place-items: center; }
+.hp-clim-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hp-clim-line { fill: none; stroke: var(--hp-accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.hp-clim-area { fill: var(--hp-accent); opacity: .16; }
+.hp-clim-target { stroke: currentColor; opacity: .35; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.hp-clim-chart span:not(.hp-muted) { position: absolute; font-size: 10.5px; opacity: .5; }
+.hp-clim-max { right: 2px; top: 0; } .hp-clim-min { right: 2px; bottom: 12px; } .hp-clim-from { left: 2px; bottom: -2px; } .hp-clim-to { right: 2px; bottom: -2px; }
+.hp-clim-card.heating { box-shadow: inset 0 0 0 1px rgba(255,152,0,.45); }
 .hp-music-pins[hidden] { display: none; }
 .hp-browse-item { position: relative; }
 .hp-browse-pin { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
@@ -32604,6 +32622,127 @@ function watchRestart(conn, urlPath) {
   });
 }
 
+// custom_components/hauspanel/frontend/lib/climateview.js
+init_util();
+init_util();
+var DAY = 24 * 3600 * 1e3;
+var REFRESH2 = 5 * 60 * 1e3;
+function parseHistory(rows, from) {
+  return (rows || []).map((x) => ({ t: Math.max(from, (x.lu ?? x.lc ?? 0) * 1e3), v: Number(x.s) })).filter((p) => Number.isFinite(p.v) && p.t > 0).sort((a, b) => a.t - b.t);
+}
+function chartPath(pts, t0, t1, w, hgt, extra = []) {
+  const vals = [...pts.map((p) => p.v), ...extra];
+  if (!vals.length) return { line: "", area: "", min: null, max: null };
+  let min = Math.min(...vals), max = Math.max(...vals);
+  if (max - min < 1) {
+    const mid = (max + min) / 2;
+    min = mid - 0.5;
+    max = mid + 0.5;
+  }
+  const pad2 = 4;
+  const X = (t2) => (t2 - t0) / (t1 - t0) * w;
+  const Y = (v) => pad2 + (1 - (v - min) / (max - min)) * (hgt - 2 * pad2);
+  let d = "";
+  pts.forEach((p, i) => {
+    const x = X(p.t).toFixed(1);
+    d += i === 0 ? `M${x} ${Y(p.v).toFixed(1)}` : ` L${x} ${Y(pts[i - 1].v).toFixed(1)} L${x} ${Y(p.v).toFixed(1)}`;
+  });
+  const last = pts[pts.length - 1];
+  d += ` L${w} ${Y(last.v).toFixed(1)}`;
+  const first = pts[0];
+  return { line: d, area: `${d} L${w} ${hgt} L${X(first.t).toFixed(1)} ${hgt} Z`, min, max, y: Y };
+}
+var cache3 = /* @__PURE__ */ new Map();
+async function load2(hass, ids) {
+  const now = Date.now();
+  const need = ids.filter((id) => !cache3.get(id) || now - cache3.get(id).at > REFRESH2);
+  if (!need.length) return false;
+  const from = now - DAY;
+  const r = await hass.callWS({ type: "history/history_during_period", start_time: new Date(from).toISOString(), entity_ids: need, minimal_response: true, no_attributes: true });
+  for (const id of need) cache3.set(id, { pts: parseHistory(r?.[id], from), at: now });
+  return true;
+}
+var num5 = (st) => {
+  const v = Number(st?.state);
+  return Number.isFinite(v) ? v : null;
+};
+function climateRooms(ctx) {
+  const hass = ctx.hass;
+  return ctx.roomList().map((a) => {
+    const tiles = [.../* @__PURE__ */ new Set([...a.tiles || [], ...a.all || []])];
+    const clim = tiles.filter((id) => domainOf(id) === "climate" && hass.states[id]);
+    const cs = clim.map((id) => hass.states[id]).find((s) => s.attributes?.temperature != null) || hass.states[clim[0]];
+    const temp = num5(hass.states[a.temperature]) ?? Number(cs?.attributes?.current_temperature);
+    if (!Number.isFinite(temp)) return null;
+    const hum = num5(hass.states[a.humidity]);
+    const target = cs && cs.attributes?.temperature != null ? Number(cs.attributes.temperature) : null;
+    const open = tiles.some((id) => domainOf(id) === "binary_sensor" && hass.states[id]?.attributes?.device_class === "window" && hass.states[id]?.state === "on");
+    const action = cs?.attributes?.hvac_action;
+    return { id: a.id, name: a.name, sensor: a.temperature && num5(hass.states[a.temperature]) != null ? a.temperature : null, temp, hum, target: Number.isFinite(target) ? target : null, open, heating: action === "heating", auto: cs && cs.state === "auto" };
+  }).filter(Boolean);
+}
+var f1 = (n) => n.toFixed(1).replace(".", ",");
+function roomCard2(r, hass) {
+  const pts = r.sensor ? [...cache3.get(r.sensor)?.pts || []] : [];
+  if (pts.length) pts.push({ t: Date.now(), v: r.temp });
+  const W = 300, H = 96, t1 = Date.now(), t0 = t1 - DAY;
+  const c = pts.length > 1 ? chartPath(pts, t0, t1, W, H, r.target != null ? [r.target] : []) : null;
+  const chart2 = h("div", { class: "hp-clim-chart" });
+  if (c) {
+    const tl = r.target != null ? `<line x1="0" x2="${W}" y1="${c.y(r.target).toFixed(1)}" y2="${c.y(r.target).toFixed(1)}" class="hp-clim-target"/>` : "";
+    chart2.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${c.area}" class="hp-clim-area"/>${tl}<path d="${c.line}" class="hp-clim-line"/></svg><span class="hp-clim-max">${f1(c.max)}\xB0</span><span class="hp-clim-min">${f1(c.min)}\xB0</span><span class="hp-clim-from">\u221224 Std.</span><span class="hp-clim-to">jetzt</span>`;
+  } else {
+    chart2.append(h("span", { class: "hp-muted" }, r.sensor ? "Verlauf l\xE4dt \u2026" : "Kein Raumsensor f\xFCr den Verlauf"));
+  }
+  return h(
+    "div",
+    { class: `hp-card hp-clim-card${r.heating ? " heating" : ""}`, dataset: { key: r.id } },
+    h(
+      "div",
+      { class: "hp-clim-head" },
+      h("b", {}, r.name),
+      r.open ? h("span", { class: "hp-clim-badge warn" }, icon("mdi:window-open-variant"), "Fenster offen") : null,
+      r.heating ? h("span", { class: "hp-clim-badge heat" }, icon("mdi:fire"), "heizt") : r.auto ? h("span", { class: "hp-clim-badge" }, "Automatik") : null
+    ),
+    h(
+      "div",
+      { class: "hp-clim-vals" },
+      h("span", { class: "hp-clim-temp" }, `${f1(r.temp)}\xB0`),
+      h("span", { class: "hp-clim-sub" }, [r.target != null ? `Soll ${f1(r.target)}\xB0` : null, r.hum != null ? `${Math.round(r.hum)} % Feuchte` : null].filter(Boolean).join(" \xB7 "))
+    ),
+    chart2
+  );
+}
+function climateView(ctx) {
+  const root = h("div", { class: "hp-clim-wall" });
+  let sig = "";
+  let loading = false;
+  const draw = (hass) => {
+    const rooms = climateRooms({ ...ctx, hass });
+    const s = JSON.stringify(rooms) + Math.floor(Date.now() / 6e4);
+    if (s === sig) return;
+    sig = s;
+    root.replaceChildren(...rooms.length ? rooms.map((r) => roomCard2(r, hass)) : [h("div", { class: "hp-muted" }, "Keine R\xE4ume mit Temperatur gefunden.")]);
+    const ids = rooms.map((r) => r.sensor).filter(Boolean);
+    if (!loading && ids.length) {
+      loading = true;
+      load2(hass, ids).then((changed) => {
+        if (changed) {
+          sig = "";
+          draw(ctx.hass);
+        }
+      }).catch(() => {
+      }).finally(() => {
+        loading = false;
+      });
+    }
+  };
+  root.update = draw;
+  draw(ctx.hass);
+  ctx.live.push(root);
+  return root;
+}
+
 // custom_components/hauspanel/frontend/lib/miniplayer.js
 init_util();
 function miniInfo(state, tab, editing) {
@@ -32742,7 +32881,7 @@ function musicPage(ctx) {
     });
     drawPins();
   }
-  async function load2(node, back, woke) {
+  async function load3(node, back, woke) {
     browse.replaceChildren(h("div", { class: "hp-muted" }, woke ? "Weckt Spotify auf \u2026" : "L\xE4dt \u2026"));
     try {
       const res = await hass0().callWS({ type: "media_player/browse_media", entity_id: sp, ...node ? { media_content_id: node.media_content_id, media_content_type: node.media_content_type } : {} });
@@ -32754,7 +32893,7 @@ function musicPage(ctx) {
           h("div", { class: "hp-browse-thumb", style: c.thumbnail ? { backgroundImage: `url("${c.thumbnail}")` } : {} }, c.thumbnail ? null : icon(c.can_expand ? "mdi:folder-music-outline" : "mdi:music")),
           h("span", {}, c.title)
         );
-        item.addEventListener("click", () => c.can_play && !c.can_expand ? play(c) : c.can_expand ? load2(c, () => load2(node, back)) : null);
+        item.addEventListener("click", () => c.can_play && !c.can_expand ? play(c) : c.can_expand ? load3(c, () => load3(node, back)) : null);
         if (c.can_play && c.can_expand) {
           const b = h("div", { class: "hp-browse-play", role: "button", "aria-label": "Abspielen" }, icon("mdi:play"));
           b.addEventListener("click", (e) => {
@@ -32776,7 +32915,7 @@ function musicPage(ctx) {
         grid.append(item);
       }
       browse.replaceChildren(...[
-        node ? h("button", { class: "hp-chip small", onclick: back ? back : () => load2() }, icon("mdi:arrow-left"), "Zur\xFCck") : null,
+        node ? h("button", { class: "hp-chip small", onclick: back ? back : () => load3() }, icon("mdi:arrow-left"), "Zur\xFCck") : null,
         node ? h("div", { class: "hp-group-label" }, res.title) : null,
         grid
       ].filter(Boolean));
@@ -32784,14 +32923,14 @@ function musicPage(ctx) {
       if (!woke) {
         try {
           await wake();
-          return load2(node, back, true);
+          return load3(node, back, true);
         } catch {
         }
       }
       browse.replaceChildren(
         h("div", { class: "hp-muted" }, `Deine Musik l\xE4sst sich nicht laden: ${e.message || e}`),
         h("div", { class: "hp-muted" }, "Spotify l\xE4sst Home Assistant nur durchsuchen, wenn es gerade aktiv ist. Starte einmal kurz Musik in der Spotify-App (am besten auf dem gew\xE4hlten Echo) und tippe dann auf \u201ENochmal versuchen\u201C. Au\xDFerdem braucht die Integration Spotify Premium."),
-        h("button", { class: "hp-chip small", onclick: () => load2(node, back) }, icon("mdi:refresh"), "Nochmal versuchen")
+        h("button", { class: "hp-chip small", onclick: () => load3(node, back) }, icon("mdi:refresh"), "Nochmal versuchen")
       );
     }
   }
@@ -32836,7 +32975,7 @@ function musicPage(ctx) {
   };
   root.update(ctx.hass);
   drawPins();
-  load2();
+  load3();
   ctx.live.push(root);
   return root;
 }
@@ -33449,7 +33588,7 @@ var HausPanelElement = class extends HTMLElement {
     if (KIND_TABS[tab]) {
       const domain = KIND_TABS[tab];
       const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
-      return { groups, top: null, title: this.tabLabel(tab), label: "" };
+      return { groups, top: tab === "climate" && !this.editing ? climateView(this) : null, title: this.tabLabel(tab), label: "" };
     }
     if (tab === "music") {
       return { groups: [], top: musicPage(this), title: t("tab_music"), label: "" };

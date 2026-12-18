@@ -54,6 +54,7 @@ import { ruledHass, ruleOff, adminRules } from "./lib/rules.js";
 import { watchRestart, LIVE } from "./lib/restart.js";
 
 import { vacuumPage, vacuumIds } from "./lib/vacuumpage.js";
+import { climateView } from "./lib/climateview.js";
 import { miniPlayer } from "./lib/miniplayer.js";
 import { musicPage } from "./lib/musicpage.js";
 
@@ -755,7 +756,8 @@ class HausPanelElement extends HTMLElement {
     if (KIND_TABS[tab]) {
       const domain = KIND_TABS[tab];
       const groups = this._roomGroups(`kind-${tab}`, (a) => a.all.filter((id) => domainOf(id) === domain), { addDomains: [domain] });
-      return { groups, top: null, title: this.tabLabel(tab), label: "" };
+      // The climate page opens with the rooms and their 24 h curves; the thermostats stay below.
+      return { groups, top: tab === "climate" && !this.editing ? climateView(this) : null, title: this.tabLabel(tab), label: "" };
     }
     if (tab === "music") {
       return { groups: [], top: musicPage(this), title: t("tab_music"), label: "" };

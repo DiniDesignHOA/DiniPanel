@@ -94,6 +94,24 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-main { overflow: hidden; min-height: 0; }
 .hp-layout { height: 100%; overflow-y: auto; overflow-x: hidden; padding: 8px 28px 110px; scrollbar-width: none; }
 .hp-layout::-webkit-scrollbar { display: none; }
+.hp-clim-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.hp-clim-card { padding: 14px 16px 10px; display: grid; gap: 6px; }
+.hp-clim-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hp-clim-head b { font-size: 15px; font-weight: 600; margin-right: auto; }
+.hp-clim-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: rgba(128,128,128,.2); }
+.hp-clim-badge.heat { background: rgba(255,152,0,.28); }
+.hp-clim-badge.warn { background: rgba(239,83,80,.28); }
+.hp-clim-vals { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.hp-clim-temp { font-size: 30px; font-weight: 600; letter-spacing: -.5px; }
+.hp-clim-sub { opacity: .65; font-size: 13px; }
+.hp-clim-chart { position: relative; height: 96px; margin-top: 2px; display: grid; place-items: center; }
+.hp-clim-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hp-clim-line { fill: none; stroke: var(--hp-accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.hp-clim-area { fill: var(--hp-accent); opacity: .16; }
+.hp-clim-target { stroke: currentColor; opacity: .35; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.hp-clim-chart span:not(.hp-muted) { position: absolute; font-size: 10.5px; opacity: .5; }
+.hp-clim-max { right: 2px; top: 0; } .hp-clim-min { right: 2px; bottom: 12px; } .hp-clim-from { left: 2px; bottom: -2px; } .hp-clim-to { right: 2px; bottom: -2px; }
+.hp-clim-card.heating { box-shadow: inset 0 0 0 1px rgba(255,152,0,.45); }
 .hp-music-pins[hidden] { display: none; }
 .hp-browse-item { position: relative; }
 .hp-browse-pin { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; }
