@@ -28661,6 +28661,17 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-clim-target { stroke: currentColor; opacity: .35; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .hp-clim-chart span:not(.hp-muted) { position: absolute; font-size: 10.5px; opacity: .5; }
 .hp-clim-max { right: 2px; top: 0; } .hp-clim-min { right: 2px; bottom: 12px; } .hp-clim-from { left: 2px; bottom: -2px; } .hp-clim-to { right: 2px; bottom: -2px; }
+.hp-clim-card { cursor: pointer; }
+.hp-clim-pop-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
+.hp-clim-pop-tabs .hp-btn.lit { background: color-mix(in srgb, #7fc8f8 24%, transparent); border-color: color-mix(in srgb, #7fc8f8 45%, transparent); }
+.hp-clim-pop-list { display: grid; gap: 4px; }
+.hp-clim-pop-item .hp-app-chart { margin-top: 8px; }
+.hp-clim-pop-head { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.hp-clim-pop-head span { margin-right: auto; opacity: .85; }
+.hp-clim-pop-head b { font-size: 18px; font-weight: 600; }
+.hp-clim-pop-head ha-icon { --mdc-icon-size: 18px; opacity: .7; }
+.hp-pk-chart .line.hum { stroke: #7fc8f8; }
+.hp-pk-chart .area.hum { fill: color-mix(in srgb, #7fc8f8 18%, transparent); }
 .hp-clim-card.heating { box-shadow: inset 0 0 0 1px rgba(255,152,0,.45); }
 .hp-music-pins[hidden] { display: none; }
 .hp-browse-item { position: relative; }
@@ -32625,6 +32636,9 @@ function watchRestart(conn, urlPath) {
 // custom_components/hauspanel/frontend/lib/climateview.js
 init_util();
 init_util();
+init_model();
+init_dialogs();
+init_popkit();
 var DAY = 24 * 3600 * 1e3;
 var REFRESH2 = 5 * 60 * 1e3;
 function parseHistory(rows, from) {
@@ -32666,6 +32680,21 @@ var num5 = (st) => {
   const v = Number(st?.state);
   return Number.isFinite(v) ? v : null;
 };
+function roomSensors(a, hass) {
+  const ids = [...new Set([a.temperature, a.humidity, ...a.sensors || [], ...a.all || []].filter(Boolean))];
+  const out = [];
+  for (const id of ids) {
+    const st = hass.states[id];
+    if (!st || domainOf(id) !== "sensor" || !Number.isFinite(Number(st.state))) continue;
+    const dc = st.attributes?.device_class;
+    if (dc !== "temperature" && dc !== "humidity") continue;
+    const picked2 = id === a.temperature || id === a.humidity;
+    const reg = hass.entities?.[id];
+    if (!picked2 && (reg?.platform === "versatile_thermostat" || NOT_AIR.test(`${st.attributes?.friendly_name || ""} ${id}`))) continue;
+    out.push({ id, kind: dc, value: Number(st.state), unit: st.attributes?.unit_of_measurement || (dc === "humidity" ? "%" : "\xB0C"), name: st.attributes?.friendly_name || id });
+  }
+  return out.sort((x, y) => x.kind === y.kind ? 0 : x.kind === "temperature" ? -1 : 1);
+}
 function climateRooms(ctx, hass = ctx.hass) {
   return ctx.roomList().map((a) => {
     const tiles = [.../* @__PURE__ */ new Set([...a.tiles || [], ...a.all || []])];
@@ -32677,11 +32706,49 @@ function climateRooms(ctx, hass = ctx.hass) {
     const target = cs && cs.attributes?.temperature != null ? Number(cs.attributes.temperature) : null;
     const open = tiles.some((id) => domainOf(id) === "binary_sensor" && hass.states[id]?.attributes?.device_class === "window" && hass.states[id]?.state === "on");
     const action = cs?.attributes?.hvac_action;
-    return { id: a.id, name: a.name, sensor: a.temperature && num5(hass.states[a.temperature]) != null ? a.temperature : null, temp, hum, target: Number.isFinite(target) ? target : null, open, heating: action === "heating", auto: cs && cs.state === "auto" };
+    return { id: a.id, name: a.name, sensors: roomSensors(a, hass), sensor: a.temperature && num5(hass.states[a.temperature]) != null ? a.temperature : null, temp, hum, target: Number.isFinite(target) ? target : null, open, heating: action === "heating", auto: cs && cs.state === "auto" };
   }).filter(Boolean);
 }
 var f1 = (n) => n.toFixed(1).replace(".", ",");
-function roomCard2(r, hass) {
+function openRoomHistory(ctx, r) {
+  const sheet = openSheet(ctx, { title: r.name, subtitle: "Verlauf der Sensoren", cls: "hp-clim-pop" });
+  let hours = 24;
+  const list = h("div", { class: "hp-clim-pop-list" });
+  const tabs = [[24, "24 Std."], [168, "7 Tage"]].map(([hrs, label]) => {
+    const b = h("button", { class: `hp-btn ghost${hrs === hours ? " lit" : ""}`, onclick: () => {
+      hours = hrs;
+      tabs.forEach((x) => x.el.classList.toggle("lit", x.hrs === hrs));
+      draw();
+    } }, label);
+    return { hrs, el: b };
+  });
+  const draw = () => {
+    const hs = ctx.hass;
+    const sensors = r.sensors.map((x) => ({ ...x, value: num5(hs.states[x.id]) ?? x.value }));
+    list.replaceChildren();
+    if (!sensors.length) {
+      list.append(h("div", { class: "hp-muted" }, "Keine Temperatur- oder Feuchtesensoren in diesem Raum."));
+      return;
+    }
+    for (const s of sensors) {
+      const hum = s.kind === "humidity";
+      const chart2 = historyChart(ctx, { label: "", hours, series: [{ id: s.id, cls: hum ? "hum" : "now", area: true }], unit: s.unit === "%" ? " %" : "\xB0", digits: hum ? 0 : 1, minSpan: hum ? 5 : 1 });
+      const name = String(s.name).replace(new RegExp(r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "").replace(/\s+/g, " ").trim() || s.name;
+      const val = hum ? `${Math.round(s.value)} %` : `${f1(s.value)}\xB0`;
+      list.append(h(
+        "div",
+        { class: `hp-clim-pop-item ${hum ? "hum" : ""}` },
+        h("div", { class: "hp-clim-pop-head" }, icon(hum ? "mdi:water-percent" : "mdi:thermometer"), h("span", {}, name), h("b", {}, val)),
+        chart2
+      ));
+      chart2.load(hs);
+    }
+  };
+  sheet.body.append(h("div", { class: "hp-clim-pop-tabs" }, ...tabs.map((x) => x.el)), list);
+  draw();
+  return sheet;
+}
+function roomCard2(r, hass, ctx) {
   const pts = r.sensor ? [...cache3.get(r.sensor)?.pts || []] : [];
   if (pts.length) pts.push({ t: Date.now(), v: r.temp });
   const W = 300, H = 96, t1 = Date.now(), t0 = t1 - DAY;
@@ -32695,7 +32762,19 @@ function roomCard2(r, hass) {
   }
   return h(
     "div",
-    { class: `hp-card hp-clim-card${r.heating ? " heating" : ""}`, dataset: { key: r.id } },
+    {
+      class: `hp-card hp-clim-card${r.heating ? " heating" : ""}`,
+      dataset: { key: r.id },
+      role: "button",
+      tabindex: "0",
+      onclick: () => openRoomHistory(ctx, r),
+      onkeydown: (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openRoomHistory(ctx, r);
+        }
+      }
+    },
     h(
       "div",
       { class: "hp-clim-head" },
@@ -32721,7 +32800,7 @@ function climateView(ctx) {
     const s = JSON.stringify(rooms) + Math.floor(Date.now() / 6e4);
     if (s === sig) return;
     sig = s;
-    root.replaceChildren(...rooms.length ? rooms.map((r) => roomCard2(r, hass)) : [h("div", { class: "hp-muted" }, "Keine R\xE4ume mit Temperatur gefunden.")]);
+    root.replaceChildren(...rooms.length ? rooms.map((r) => roomCard2(r, hass, ctx)) : [h("div", { class: "hp-muted" }, "Keine R\xE4ume mit Temperatur gefunden.")]);
     const ids = rooms.map((r) => r.sensor).filter(Boolean);
     if (!loading && ids.length) {
       loading = true;

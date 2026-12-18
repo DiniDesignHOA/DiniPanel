@@ -1,6 +1,9 @@
 // DiniPanel: the climate page as a wall of rooms, each with its temperature curve of the last 24 hours.
 import { h, icon } from "./util.js";
 import { domainOf } from "./util.js";
+import { NOT_AIR } from "./model.js";
+import { openSheet } from "./dialogs.js";
+import { historyChart } from "./popkit.js";
 
 const DAY = 24 * 3600 * 1000;
 const REFRESH = 5 * 60 * 1000;
@@ -48,6 +51,23 @@ async function load(hass, ids) {
 
 const num = (st) => { const v = Number(st?.state); return Number.isFinite(v) ? v : null; };
 
+/** Every temperature and humidity sensor of a room, the one picked for the room first. Helpers of a thermostat and device temperatures (printer bed, nozzle) stay out. */
+export function roomSensors(a, hass) {
+  const ids = [...new Set([a.temperature, a.humidity, ...(a.sensors || []), ...(a.all || [])].filter(Boolean))];
+  const out = [];
+  for (const id of ids) {
+    const st = hass.states[id];
+    if (!st || domainOf(id) !== "sensor" || !Number.isFinite(Number(st.state))) continue;
+    const dc = st.attributes?.device_class;
+    if (dc !== "temperature" && dc !== "humidity") continue;
+    const picked = id === a.temperature || id === a.humidity;
+    const reg = hass.entities?.[id];
+    if (!picked && (reg?.platform === "versatile_thermostat" || NOT_AIR.test(`${st.attributes?.friendly_name || ""} ${id}`))) continue;
+    out.push({ id, kind: dc, value: Number(st.state), unit: st.attributes?.unit_of_measurement || (dc === "humidity" ? "%" : "°C"), name: st.attributes?.friendly_name || id });
+  }
+  return out.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "temperature" ? -1 : 1));
+}
+
 /** One entry per room that has a thermometer or a thermostat. */
 export function climateRooms(ctx, hass = ctx.hass) {
   return ctx.roomList().map((a) => {
@@ -60,13 +80,42 @@ export function climateRooms(ctx, hass = ctx.hass) {
     const target = cs && cs.attributes?.temperature != null ? Number(cs.attributes.temperature) : null;
     const open = tiles.some((id) => domainOf(id) === "binary_sensor" && hass.states[id]?.attributes?.device_class === "window" && hass.states[id]?.state === "on");
     const action = cs?.attributes?.hvac_action;
-    return { id: a.id, name: a.name, sensor: a.temperature && num(hass.states[a.temperature]) != null ? a.temperature : null, temp, hum, target: Number.isFinite(target) ? target : null, open, heating: action === "heating", auto: cs && cs.state === "auto" };
+    return { id: a.id, name: a.name, sensors: roomSensors(a, hass), sensor: a.temperature && num(hass.states[a.temperature]) != null ? a.temperature : null, temp, hum, target: Number.isFinite(target) ? target : null, open, heating: action === "heating", auto: cs && cs.state === "auto" };
   }).filter(Boolean);
 }
 
 const f1 = (n) => n.toFixed(1).replace(".", ",");
 
-function roomCard(r, hass) {
+/** The sheet behind a room card: one curve for every temperature and humidity sensor of the room. */
+export function openRoomHistory(ctx, r) {
+  const sheet = openSheet(ctx, { title: r.name, subtitle: "Verlauf der Sensoren", cls: "hp-clim-pop" });
+  let hours = 24;
+  const list = h("div", { class: "hp-clim-pop-list" });
+  const tabs = [[24, "24 Std."], [168, "7 Tage"]].map(([hrs, label]) => {
+    const b = h("button", { class: `hp-btn ghost${hrs === hours ? " lit" : ""}`, onclick: () => { hours = hrs; tabs.forEach((x) => x.el.classList.toggle("lit", x.hrs === hrs)); draw(); } }, label);
+    return { hrs, el: b };
+  });
+  const draw = () => {
+    const hs = ctx.hass;
+    const sensors = r.sensors.map((x) => ({ ...x, value: num(hs.states[x.id]) ?? x.value }));
+    list.replaceChildren();
+    if (!sensors.length) { list.append(h("div", { class: "hp-muted" }, "Keine Temperatur- oder Feuchtesensoren in diesem Raum.")); return; }
+    for (const s of sensors) {
+      const hum = s.kind === "humidity";
+      const chart = historyChart(ctx, { label: "", hours, series: [{ id: s.id, cls: hum ? "hum" : "now", area: true }], unit: s.unit === "%" ? " %" : "°", digits: hum ? 0 : 1, minSpan: hum ? 5 : 1 });
+      const name = String(s.name).replace(new RegExp(r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "").replace(/\s+/g, " ").trim() || s.name;
+      const val = hum ? `${Math.round(s.value)} %` : `${f1(s.value)}°`;
+      list.append(h("div", { class: `hp-clim-pop-item ${hum ? "hum" : ""}` },
+        h("div", { class: "hp-clim-pop-head" }, icon(hum ? "mdi:water-percent" : "mdi:thermometer"), h("span", {}, name), h("b", {}, val)), chart));
+      chart.load(hs);
+    }
+  };
+  sheet.body.append(h("div", { class: "hp-clim-pop-tabs" }, ...tabs.map((x) => x.el)), list);
+  draw();
+  return sheet;
+}
+
+function roomCard(r, hass, ctx) {
   const pts = r.sensor ? [...(cache.get(r.sensor)?.pts || [])] : [];
   if (pts.length) pts.push({ t: Date.now(), v: r.temp });
   const W = 300, H = 96, t1 = Date.now(), t0 = t1 - DAY;
@@ -78,7 +127,9 @@ function roomCard(r, hass) {
   } else {
     chart.append(h("span", { class: "hp-muted" }, r.sensor ? "Verlauf lädt …" : "Kein Raumsensor für den Verlauf"));
   }
-  return h("div", { class: `hp-card hp-clim-card${r.heating ? " heating" : ""}`, dataset: { key: r.id } },
+  return h("div", { class: `hp-card hp-clim-card${r.heating ? " heating" : ""}`, dataset: { key: r.id }, role: "button", tabindex: "0",
+    onclick: () => openRoomHistory(ctx, r),
+    onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openRoomHistory(ctx, r); } } },
     h("div", { class: "hp-clim-head" }, h("b", {}, r.name),
       r.open ? h("span", { class: "hp-clim-badge warn" }, icon("mdi:window-open-variant"), "Fenster offen") : null,
       r.heating ? h("span", { class: "hp-clim-badge heat" }, icon("mdi:fire"), "heizt") : r.auto ? h("span", { class: "hp-clim-badge" }, "Automatik") : null),
@@ -96,7 +147,7 @@ export function climateView(ctx) {
     const s = JSON.stringify(rooms) + Math.floor(Date.now() / 60000);
     if (s === sig) return;
     sig = s;
-    root.replaceChildren(...(rooms.length ? rooms.map((r) => roomCard(r, hass)) : [h("div", { class: "hp-muted" }, "Keine Räume mit Temperatur gefunden.")]));
+    root.replaceChildren(...(rooms.length ? rooms.map((r) => roomCard(r, hass, ctx)) : [h("div", { class: "hp-muted" }, "Keine Räume mit Temperatur gefunden.")]));
     const ids = rooms.map((r) => r.sensor).filter(Boolean);
     if (!loading && ids.length) {
       loading = true;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.43.0 (DiniPanel)
+
+- **Climate page**: a tap on a room card opens the history of every temperature and humidity sensor in that room, for 24 hours or 7 days.
+
 ## 1.42.0 (DiniPanel)
 
 First DiniPanel release with its own numbering: from here on every update gets the next number (1.43, 1.44, ...) and a GitHub release, so HACS shows a version instead of a commit.
