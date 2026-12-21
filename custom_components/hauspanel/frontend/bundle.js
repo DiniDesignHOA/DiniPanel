@@ -3808,6 +3808,9 @@ function weatherPlatforms(hass) {
   for (const [id, reg] of Object.entries(hass.entities || {})) if (id.startsWith("weather.") && reg?.platform) out.add(reg.platform);
   return out;
 }
+function vacuumDevices(hass) {
+  return new Set(Object.values(hass?.entities || {}).filter((e) => e.entity_id?.startsWith("vacuum.") && e.device_id).map((e) => e.device_id));
+}
 function meterDevices(hass) {
   const out = /* @__PURE__ */ new Set();
   for (const e of Object.values(hass.entities || {})) {
@@ -3928,6 +3931,7 @@ function buildModel(hass, hide) {
     spotify: [],
     all: []
   };
+  const robots = vacuumDevices(hass);
   const seen = /* @__PURE__ */ new Set();
   const consider = (entityId, reg) => {
     if (seen.has(entityId)) return;
@@ -3967,7 +3971,7 @@ function buildModel(hass, hide) {
       if (reg?.platform === "spotify") model.spotify.push(entityId);
     }
     if (domain === "lock" || domain === "alarm_control_panel") model.security.push(entityId);
-    if (domain === "binary_sensor" && SECURITY_BINARY.has(st.attributes.device_class) && !WARNING_PLATFORMS.has(reg?.platform)) model.security.push(entityId);
+    if (domain === "binary_sensor" && SECURITY_BINARY.has(st.attributes.device_class) && !WARNING_PLATFORMS.has(reg?.platform) && !robots.has(reg?.device_id)) model.security.push(entityId);
     if (domain === "camera") model.security.push(entityId);
     if (domain === "scene") area.scenes.push(entityId);
     else if (TILE_DOMAINS.includes(domain)) {
@@ -18304,6 +18308,7 @@ function openShadesOverview(ctx, { title, ids: all }, openClassic) {
 }
 
 // custom_components/hauspanel/frontend/lib/alarm.js
+init_model();
 var ALARM_MODES = [
   ["disarm", "disarmed", "mdi:shield-off-outline", "Unscharf", 0],
   ["arm_night", "armed_night", "mdi:shield-moon", "Nacht", 4],
@@ -18333,7 +18338,10 @@ function needsCode(attrs, svc) {
 }
 function doorLine(ctx, hass = ctx.hass) {
   let doors = statusItems(ctx, hass).doors.filter((id) => id.startsWith("binary_sensor.") && hass.states[id]);
-  if (!doors.length) doors = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.") && hass.states[id].attributes?.device_class === "door");
+  if (!doors.length) {
+    const robots = vacuumDevices(hass);
+    doors = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.") && hass.states[id].attributes?.device_class === "door" && !robots.has(hass.entities?.[id]?.device_id));
+  }
   if (!doors.length) return null;
   const isDoor = (id) => hass.states[id].attributes?.device_class === "door";
   const list = doors.filter(isDoor).length ? doors.filter(isDoor) : doors;

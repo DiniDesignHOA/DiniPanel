@@ -3,6 +3,7 @@
 import { h, icon, entityName, formatTime } from "./util.js";
 import { statusItems } from "./securityview.js";
 import { codePad } from "./overviews.js";
+import { vacuumDevices } from "./model.js";
 
 /** The modes the card offers, in order; the bit is the feature an alarm needs for it (0 = always). */
 export const ALARM_MODES = [
@@ -38,7 +39,11 @@ export function needsCode(attrs, svc) {
 export function doorLine(ctx, hass = ctx.hass) {
   let doors = statusItems(ctx, hass).doors.filter((id) => id.startsWith("binary_sensor.") && hass.states[id]);
   // Without doors in the security list (no room yet), any door contact in HA.
-  if (!doors.length) doors = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.") && hass.states[id].attributes?.device_class === "door");
+  if (!doors.length) {
+    const robots = vacuumDevices(hass);
+    doors = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.") && hass.states[id].attributes?.device_class === "door"
+      && !robots.has(hass.entities?.[id]?.device_id));
+  }
   if (!doors.length) return null;
   const isDoor = (id) => hass.states[id].attributes?.device_class === "door";
   const list = doors.filter(isDoor).length ? doors.filter(isDoor) : doors;
