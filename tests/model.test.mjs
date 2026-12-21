@@ -997,3 +997,23 @@ test("the sensors of a weather service are the outside, not the air of the room 
   assert.equal(a.temperature, "sensor.zentrale_temperature");
   assert.equal(a.humidity, null);
 });
+
+test("the brush cover of a vacuum is no door of the house", () => {
+  const h = fakeHass({
+    areas: { cr: { area_id: "cr", name: "ControlRoom" } },
+    devices: { movi: { id: "movi", area_id: "cr" }, door: { id: "door", area_id: "cr" } },
+    entities: {
+      "vacuum.movi_z60": { device_id: "movi" },
+      "binary_sensor.movi_z60_roller_cover_status": { device_id: "movi" },
+      "binary_sensor.haustuer": { device_id: "door" },
+    },
+    states: {
+      "vacuum.movi_z60": { state: "docked", attributes: {} },
+      "binary_sensor.movi_z60_roller_cover_status": { state: "on", attributes: { device_class: "door" } },
+      "binary_sensor.haustuer": { state: "off", attributes: { device_class: "door" } },
+    },
+  });
+  const m = buildModel(h);
+  assert.ok(m.security.includes("binary_sensor.haustuer"));
+  assert.ok(!m.security.includes("binary_sensor.movi_z60_roller_cover_status"));
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.50.0 (DiniPanel)
+
+- **Vacuum parts are no doors**: binary sensors of a vacuum's device (brush cover, bin lid ...) no longer count as doors or windows in the security list, the warnings or the alarm card.
+
 ## 1.49.0 (DiniPanel)
 
 - **Alarm system in the sidebar**: a large card under the calendar shows the alarm's state in colour, the front door's last change, and big buttons for Disarmed / Night / Away (with the code pad when the alarm has a code). Can be switched off in Settings → Layout → Sidebar.

@@ -159,6 +159,11 @@ export function weatherPlatforms(hass) {
   return out;
 }
 
+/** Device ids that carry a vacuum entity (DiniPanel). */
+export function vacuumDevices(hass) {
+  return new Set(Object.values(hass?.entities || {}).filter((e) => e.entity_id?.startsWith("vacuum.") && e.device_id).map((e) => e.device_id));
+}
+
 export const NOT_AIR = /pool|wasser|water|vorlauf|r(ü|u|ue)cklauf|flow|return|speicher|kessel|boiler|misch|tank|zisterne|cistern|level|kondens|garraum|oven|ofen|dampf|steam|druck|d(ü|u|ue)se|nozzle|bett|bed_temp|cpu|chip|board|akku|batter|k(ü|u|ue)hl|gefrier|fridge|freezer|sauna|grill|soil|boden|ziel|target|soll|setpoint|regulated|\bema\b/i;
 export const OUTSIDE = /au(ß|ss)en|outdoor|outside|exterior/i;
 // A winter garden is indoors, so it is taken out of the name before the test.
@@ -357,6 +362,8 @@ export function buildModel(hass, hide) {
     all: [],
   };
 
+  // Devices with a vacuum: their "doors" (brush cover, bin lid, ...) are parts of the robot, not of the house.
+  const robots = vacuumDevices(hass);
   const seen = new Set();
   const consider = (entityId, reg) => {
     if (seen.has(entityId)) return;
@@ -407,7 +414,7 @@ export function buildModel(hass, hide) {
       if (reg?.platform === "spotify") model.spotify.push(entityId);
     }
     if (domain === "lock" || domain === "alarm_control_panel") model.security.push(entityId);
-    if (domain === "binary_sensor" && SECURITY_BINARY.has(st.attributes.device_class) && !WARNING_PLATFORMS.has(reg?.platform)) model.security.push(entityId);
+    if (domain === "binary_sensor" && SECURITY_BINARY.has(st.attributes.device_class) && !WARNING_PLATFORMS.has(reg?.platform) && !robots.has(reg?.device_id)) model.security.push(entityId);
     if (domain === "camera") model.security.push(entityId);
 
     if (domain === "scene") area.scenes.push(entityId);
