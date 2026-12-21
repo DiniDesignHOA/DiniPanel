@@ -6,11 +6,12 @@ import { WEATHER_ICONS } from "./domains.js";
 import { openWeather } from "./weather.js";
 import { openCalendar, openReminders } from "./agenda.js";
 import { homeSecurity } from "./securityview.js";
+import { alarmWidget } from "./alarm.js";
 import { t } from "./i18n.js";
 
 // scenesBig: one large scene button per row instead of two small ones. cameras: the chosen camera.* ids, in order.
 // agendaMax: how many events (0 = as many as fit next to the rest, "all" = every one). todoMax: how many reminders (#184). agendaDays: how far ahead, 1 = today only.
-export const SIDE_DEFAULTS = { weather: true, agenda: true, status: true, scenes: true, scenesBig: false, onnow: false, rooms: false, camera: false, cameras: [], agendaMax: 0, todoMax: 3, agendaDays: 14, hideOn: [], tabs: false };
+export const SIDE_DEFAULTS = { weather: true, agenda: true, alarm: true, status: true, scenes: true, scenesBig: false, onnow: false, rooms: false, camera: false, cameras: [], agendaMax: 0, todoMax: 3, agendaDays: 14, hideOn: [], tabs: false };
 /**
  * Is the sidebar folded away on this screen? Folding is per screen and stays over a reload, so a wall
  * tablet keeps its wide view and a desk screen its sidebar (#117).
@@ -150,6 +151,8 @@ export function sideWidgets(ctx, { statusBlock, roomNav, selected, scenes, onNow
   // With the security chips under the home status there is room for three events.
   if (on.agenda && (ctx.agenda.calendars().length || ctx.agenda.todoLists().length)) parts.push(agendaWidget(ctx,
     countLimit(on.agendaMax) ?? (on.status && on.scenes && ctx.allScenes().length ? 2 : on.status ? 3 : 4), on.agendaDays, countLimit(on.todoMax) ?? 3));
+  // The alarm system, large, between the calendar and the home status (DiniPanel).
+  if (on.alarm && Object.keys(ctx.hass.states).some((id) => id.startsWith("alarm_control_panel."))) parts.push(alarmWidget(ctx));
   if (on.status) {
     // Gates, garage, locks and doors (lights and the rest are in the categories on the right).
     const sec = homeSecurity(ctx);

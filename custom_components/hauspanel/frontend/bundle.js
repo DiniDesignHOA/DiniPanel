@@ -7880,6 +7880,433 @@ var init_dialogs = __esm({
   }
 });
 
+// custom_components/hauspanel/frontend/lib/car.js
+function carImageUrl(url) {
+  const u = String(url || "").trim();
+  if (/^\/(?!\/)[^\s]*$/.test(u) || /^https?:\/\/[^\s]+$/i.test(u)) return u;
+  return null;
+}
+function carFuelCandidates(hass, dev) {
+  const name = (id) => String(hass.states[id]?.attributes?.friendly_name || id);
+  const rank = { device: 0, fuel: 1, other: 2 };
+  return Object.keys(hass.states || {}).filter((id) => id.startsWith("sensor.") && String(hass.states[id].attributes?.unit_of_measurement || "").trim() === "%" && hass.states[id].attributes?.device_class !== "battery" && hass.states[id].attributes?.device_class !== "humidity").map((id) => ({ id, group: hass.entities?.[id]?.device_id === dev ? "device" : /fuel|tank|kraftstoff|benzin|diesel/i.test(`${id} ${name(id)}`) ? "fuel" : "other" })).sort((a, b) => rank[a.group] - rank[b.group] || name(a.id).localeCompare(name(b.id)));
+}
+function withCarPick(hass, slots, pick) {
+  const out = { ...slots };
+  if (pick?.fuel && hass.states?.[pick.fuel]) out.fuel = pick.fuel;
+  return out;
+}
+function carPlatform(hass, dev) {
+  for (const e of Object.values(hass.entities || {})) if (e.device_id === dev && KNOWN[e.platform]) return e.platform;
+  return null;
+}
+function keySlots(hass, dev, slots) {
+  const out = {};
+  for (const e of Object.values(hass.entities || {})) {
+    if (e.device_id !== dev || !e.translation_key || e.disabled_by) continue;
+    const domain = e.entity_id.split(".")[0];
+    for (const [slot, dom, keys] of slots) {
+      if (!out[slot] && domain === dom && keys.includes(e.translation_key)) out[slot] = e.entity_id;
+    }
+  }
+  return out;
+}
+function carSlots(hass, dev) {
+  const base = slotsOf(hass, dev, SLOTS);
+  const platform = carPlatform(hass, dev);
+  if (!platform) return base;
+  const out = keySlots(hass, dev, KNOWN[platform]);
+  if (platform === VW && !out.cable) {
+    const plug = Object.values(hass.entities || {}).find((e) => e.device_id === dev && !e.disabled_by && VW_PLUG.test(e.entity_id));
+    if (plug) out.cable = plug.entity_id;
+  }
+  if ((platform === STELLANTIS || platform === TOYOTA) && !out.range) {
+    if (out.erange && !out.frange) out.range = out.erange;
+    else if (out.frange && !out.erange) out.range = out.frange;
+  }
+  if (platform === KIA && base.battery && hass.entities?.[base.battery]?.translation_key === KIA_12V) delete base.battery;
+  for (const k of Object.keys(base)) if (platform === SMART && SMART_12V.test(hass.entities?.[base[k]]?.translation_key || "")) delete base[k];
+  if (platform === NISSAN && out.frange && !out.battery) out.range = out.frange;
+  if (platform === NISSAN && !out.range && out.rangeAc) out.range = out.rangeAc;
+  for (const [k, v] of Object.entries(base)) if (!out[k]) out[k] = v;
+  return out;
+}
+function cableIn(hass, id) {
+  const v = String(hass.states[id]?.state ?? "").trim().toLowerCase();
+  if (v === "on" || v === "connected" || v === "true") return true;
+  if (v === "off" || v === "disconnected" || v === "false") return false;
+  return null;
+}
+function carOpenings(hass, dev) {
+  const open = /* @__PURE__ */ new Set();
+  const plain = [];
+  const diag = [];
+  for (const e of Object.values(hass.entities || {})) {
+    if (e.device_id !== dev || !e.entity_id.startsWith("binary_sensor.")) continue;
+    if (e.entity_category && e.entity_category !== "diagnostic") continue;
+    const st = hass.states[e.entity_id];
+    const dc = st?.attributes?.device_class;
+    const what = `${e.translation_key || ""} ${e.entity_id}`;
+    if (dc === "lock") {
+      if (!BONNET.test(what)) (e.entity_category ? diag : plain).push(st);
+    } else if (!e.entity_category && st?.state === "on") {
+      if (dc === "door") open.add(TRUNK.test(what) ? "car_trunk" : BONNET.test(what) ? "car_bonnet" : "car_door");
+      else if (dc === "window") open.add("car_window");
+    }
+  }
+  const locks = plain.length ? plain : diag;
+  return { open: [...open], locks: locks.length, unlocked: locks.filter((st) => st.state === "on").length };
+}
+function carDevices(hass) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const e of Object.values(hass.entities || {})) {
+    if (!e.device_id || seen.has(e.device_id)) continue;
+    const known = !!KNOWN[e.platform];
+    if (!known && !/^sensor\..*_(reichweite|range)$/.test(e.entity_id)) continue;
+    seen.add(e.device_id);
+    const s = carSlots(hass, e.device_id);
+    if (known ? (s.battery || s.fuel || s.tracker) && (s.range || s.erange || s.frange) : s.tracker && (s.battery || s.fuel)) {
+      out.push(e.device_id);
+    }
+  }
+  return out;
+}
+function carName(hass, dev) {
+  const d = hass.devices?.[dev];
+  return d?.name_by_user || d?.name || "";
+}
+function carTilePct(hass, dev, pick) {
+  const s = withCarPick(hass, carSlots(hass, dev), pick);
+  const slot = ringSlot(s);
+  const v = slot === "range" ? null : num(hass, s[slot]);
+  return v == null ? null : Math.max(0, Math.min(100, v));
+}
+function carText(hass, dev, pick) {
+  const s = withCarPick(hass, carSlots(hass, dev), pick);
+  const b = ringSlot(s) === "range" ? null : num(hass, s[ringSlot(s)]);
+  const r = num(hass, s.range) ?? num(hass, s.erange) ?? num(hass, s.frange);
+  const charging = carCharging(hass, s);
+  return [charging ? t("car_charging") : null, b != null ? `${Math.round(b)} %` : null, r != null ? `${Math.round(r)} km` : null].filter(Boolean).join(" \xB7 ");
+}
+function openCar(ctx, dev) {
+  const hass = ctx.hass;
+  const own = ctx.settings?.s?.carPick?.[dev] || {};
+  const s = withCarPick(hass, carSlots(hass, dev), own);
+  const ownImg = carImageUrl(own.image);
+  const known = isKnownCar(hass, dev);
+  const name = carName(hass, dev);
+  const area = ctx.model.areaById.get(hass.devices?.[dev]?.area_id)?.name;
+  const pic = h("img", { class: "hp-car-pic", alt: "" });
+  const picBox = h("div", { class: "hp-car-stage" }, h("i", { class: "hp-car-floor" }), pic, h("span", { class: "hp-car-where" }));
+  const rg = ring("hp-app-ring hp-car-ring");
+  const bBig = h("b");
+  const onFuel = ringSlot(s) === "fuel";
+  const onRange = ringSlot(s) === "range";
+  const battDial = h("div", { class: "hp-car-dial" }, rg.svg, h("div", { class: "hp-app-center" }, h("span", { class: "hp-car-bolt" }, icon(onRange ? "mdi:map-marker-distance" : onFuel ? "mdi:gas-station" : "mdi:lightning-bolt")), bBig, h("small", {}, t(onRange ? "wb_range" : onFuel ? "car_fuel" : "car_battery"))));
+  const fuelFill = h("i");
+  const fuelVal = h("b");
+  const fuel = h("div", { class: "hp-car-fuel" }, h("div", { class: "head" }, h("span", {}, icon("mdi:gas-station"), t("car_fuel")), fuelVal), h("div", { class: "bar" }, fuelFill));
+  const range = h("div", { class: "hp-car-range" });
+  const charge = h("div", { class: "hp-car-charge" });
+  const hero2 = h("div", { class: "hp-car-hero" }, battDial, h("div", { class: "hp-car-side" }, range, s.fuel && !onFuel ? fuel : "", charge));
+  const sLock = stat("mdi:car-key", t("car_locked"));
+  const sOpen = stat("mdi:car-door", t("car_doors"));
+  const sKm = stat("mdi:counter", t("car_mileage"));
+  const sService = stat("mdi:wrench-clock", t("car_service"));
+  const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sLock, sOpen, sKm, sService);
+  const trip = h("div", { class: "hp-car-trip" });
+  const hints = h("div", { class: "hp-app-hints" });
+  const sheet = openSheet(ctx, { title: name, subtitle: area, cls: "appliance car" });
+  const clim = s.climate ? btn("mdi:fan", t("car_climate")) : null;
+  clim?.addEventListener("click", () => {
+    const on = ctx.hass.states[s.climate]?.state !== "off";
+    ctx.hass.callService("climate", "set_hvac_mode", { entity_id: s.climate, hvac_mode: on ? "off" : (ctx.hass.states[s.climate].attributes.hvac_modes || []).find((m) => m !== "off") || "heat_cool" });
+  });
+  const heat = s.windowHeat ? btn("mdi:car-defrost-front", t("car_defrost")) : null;
+  heat?.addEventListener("click", () => ctx.hass.callService("switch", "toggle", { entity_id: s.windowHeat }));
+  const lockB = s.lock ? twoTap(btn("mdi:lock-outline", t("car_lock_now")), () => ctx.hass.callService("lock", "lock", { entity_id: s.lock })) : null;
+  const more = btn("mdi:home-assistant", t("more_short"));
+  more.addEventListener("click", () => {
+    sheet.close();
+    openMoreInfo(ctx.root, s.range || s.battery);
+  });
+  const wb = wallboxes(hass)[0];
+  const wbB = wb ? btn("mdi:ev-station", t("wb_title")) : null;
+  wbB?.addEventListener("click", () => openWallbox(ctx, wb));
+  const foot = h("div", { class: "hp-sheet-actions hp-app-foot hp-pr-foot" }, ...[clim, heat, lockB, wbB || more].filter(Boolean));
+  const press = (id) => () => ctx.hass.callService("button", "press", { entity_id: id });
+  const hornB = s.horn ? twoTap(h("button", { class: "hp-chip" }, icon("mdi:bullhorn-outline"), t("car_horn")), press(s.horn)) : null;
+  const flashB = s.flash ? twoTap(h("button", { class: "hp-chip" }, icon("mdi:car-light-high"), t("car_flash")), press(s.flash)) : null;
+  const acts = hornB || flashB ? h("div", { class: "hp-modes hp-pk-chips hp-car-acts" }, ...[hornB, flashB].filter(Boolean)) : "";
+  sheet.body.append(picBox, hero2, stats, trip, acts, hints, foot);
+  const update = (hs) => {
+    const img = ownImg || hs.states[s.image]?.attributes.entity_picture || hs.states[s.tracker]?.attributes.entity_picture;
+    if (img && pic.dataset.src !== img) {
+      pic.dataset.src = img;
+      pic.src = img;
+    }
+    picBox.classList.toggle("no-pic", !img);
+    const tr = hs.states[s.tracker];
+    const where = tr ? tr.state === "home" ? t("car_home") : tr.state === "not_home" ? t("car_away") : fmtState(hs, tr) || tr.state : "";
+    picBox.querySelector(".hp-car-where").replaceChildren(icon(tr?.state === "home" ? "mdi:home-outline" : "mdi:map-marker-outline"), h("span", {}, where));
+    const b = onRange ? null : num(hs, onFuel ? s.fuel : s.battery);
+    const rangeKm = onRange ? num(hs, s.range) ?? num(hs, s.erange) ?? num(hs, s.frange) : null;
+    rg.set(onRange ? rangeKm != null ? 100 : 0 : b ?? 0);
+    bBig.textContent = onRange ? rangeKm != null ? `${Math.round(rangeKm)} km` : "\u2013" : b != null ? `${Math.round(b)}%` : "\u2013";
+    const charging = carCharging(hs, s);
+    hero2.classList.toggle("charging", charging);
+    hero2.dataset.tone = b != null && b < (onFuel ? 15 : 20) ? "low" : "";
+    const f = num(hs, s.fuel);
+    fuelFill.style.width = `${f ?? 0}%`;
+    fuelVal.textContent = f != null ? `${Math.round(f)} %` : "\u2013";
+    fuel.dataset.tone = f != null && f < 15 ? "low" : "";
+    const r = num(hs, s.range);
+    const er = num(hs, s.erange);
+    const fr = num(hs, s.frange);
+    range.replaceChildren(
+      h("div", { class: "total" }, h("b", {}, r != null ? fmt(hs, r) : "\u2013"), h("small", {}, "km")),
+      h("div", { class: "split" }, ...er != null ? [h("span", { class: "e" }, icon("mdi:lightning-bolt"), `${fmt(hs, er)} km`)] : [], ...fr != null ? [h("span", { class: "f" }, icon("mdi:gas-station"), `${fmt(hs, fr)} km`)] : [])
+    );
+    const lim = num(hs, s.chargeLimit);
+    const left = chargeLeftMin(hs, s.chargeLeft);
+    const pw = num(hs, s.chargePower);
+    const cable = cableIn(hs, s.cable) === true;
+    let ctext = "";
+    if (charging) ctext = [t("car_charging"), pw ? `${fmt(hs, pw, 1)} kW` : null, left ? t("car_until", { time: clock(hs, new Date(Date.now() + left * 6e4)) }) : lim ? t("car_to", { n: lim }) : null].filter(Boolean).join(" \xB7 ");
+    else if (plugKey(hs, s)) ctext = t(plugKey(hs, s));
+    charge.replaceChildren(...ctext ? [icon(charging ? "mdi:ev-station" : cable ? "mdi:power-plug" : "mdi:power-plug-off-outline"), h("span", {}, ctext)] : []);
+    charge.classList.toggle("on", charging);
+    const con = s.lock ? null : carOpenings(hs, dev);
+    const hasLock = con ? con.locks > 0 : !!s.lock;
+    const locked = con ? con.unlocked === 0 : hs.states[s.lock]?.state === "locked";
+    sLock.set(hasLock ? locked ? t("car_yes") : t("car_no") : "\u2013");
+    sLock.classList.toggle("warn", hasLock && !locked);
+    const opens = known && con ? con.open.map((k) => t(k)) : [["doors", "car_door"], ["windows", "car_window"], ["trunk", "car_trunk"], ["bonnet", "car_bonnet"]].filter(([k]) => hs.states[s[k]]?.state === "on" && hs.states[s[k]].attributes?.device_class !== "lock").map(([, l]) => t(l));
+    sOpen.set(opens.length ? opens.join(", ") : t("car_all_closed"));
+    sOpen.classList.toggle("warn", opens.length > 0);
+    const km = num(hs, s.mileage);
+    sKm.set(km != null ? `${fmt(hs, km)} km` : "\u2013");
+    const days = num(hs, s.inspDays);
+    const skm = num(hs, s.inspKm);
+    sService.set(days != null ? t("car_in_days", { n: fmt(hs, days) }) : skm != null ? `${fmt(hs, skm)} km` : "\u2013");
+    sService.querySelector("small").textContent = days != null && skm != null ? `${t("car_service")} \xB7 ${fmt(hs, skm)} km` : t("car_service");
+    const tk = num(hs, s.tripKm);
+    const dToday = num(hs, s.distToday);
+    const dMonth = num(hs, s.distMonth);
+    trip.replaceChildren(...tk != null ? [
+      h("div", { class: "hp-label" }, t("car_last_trip")),
+      h(
+        "div",
+        { class: "row" },
+        h("span", {}, icon("mdi:map-marker-distance"), `${fmt(hs, tk)} km`),
+        h("span", {}, icon("mdi:timer-outline"), `${fmt(hs, num(hs, s.tripMin))} min`),
+        ...num(hs, s.tripFuel) != null ? [h("span", {}, icon("mdi:gas-station-outline"), `${fmt(hs, num(hs, s.tripFuel), 1)} l/100`)] : []
+      )
+    ] : dToday != null || dMonth != null ? [
+      h("div", { class: "hp-label" }, t("car_distance")),
+      h(
+        "div",
+        { class: "row" },
+        ...dToday != null ? [h("span", {}, icon("mdi:calendar-today"), `${t("today")} ${fmt(hs, dToday)} km`)] : [],
+        ...dMonth != null ? [h("span", {}, icon("mdi:calendar-month-outline"), `${t("car_this_month")} ${fmt(hs, dMonth)} km`)] : []
+      )
+    ] : []);
+    const list = [];
+    if (opens.length) list.push(hint("mdi:car-door", t("car_open_hint", { what: opens.join(", ") }), true));
+    if (hasLock && !locked) list.push(hint("mdi:lock-open-variant-outline", t("car_unlocked_hint")));
+    if (days != null && days < 30) list.push(hint("mdi:wrench-outline", t("car_service_soon", { n: fmt(hs, days) })));
+    const upd = hs.states[s.updated]?.state;
+    if (upd && live2(hs, s.updated)) list.push(h("div", { class: "hp-car-updated" }, icon("mdi:update"), t("car_updated", { when: ago(hs, upd) }), num(hs, s.outside) != null ? ` \xB7 ${fmt(hs, num(hs, s.outside), 0)}\xB0 ${t("car_outside")}` : ""));
+    hints.replaceChildren(...list);
+    if (clim) {
+      const on = hs.states[s.climate]?.state && hs.states[s.climate].state !== "off";
+      clim.classList.toggle("lit", !!on);
+      clim.querySelector("span").textContent = on ? t("car_climate_off") : t("car_climate");
+    }
+    heat?.classList.toggle("lit", hs.states[s.windowHeat]?.state === "on");
+    if (lockB) lockB.hidden = locked || !live2(hs, s.lock);
+    const shown = [...foot.children].filter((b2) => !b2.hidden).length;
+    foot.style.gridTemplateColumns = shown === 3 ? "repeat(3, minmax(0, 1fr))" : "";
+  };
+  update(hass);
+  sheet.updaters.push(update);
+}
+var SLOTS, VW, VW_SLOTS, STELLANTIS, STELLANTIS_SLOTS, KIA, KIA_SLOTS, KIA_12V, SMART, SMART_SLOTS, SMART_12V, NISSAN, NISSAN_SLOTS, TOYOTA, TOYOTA_SLOTS, SKODA, SKODA_SLOTS, KNOWN, isKnownCar, VW_PLUG, plugKey, carCharging, TRUNK, BONNET, carOf, ringSlot;
+var init_car = __esm({
+  "custom_components/hauspanel/frontend/lib/car.js"() {
+    init_util();
+    init_domains();
+    init_dialogs();
+    init_i18n();
+    init_popkit();
+    init_wallbox();
+    SLOTS = [
+      ["battery", /^sensor\..*_(batteriestand|battery_level|battery_percentage)$/],
+      ["fuel", /^sensor\..*_(fullstand_tank|fuel_level)$/],
+      ["range", /^sensor\.(?!.*(elektrische|fossile|electric|combustion|fuel)_(reichweite|range)$).*_(reichweite|range)$/],
+      ["erange", /^sensor\..*_(elektrische_reichweite|electric_range)$/],
+      ["frange", /^sensor\..*_(fossile_reichweite|combustion_range|fuel_range)$/],
+      ["chargeState", /^sensor\..*_(ladestatus|charging_state)$/],
+      ["chargePower", /^sensor\..*_(ladeleistung|charging_power)$/],
+      ["chargeLeft", /^sensor\..*_(verbleibende_ladezeit|remaining_charging_time)$/],
+      ["chargeLimit", /^sensor\..*_(ladegrenze_in_prozent|target_battery_percentage)$/],
+      // A plug sensor can be a binary_sensor or a sensor that says True/False (smart, #49).
+      ["cable", /^(binary_)?sensor\..*_(ladekabel|charger_connected)$/],
+      ["mileage", /^sensor\..*_(kilometerstand|mileage|odometer)$/],
+      ["inspDays", /^sensor\..*_(nachste_inspektion|service_inspection)$/],
+      ["inspKm", /^sensor\..*_(nachste_inspektion_2|service_inspection_distance)$/],
+      ["oilDays", /^sensor\..*_(ol_service|oil_service)$/],
+      ["outside", /^sensor\..*_(aussentemperatur|outside_temperature)$/],
+      ["updated", /^sensor\..*_(letzte_aktualisierung|last_updated)$/],
+      ["tripKm", /^sensor\..*_(last_trip_mileage)$/],
+      ["tripMin", /^sensor\..*_(last_trip_travel_time)$/],
+      ["tripFuel", /^sensor\..*_(last_trip_average_fuel_consumption)$/],
+      ["tracker", /^device_tracker\./],
+      ["lock", /^lock\./],
+      ["climate", /^climate\./],
+      ["windowHeat", /^switch\..*_(scheiben_beheizen|window_heating)$/],
+      ["image", /^image\./],
+      ["doors", /^binary_sensor\..*_(turen_offen|doors)$/],
+      ["windows", /^binary_sensor\..*_(fenster|windows)$/],
+      ["trunk", /^binary_sensor\..*_(kofferraum|trunk)$/],
+      ["bonnet", /^binary_sensor\..*_(motorhaube|bonnet|hood)$/]
+    ];
+    VW = "volkswagen_connect";
+    VW_SLOTS = [
+      ["battery", "sensor", ["soc", "state_of_charge", "battery_level_hv_value", "battery_state_report_soc"]],
+      ["fuel", "sensor", ["fuel_level_current_level"]],
+      ["range", "sensor", ["cruising_range_combined", "primary_range"]],
+      ["erange", "sensor", ["electric_range", "cruising_range_secondary_engine"]],
+      ["frange", "sensor", ["cruising_range_primary_engine"]],
+      ["chargeState", "sensor", ["charging_state", "charging_state_report_current_charge_state"]],
+      ["chargePower", "sensor", ["charge_power", "battery_state_report_charge_power"]],
+      ["chargeLeft", "sensor", ["charge_time_remaining", "battery_state_report_remaining_charging_time_complete"]],
+      ["chargeLimit", "sensor", ["target_soc", "settings_target_soc"]],
+      // 0.5.40 has the plug as a sensor ("Connected"/"Disconnected"), older ones as a binary_sensor.
+      ["cable", "binary_sensor", ["plug_connection"]],
+      ["cable", "sensor", ["plug_connection"]],
+      ["mileage", "sensor", ["odometer", "mileage", "mileage_value"]],
+      ["inspDays", "sensor", ["inspection_due_days"]],
+      ["inspKm", "sensor", ["inspection_due_km"]],
+      ["oilDays", "sensor", ["oil_service_due_days"]],
+      ["outside", "sensor", ["outside_temperature", "outdoor_temperature"]],
+      ["updated", "sensor", ["last_report", "car_captured_time"]],
+      ["image", "image", ["image", "image_view_front_left", "image_view_side_left"]]
+    ];
+    STELLANTIS = "stellantis_vehicles";
+    STELLANTIS_SLOTS = [
+      ["battery", "sensor", ["battery"]],
+      ["fuel", "sensor", ["fuel"]],
+      ["erange", "sensor", ["autonomy"]],
+      ["frange", "sensor", ["fuel_autonomy"]],
+      ["charging", "binary_sensor", ["battery_charging"]],
+      ["cable", "binary_sensor", ["battery_plugged"]],
+      ["chargeLeft", "sensor", ["battery_charging_end"]],
+      ["chargeLimit", "number", ["battery_charging_limit"]],
+      ["mileage", "sensor", ["mileage"]],
+      ["inspDays", "sensor", ["days_before_maintenance"]],
+      ["inspKm", "sensor", ["mileage_before_maintenance"]],
+      ["outside", "sensor", ["temperature"]],
+      ["trunk", "binary_sensor", ["door_trunk"]],
+      ["tracker", "device_tracker", ["vehicle"]]
+    ];
+    KIA = "kia_uvo";
+    KIA_SLOTS = [
+      ["battery", "sensor", ["ev_battery_percentage"]],
+      ["fuel", "sensor", ["fuel_level"]],
+      ["range", "sensor", ["total_driving_range"]],
+      ["erange", "sensor", ["ev_driving_range"]],
+      ["frange", "sensor", ["fuel_driving_range"]],
+      ["charging", "binary_sensor", ["ev_battery_is_charging"]],
+      ["cable", "binary_sensor", ["ev_battery_is_plugged_in"]],
+      ["chargeLeft", "sensor", ["ev_estimated_current_charge_duration"]],
+      ["mileage", "sensor", ["odometer"]],
+      ["outside", "sensor", ["air_temperature"]],
+      ["updated", "sensor", ["last_updated_at"]],
+      ["trunk", "binary_sensor", ["trunk_is_open"]],
+      ["bonnet", "binary_sensor", ["hood_is_open"]],
+      ["tracker", "device_tracker", ["location"]]
+    ];
+    KIA_12V = "car_battery_percentage";
+    SMART = "smarthashtag";
+    SMART_SLOTS = [
+      ["battery", "sensor", ["remaining_battery_percent"]],
+      ["range", "sensor", ["remaining_range"]],
+      ["chargeState", "sensor", ["charging_status"]],
+      ["cable", "sensor", ["is_charger_connected"]],
+      ["chargePower", "sensor", ["charging_power"]],
+      ["chargeLeft", "sensor", ["charging_time_remaining"]],
+      ["chargeLimit", "sensor", ["charging_target_soc"]],
+      ["chargeLimit", "number", ["charging_limit"]],
+      ["mileage", "sensor", ["odometer"]],
+      ["outside", "sensor", ["exterior_temperature"]],
+      ["updated", "sensor", ["last_update"]],
+      ["trunk", "binary_sensor", ["trunk_open_status"]]
+    ];
+    SMART_12V = /^main_batter/;
+    NISSAN = "nissan_connect";
+    NISSAN_SLOTS = [
+      ["battery", "sensor", ["battery_level"]],
+      ["fuel", "sensor", ["fuel_level"]],
+      ["range", "sensor", ["range_ac_off"]],
+      ["rangeAc", "sensor", ["range_ac_on"]],
+      ["frange", "sensor", ["fuel_range"]],
+      ["charging", "binary_sensor", ["charging"]],
+      ["cable", "binary_sensor", ["plugged"]],
+      ["mileage", "sensor", ["odometer"]],
+      ["outside", "sensor", ["external_temperature"]],
+      ["updated", "sensor", ["last_updated"]],
+      ["tracker", "device_tracker", ["location"]],
+      // A231 (#148): horn, flash lights and the distance driven today and this month.
+      ["horn", "button", ["honk_horn"]],
+      ["flash", "button", ["flash_lights"]],
+      ["distToday", "sensor", ["daily_distance"]],
+      ["distMonth", "sensor", ["monthly_distance"]]
+    ];
+    TOYOTA = "toyota";
+    TOYOTA_SLOTS = [
+      ["battery", "sensor", ["battery_level", "phev_usable_battery_level"]],
+      ["fuel", "sensor", ["fuel_level"]],
+      ["range", "sensor", ["total_range"]],
+      ["erange", "sensor", ["battery_range"]],
+      ["frange", "sensor", ["fuel_range"]],
+      ["chargeState", "sensor", ["charging_status"]],
+      ["chargeLeft", "sensor", ["remaining_charge_time"]],
+      ["mileage", "sensor", ["odometer"]],
+      ["distToday", "sensor", ["current_day_statistics"]],
+      ["distMonth", "sensor", ["current_month_statistics"]],
+      ["tracker", "device_tracker", ["parking_location"]]
+    ];
+    SKODA = "skoda";
+    SKODA_SLOTS = [
+      ["battery", "sensor", ["battery_percentage"]],
+      ["fuel", "sensor", ["fuel_level"]],
+      ["range", "sensor", ["total_range"]],
+      ["erange", "sensor", ["electric_range"]],
+      ["chargeState", "sensor", ["charging_state"]],
+      ["chargePower", "sensor", ["charging_power"]],
+      ["chargeLeft", "sensor", ["remaining_time_to_full_battery"]],
+      ["chargeLimit", "number", ["charge_limit"]],
+      ["cable", "binary_sensor", ["charging_cable"]],
+      ["charging", "switch", ["charging"]],
+      ["mileage", "sensor", ["mileage"]]
+    ];
+    KNOWN = { [VW]: VW_SLOTS, [STELLANTIS]: STELLANTIS_SLOTS, [KIA]: KIA_SLOTS, [SMART]: SMART_SLOTS, [NISSAN]: NISSAN_SLOTS, [TOYOTA]: TOYOTA_SLOTS, [SKODA]: SKODA_SLOTS };
+    isKnownCar = (hass, dev) => !!carPlatform(hass, dev);
+    VW_PLUG = /^sensor\..*_charging_plug1_connectionstate$/;
+    plugKey = (hass, s) => cableIn(hass, s.cable) === true ? "car_plugged" : cableIn(hass, s.cable) === false ? "car_not_plugged" : "";
+    carCharging = (hass, s) => /^(dc_)?charging$|^laden$/i.test(hass.states[s.chargeState]?.state || "") || hass.states[s.charging]?.state === "on";
+    TRUNK = /trunk|tailgate|kofferraum|heckklappe/i;
+    BONNET = /bonnet|hood|motorhaube/i;
+    carOf = (hass, entityId) => {
+      const dev = hass.entities?.[entityId]?.device_id;
+      return dev && carDevices(hass).includes(dev) ? dev : null;
+    };
+    ringSlot = (s) => !s?.battery && s?.fuel ? "fuel" : !s?.battery && !s?.fuel && (s?.range || s?.erange || s?.frange) ? "range" : "battery";
+  }
+});
+
 // custom_components/hauspanel/frontend/lib/water.js
 function waterSources(hass, prefs) {
   return (prefs?.energy_sources || []).filter((x) => x.type === "water" && x.stat_energy_from).map((s) => ({
@@ -8068,14 +8495,14 @@ function socSensor(hass, s, picks) {
 }
 function capacityOf(hass, s) {
   if (s.capacity) return s.capacity;
-  const v = num4(hass?.states?.[s.entityCapacity]?.state);
+  const v = num3(hass?.states?.[s.entityCapacity]?.state);
   return v > 0 ? v : null;
 }
 function batterySoc(hass, prefs, picks) {
   const all = batterySources(prefs);
   const parts = all.map((s) => {
     const id = socSensor(hass, s, picks);
-    const v = num4(hass?.states?.[id]?.state);
+    const v = num3(hass?.states?.[id]?.state);
     if (!id || v == null) return null;
     return { key: s.key, id, name: batteryName(hass, s, all.length > 1), pct: Math.max(0, Math.min(100, v)), capacity: capacityOf(hass, s) };
   }).filter(Boolean);
@@ -8086,13 +8513,13 @@ function batterySoc(hass, prefs, picks) {
   const pct = weigh ? parts.reduce((a, p) => a + p.pct * p.capacity, 0) / total : parts.reduce((a, p) => a + p.pct, 0) / parts.length;
   return { pct, parts };
 }
-var batteryKey, num4, batterySources, batteryName, socSensors, socText;
+var batteryKey, num3, batterySources, batteryName, socSensors, socText;
 var init_battery = __esm({
   "custom_components/hauspanel/frontend/lib/battery.js"() {
     init_util();
     init_i18n();
     batteryKey = (s, i) => s?.stat_energy_from || s?.stat_energy_to || s?.stat_soc || `battery_${i}`;
-    num4 = (v) => {
+    num3 = (v) => {
       const n = Number(v);
       return Number.isFinite(n) ? n : null;
     };
@@ -8102,7 +8529,7 @@ var init_battery = __esm({
       to: s.stat_energy_to || null,
       rate: s.stat_rate || null,
       soc: s.stat_soc || null,
-      capacity: num4(s.capacity) > 0 ? num4(s.capacity) : null,
+      capacity: num3(s.capacity) > 0 ? num3(s.capacity) : null,
       entityCapacity: s.entity_capacity || null,
       name: s.name || null
     }));
@@ -9539,433 +9966,6 @@ var init_wallbox = __esm({
       const u = hass.states[id].attributes.unit_of_measurement;
       return u === "Wh" ? v / 1e3 : u === "MWh" ? v * 1e3 : v;
     };
-  }
-});
-
-// custom_components/hauspanel/frontend/lib/car.js
-function carImageUrl(url) {
-  const u = String(url || "").trim();
-  if (/^\/(?!\/)[^\s]*$/.test(u) || /^https?:\/\/[^\s]+$/i.test(u)) return u;
-  return null;
-}
-function carFuelCandidates(hass, dev) {
-  const name = (id) => String(hass.states[id]?.attributes?.friendly_name || id);
-  const rank = { device: 0, fuel: 1, other: 2 };
-  return Object.keys(hass.states || {}).filter((id) => id.startsWith("sensor.") && String(hass.states[id].attributes?.unit_of_measurement || "").trim() === "%" && hass.states[id].attributes?.device_class !== "battery" && hass.states[id].attributes?.device_class !== "humidity").map((id) => ({ id, group: hass.entities?.[id]?.device_id === dev ? "device" : /fuel|tank|kraftstoff|benzin|diesel/i.test(`${id} ${name(id)}`) ? "fuel" : "other" })).sort((a, b) => rank[a.group] - rank[b.group] || name(a.id).localeCompare(name(b.id)));
-}
-function withCarPick(hass, slots, pick) {
-  const out = { ...slots };
-  if (pick?.fuel && hass.states?.[pick.fuel]) out.fuel = pick.fuel;
-  return out;
-}
-function carPlatform(hass, dev) {
-  for (const e of Object.values(hass.entities || {})) if (e.device_id === dev && KNOWN[e.platform]) return e.platform;
-  return null;
-}
-function keySlots(hass, dev, slots) {
-  const out = {};
-  for (const e of Object.values(hass.entities || {})) {
-    if (e.device_id !== dev || !e.translation_key || e.disabled_by) continue;
-    const domain = e.entity_id.split(".")[0];
-    for (const [slot, dom, keys] of slots) {
-      if (!out[slot] && domain === dom && keys.includes(e.translation_key)) out[slot] = e.entity_id;
-    }
-  }
-  return out;
-}
-function carSlots(hass, dev) {
-  const base = slotsOf(hass, dev, SLOTS3);
-  const platform = carPlatform(hass, dev);
-  if (!platform) return base;
-  const out = keySlots(hass, dev, KNOWN[platform]);
-  if (platform === VW && !out.cable) {
-    const plug = Object.values(hass.entities || {}).find((e) => e.device_id === dev && !e.disabled_by && VW_PLUG.test(e.entity_id));
-    if (plug) out.cable = plug.entity_id;
-  }
-  if ((platform === STELLANTIS || platform === TOYOTA) && !out.range) {
-    if (out.erange && !out.frange) out.range = out.erange;
-    else if (out.frange && !out.erange) out.range = out.frange;
-  }
-  if (platform === KIA && base.battery && hass.entities?.[base.battery]?.translation_key === KIA_12V) delete base.battery;
-  for (const k of Object.keys(base)) if (platform === SMART && SMART_12V.test(hass.entities?.[base[k]]?.translation_key || "")) delete base[k];
-  if (platform === NISSAN && out.frange && !out.battery) out.range = out.frange;
-  if (platform === NISSAN && !out.range && out.rangeAc) out.range = out.rangeAc;
-  for (const [k, v] of Object.entries(base)) if (!out[k]) out[k] = v;
-  return out;
-}
-function cableIn(hass, id) {
-  const v = String(hass.states[id]?.state ?? "").trim().toLowerCase();
-  if (v === "on" || v === "connected" || v === "true") return true;
-  if (v === "off" || v === "disconnected" || v === "false") return false;
-  return null;
-}
-function carOpenings(hass, dev) {
-  const open = /* @__PURE__ */ new Set();
-  const plain = [];
-  const diag = [];
-  for (const e of Object.values(hass.entities || {})) {
-    if (e.device_id !== dev || !e.entity_id.startsWith("binary_sensor.")) continue;
-    if (e.entity_category && e.entity_category !== "diagnostic") continue;
-    const st = hass.states[e.entity_id];
-    const dc = st?.attributes?.device_class;
-    const what = `${e.translation_key || ""} ${e.entity_id}`;
-    if (dc === "lock") {
-      if (!BONNET.test(what)) (e.entity_category ? diag : plain).push(st);
-    } else if (!e.entity_category && st?.state === "on") {
-      if (dc === "door") open.add(TRUNK.test(what) ? "car_trunk" : BONNET.test(what) ? "car_bonnet" : "car_door");
-      else if (dc === "window") open.add("car_window");
-    }
-  }
-  const locks = plain.length ? plain : diag;
-  return { open: [...open], locks: locks.length, unlocked: locks.filter((st) => st.state === "on").length };
-}
-function carDevices(hass) {
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const e of Object.values(hass.entities || {})) {
-    if (!e.device_id || seen.has(e.device_id)) continue;
-    const known = !!KNOWN[e.platform];
-    if (!known && !/^sensor\..*_(reichweite|range)$/.test(e.entity_id)) continue;
-    seen.add(e.device_id);
-    const s = carSlots(hass, e.device_id);
-    if (known ? (s.battery || s.fuel || s.tracker) && (s.range || s.erange || s.frange) : s.tracker && (s.battery || s.fuel)) {
-      out.push(e.device_id);
-    }
-  }
-  return out;
-}
-function carName(hass, dev) {
-  const d = hass.devices?.[dev];
-  return d?.name_by_user || d?.name || "";
-}
-function carTilePct(hass, dev, pick) {
-  const s = withCarPick(hass, carSlots(hass, dev), pick);
-  const slot = ringSlot(s);
-  const v = slot === "range" ? null : num(hass, s[slot]);
-  return v == null ? null : Math.max(0, Math.min(100, v));
-}
-function carText(hass, dev, pick) {
-  const s = withCarPick(hass, carSlots(hass, dev), pick);
-  const b = ringSlot(s) === "range" ? null : num(hass, s[ringSlot(s)]);
-  const r = num(hass, s.range) ?? num(hass, s.erange) ?? num(hass, s.frange);
-  const charging = carCharging(hass, s);
-  return [charging ? t("car_charging") : null, b != null ? `${Math.round(b)} %` : null, r != null ? `${Math.round(r)} km` : null].filter(Boolean).join(" \xB7 ");
-}
-function openCar(ctx, dev) {
-  const hass = ctx.hass;
-  const own = ctx.settings?.s?.carPick?.[dev] || {};
-  const s = withCarPick(hass, carSlots(hass, dev), own);
-  const ownImg = carImageUrl(own.image);
-  const known = isKnownCar(hass, dev);
-  const name = carName(hass, dev);
-  const area = ctx.model.areaById.get(hass.devices?.[dev]?.area_id)?.name;
-  const pic = h("img", { class: "hp-car-pic", alt: "" });
-  const picBox = h("div", { class: "hp-car-stage" }, h("i", { class: "hp-car-floor" }), pic, h("span", { class: "hp-car-where" }));
-  const rg = ring("hp-app-ring hp-car-ring");
-  const bBig = h("b");
-  const onFuel = ringSlot(s) === "fuel";
-  const onRange = ringSlot(s) === "range";
-  const battDial = h("div", { class: "hp-car-dial" }, rg.svg, h("div", { class: "hp-app-center" }, h("span", { class: "hp-car-bolt" }, icon(onRange ? "mdi:map-marker-distance" : onFuel ? "mdi:gas-station" : "mdi:lightning-bolt")), bBig, h("small", {}, t(onRange ? "wb_range" : onFuel ? "car_fuel" : "car_battery"))));
-  const fuelFill = h("i");
-  const fuelVal = h("b");
-  const fuel = h("div", { class: "hp-car-fuel" }, h("div", { class: "head" }, h("span", {}, icon("mdi:gas-station"), t("car_fuel")), fuelVal), h("div", { class: "bar" }, fuelFill));
-  const range = h("div", { class: "hp-car-range" });
-  const charge = h("div", { class: "hp-car-charge" });
-  const hero2 = h("div", { class: "hp-car-hero" }, battDial, h("div", { class: "hp-car-side" }, range, s.fuel && !onFuel ? fuel : "", charge));
-  const sLock = stat("mdi:car-key", t("car_locked"));
-  const sOpen = stat("mdi:car-door", t("car_doors"));
-  const sKm = stat("mdi:counter", t("car_mileage"));
-  const sService = stat("mdi:wrench-clock", t("car_service"));
-  const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sLock, sOpen, sKm, sService);
-  const trip = h("div", { class: "hp-car-trip" });
-  const hints = h("div", { class: "hp-app-hints" });
-  const sheet = openSheet(ctx, { title: name, subtitle: area, cls: "appliance car" });
-  const clim = s.climate ? btn("mdi:fan", t("car_climate")) : null;
-  clim?.addEventListener("click", () => {
-    const on = ctx.hass.states[s.climate]?.state !== "off";
-    ctx.hass.callService("climate", "set_hvac_mode", { entity_id: s.climate, hvac_mode: on ? "off" : (ctx.hass.states[s.climate].attributes.hvac_modes || []).find((m) => m !== "off") || "heat_cool" });
-  });
-  const heat = s.windowHeat ? btn("mdi:car-defrost-front", t("car_defrost")) : null;
-  heat?.addEventListener("click", () => ctx.hass.callService("switch", "toggle", { entity_id: s.windowHeat }));
-  const lockB = s.lock ? twoTap(btn("mdi:lock-outline", t("car_lock_now")), () => ctx.hass.callService("lock", "lock", { entity_id: s.lock })) : null;
-  const more = btn("mdi:home-assistant", t("more_short"));
-  more.addEventListener("click", () => {
-    sheet.close();
-    openMoreInfo(ctx.root, s.range || s.battery);
-  });
-  const wb = wallboxes(hass)[0];
-  const wbB = wb ? btn("mdi:ev-station", t("wb_title")) : null;
-  wbB?.addEventListener("click", () => openWallbox(ctx, wb));
-  const foot = h("div", { class: "hp-sheet-actions hp-app-foot hp-pr-foot" }, ...[clim, heat, lockB, wbB || more].filter(Boolean));
-  const press = (id) => () => ctx.hass.callService("button", "press", { entity_id: id });
-  const hornB = s.horn ? twoTap(h("button", { class: "hp-chip" }, icon("mdi:bullhorn-outline"), t("car_horn")), press(s.horn)) : null;
-  const flashB = s.flash ? twoTap(h("button", { class: "hp-chip" }, icon("mdi:car-light-high"), t("car_flash")), press(s.flash)) : null;
-  const acts = hornB || flashB ? h("div", { class: "hp-modes hp-pk-chips hp-car-acts" }, ...[hornB, flashB].filter(Boolean)) : "";
-  sheet.body.append(picBox, hero2, stats, trip, acts, hints, foot);
-  const update = (hs) => {
-    const img = ownImg || hs.states[s.image]?.attributes.entity_picture || hs.states[s.tracker]?.attributes.entity_picture;
-    if (img && pic.dataset.src !== img) {
-      pic.dataset.src = img;
-      pic.src = img;
-    }
-    picBox.classList.toggle("no-pic", !img);
-    const tr = hs.states[s.tracker];
-    const where = tr ? tr.state === "home" ? t("car_home") : tr.state === "not_home" ? t("car_away") : fmtState(hs, tr) || tr.state : "";
-    picBox.querySelector(".hp-car-where").replaceChildren(icon(tr?.state === "home" ? "mdi:home-outline" : "mdi:map-marker-outline"), h("span", {}, where));
-    const b = onRange ? null : num(hs, onFuel ? s.fuel : s.battery);
-    const rangeKm = onRange ? num(hs, s.range) ?? num(hs, s.erange) ?? num(hs, s.frange) : null;
-    rg.set(onRange ? rangeKm != null ? 100 : 0 : b ?? 0);
-    bBig.textContent = onRange ? rangeKm != null ? `${Math.round(rangeKm)} km` : "\u2013" : b != null ? `${Math.round(b)}%` : "\u2013";
-    const charging = carCharging(hs, s);
-    hero2.classList.toggle("charging", charging);
-    hero2.dataset.tone = b != null && b < (onFuel ? 15 : 20) ? "low" : "";
-    const f = num(hs, s.fuel);
-    fuelFill.style.width = `${f ?? 0}%`;
-    fuelVal.textContent = f != null ? `${Math.round(f)} %` : "\u2013";
-    fuel.dataset.tone = f != null && f < 15 ? "low" : "";
-    const r = num(hs, s.range);
-    const er = num(hs, s.erange);
-    const fr = num(hs, s.frange);
-    range.replaceChildren(
-      h("div", { class: "total" }, h("b", {}, r != null ? fmt(hs, r) : "\u2013"), h("small", {}, "km")),
-      h("div", { class: "split" }, ...er != null ? [h("span", { class: "e" }, icon("mdi:lightning-bolt"), `${fmt(hs, er)} km`)] : [], ...fr != null ? [h("span", { class: "f" }, icon("mdi:gas-station"), `${fmt(hs, fr)} km`)] : [])
-    );
-    const lim = num(hs, s.chargeLimit);
-    const left = chargeLeftMin(hs, s.chargeLeft);
-    const pw = num(hs, s.chargePower);
-    const cable = cableIn(hs, s.cable) === true;
-    let ctext = "";
-    if (charging) ctext = [t("car_charging"), pw ? `${fmt(hs, pw, 1)} kW` : null, left ? t("car_until", { time: clock(hs, new Date(Date.now() + left * 6e4)) }) : lim ? t("car_to", { n: lim }) : null].filter(Boolean).join(" \xB7 ");
-    else if (plugKey(hs, s)) ctext = t(plugKey(hs, s));
-    charge.replaceChildren(...ctext ? [icon(charging ? "mdi:ev-station" : cable ? "mdi:power-plug" : "mdi:power-plug-off-outline"), h("span", {}, ctext)] : []);
-    charge.classList.toggle("on", charging);
-    const con = s.lock ? null : carOpenings(hs, dev);
-    const hasLock = con ? con.locks > 0 : !!s.lock;
-    const locked = con ? con.unlocked === 0 : hs.states[s.lock]?.state === "locked";
-    sLock.set(hasLock ? locked ? t("car_yes") : t("car_no") : "\u2013");
-    sLock.classList.toggle("warn", hasLock && !locked);
-    const opens = known && con ? con.open.map((k) => t(k)) : [["doors", "car_door"], ["windows", "car_window"], ["trunk", "car_trunk"], ["bonnet", "car_bonnet"]].filter(([k]) => hs.states[s[k]]?.state === "on" && hs.states[s[k]].attributes?.device_class !== "lock").map(([, l]) => t(l));
-    sOpen.set(opens.length ? opens.join(", ") : t("car_all_closed"));
-    sOpen.classList.toggle("warn", opens.length > 0);
-    const km = num(hs, s.mileage);
-    sKm.set(km != null ? `${fmt(hs, km)} km` : "\u2013");
-    const days = num(hs, s.inspDays);
-    const skm = num(hs, s.inspKm);
-    sService.set(days != null ? t("car_in_days", { n: fmt(hs, days) }) : skm != null ? `${fmt(hs, skm)} km` : "\u2013");
-    sService.querySelector("small").textContent = days != null && skm != null ? `${t("car_service")} \xB7 ${fmt(hs, skm)} km` : t("car_service");
-    const tk = num(hs, s.tripKm);
-    const dToday = num(hs, s.distToday);
-    const dMonth = num(hs, s.distMonth);
-    trip.replaceChildren(...tk != null ? [
-      h("div", { class: "hp-label" }, t("car_last_trip")),
-      h(
-        "div",
-        { class: "row" },
-        h("span", {}, icon("mdi:map-marker-distance"), `${fmt(hs, tk)} km`),
-        h("span", {}, icon("mdi:timer-outline"), `${fmt(hs, num(hs, s.tripMin))} min`),
-        ...num(hs, s.tripFuel) != null ? [h("span", {}, icon("mdi:gas-station-outline"), `${fmt(hs, num(hs, s.tripFuel), 1)} l/100`)] : []
-      )
-    ] : dToday != null || dMonth != null ? [
-      h("div", { class: "hp-label" }, t("car_distance")),
-      h(
-        "div",
-        { class: "row" },
-        ...dToday != null ? [h("span", {}, icon("mdi:calendar-today"), `${t("today")} ${fmt(hs, dToday)} km`)] : [],
-        ...dMonth != null ? [h("span", {}, icon("mdi:calendar-month-outline"), `${t("car_this_month")} ${fmt(hs, dMonth)} km`)] : []
-      )
-    ] : []);
-    const list = [];
-    if (opens.length) list.push(hint("mdi:car-door", t("car_open_hint", { what: opens.join(", ") }), true));
-    if (hasLock && !locked) list.push(hint("mdi:lock-open-variant-outline", t("car_unlocked_hint")));
-    if (days != null && days < 30) list.push(hint("mdi:wrench-outline", t("car_service_soon", { n: fmt(hs, days) })));
-    const upd = hs.states[s.updated]?.state;
-    if (upd && live2(hs, s.updated)) list.push(h("div", { class: "hp-car-updated" }, icon("mdi:update"), t("car_updated", { when: ago(hs, upd) }), num(hs, s.outside) != null ? ` \xB7 ${fmt(hs, num(hs, s.outside), 0)}\xB0 ${t("car_outside")}` : ""));
-    hints.replaceChildren(...list);
-    if (clim) {
-      const on = hs.states[s.climate]?.state && hs.states[s.climate].state !== "off";
-      clim.classList.toggle("lit", !!on);
-      clim.querySelector("span").textContent = on ? t("car_climate_off") : t("car_climate");
-    }
-    heat?.classList.toggle("lit", hs.states[s.windowHeat]?.state === "on");
-    if (lockB) lockB.hidden = locked || !live2(hs, s.lock);
-    const shown = [...foot.children].filter((b2) => !b2.hidden).length;
-    foot.style.gridTemplateColumns = shown === 3 ? "repeat(3, minmax(0, 1fr))" : "";
-  };
-  update(hass);
-  sheet.updaters.push(update);
-}
-var SLOTS3, VW, VW_SLOTS, STELLANTIS, STELLANTIS_SLOTS, KIA, KIA_SLOTS, KIA_12V, SMART, SMART_SLOTS, SMART_12V, NISSAN, NISSAN_SLOTS, TOYOTA, TOYOTA_SLOTS, SKODA, SKODA_SLOTS, KNOWN, isKnownCar, VW_PLUG, plugKey, carCharging, TRUNK, BONNET, carOf, ringSlot;
-var init_car = __esm({
-  "custom_components/hauspanel/frontend/lib/car.js"() {
-    init_util();
-    init_domains();
-    init_dialogs();
-    init_i18n();
-    init_popkit();
-    init_wallbox();
-    SLOTS3 = [
-      ["battery", /^sensor\..*_(batteriestand|battery_level|battery_percentage)$/],
-      ["fuel", /^sensor\..*_(fullstand_tank|fuel_level)$/],
-      ["range", /^sensor\.(?!.*(elektrische|fossile|electric|combustion|fuel)_(reichweite|range)$).*_(reichweite|range)$/],
-      ["erange", /^sensor\..*_(elektrische_reichweite|electric_range)$/],
-      ["frange", /^sensor\..*_(fossile_reichweite|combustion_range|fuel_range)$/],
-      ["chargeState", /^sensor\..*_(ladestatus|charging_state)$/],
-      ["chargePower", /^sensor\..*_(ladeleistung|charging_power)$/],
-      ["chargeLeft", /^sensor\..*_(verbleibende_ladezeit|remaining_charging_time)$/],
-      ["chargeLimit", /^sensor\..*_(ladegrenze_in_prozent|target_battery_percentage)$/],
-      // A plug sensor can be a binary_sensor or a sensor that says True/False (smart, #49).
-      ["cable", /^(binary_)?sensor\..*_(ladekabel|charger_connected)$/],
-      ["mileage", /^sensor\..*_(kilometerstand|mileage|odometer)$/],
-      ["inspDays", /^sensor\..*_(nachste_inspektion|service_inspection)$/],
-      ["inspKm", /^sensor\..*_(nachste_inspektion_2|service_inspection_distance)$/],
-      ["oilDays", /^sensor\..*_(ol_service|oil_service)$/],
-      ["outside", /^sensor\..*_(aussentemperatur|outside_temperature)$/],
-      ["updated", /^sensor\..*_(letzte_aktualisierung|last_updated)$/],
-      ["tripKm", /^sensor\..*_(last_trip_mileage)$/],
-      ["tripMin", /^sensor\..*_(last_trip_travel_time)$/],
-      ["tripFuel", /^sensor\..*_(last_trip_average_fuel_consumption)$/],
-      ["tracker", /^device_tracker\./],
-      ["lock", /^lock\./],
-      ["climate", /^climate\./],
-      ["windowHeat", /^switch\..*_(scheiben_beheizen|window_heating)$/],
-      ["image", /^image\./],
-      ["doors", /^binary_sensor\..*_(turen_offen|doors)$/],
-      ["windows", /^binary_sensor\..*_(fenster|windows)$/],
-      ["trunk", /^binary_sensor\..*_(kofferraum|trunk)$/],
-      ["bonnet", /^binary_sensor\..*_(motorhaube|bonnet|hood)$/]
-    ];
-    VW = "volkswagen_connect";
-    VW_SLOTS = [
-      ["battery", "sensor", ["soc", "state_of_charge", "battery_level_hv_value", "battery_state_report_soc"]],
-      ["fuel", "sensor", ["fuel_level_current_level"]],
-      ["range", "sensor", ["cruising_range_combined", "primary_range"]],
-      ["erange", "sensor", ["electric_range", "cruising_range_secondary_engine"]],
-      ["frange", "sensor", ["cruising_range_primary_engine"]],
-      ["chargeState", "sensor", ["charging_state", "charging_state_report_current_charge_state"]],
-      ["chargePower", "sensor", ["charge_power", "battery_state_report_charge_power"]],
-      ["chargeLeft", "sensor", ["charge_time_remaining", "battery_state_report_remaining_charging_time_complete"]],
-      ["chargeLimit", "sensor", ["target_soc", "settings_target_soc"]],
-      // 0.5.40 has the plug as a sensor ("Connected"/"Disconnected"), older ones as a binary_sensor.
-      ["cable", "binary_sensor", ["plug_connection"]],
-      ["cable", "sensor", ["plug_connection"]],
-      ["mileage", "sensor", ["odometer", "mileage", "mileage_value"]],
-      ["inspDays", "sensor", ["inspection_due_days"]],
-      ["inspKm", "sensor", ["inspection_due_km"]],
-      ["oilDays", "sensor", ["oil_service_due_days"]],
-      ["outside", "sensor", ["outside_temperature", "outdoor_temperature"]],
-      ["updated", "sensor", ["last_report", "car_captured_time"]],
-      ["image", "image", ["image", "image_view_front_left", "image_view_side_left"]]
-    ];
-    STELLANTIS = "stellantis_vehicles";
-    STELLANTIS_SLOTS = [
-      ["battery", "sensor", ["battery"]],
-      ["fuel", "sensor", ["fuel"]],
-      ["erange", "sensor", ["autonomy"]],
-      ["frange", "sensor", ["fuel_autonomy"]],
-      ["charging", "binary_sensor", ["battery_charging"]],
-      ["cable", "binary_sensor", ["battery_plugged"]],
-      ["chargeLeft", "sensor", ["battery_charging_end"]],
-      ["chargeLimit", "number", ["battery_charging_limit"]],
-      ["mileage", "sensor", ["mileage"]],
-      ["inspDays", "sensor", ["days_before_maintenance"]],
-      ["inspKm", "sensor", ["mileage_before_maintenance"]],
-      ["outside", "sensor", ["temperature"]],
-      ["trunk", "binary_sensor", ["door_trunk"]],
-      ["tracker", "device_tracker", ["vehicle"]]
-    ];
-    KIA = "kia_uvo";
-    KIA_SLOTS = [
-      ["battery", "sensor", ["ev_battery_percentage"]],
-      ["fuel", "sensor", ["fuel_level"]],
-      ["range", "sensor", ["total_driving_range"]],
-      ["erange", "sensor", ["ev_driving_range"]],
-      ["frange", "sensor", ["fuel_driving_range"]],
-      ["charging", "binary_sensor", ["ev_battery_is_charging"]],
-      ["cable", "binary_sensor", ["ev_battery_is_plugged_in"]],
-      ["chargeLeft", "sensor", ["ev_estimated_current_charge_duration"]],
-      ["mileage", "sensor", ["odometer"]],
-      ["outside", "sensor", ["air_temperature"]],
-      ["updated", "sensor", ["last_updated_at"]],
-      ["trunk", "binary_sensor", ["trunk_is_open"]],
-      ["bonnet", "binary_sensor", ["hood_is_open"]],
-      ["tracker", "device_tracker", ["location"]]
-    ];
-    KIA_12V = "car_battery_percentage";
-    SMART = "smarthashtag";
-    SMART_SLOTS = [
-      ["battery", "sensor", ["remaining_battery_percent"]],
-      ["range", "sensor", ["remaining_range"]],
-      ["chargeState", "sensor", ["charging_status"]],
-      ["cable", "sensor", ["is_charger_connected"]],
-      ["chargePower", "sensor", ["charging_power"]],
-      ["chargeLeft", "sensor", ["charging_time_remaining"]],
-      ["chargeLimit", "sensor", ["charging_target_soc"]],
-      ["chargeLimit", "number", ["charging_limit"]],
-      ["mileage", "sensor", ["odometer"]],
-      ["outside", "sensor", ["exterior_temperature"]],
-      ["updated", "sensor", ["last_update"]],
-      ["trunk", "binary_sensor", ["trunk_open_status"]]
-    ];
-    SMART_12V = /^main_batter/;
-    NISSAN = "nissan_connect";
-    NISSAN_SLOTS = [
-      ["battery", "sensor", ["battery_level"]],
-      ["fuel", "sensor", ["fuel_level"]],
-      ["range", "sensor", ["range_ac_off"]],
-      ["rangeAc", "sensor", ["range_ac_on"]],
-      ["frange", "sensor", ["fuel_range"]],
-      ["charging", "binary_sensor", ["charging"]],
-      ["cable", "binary_sensor", ["plugged"]],
-      ["mileage", "sensor", ["odometer"]],
-      ["outside", "sensor", ["external_temperature"]],
-      ["updated", "sensor", ["last_updated"]],
-      ["tracker", "device_tracker", ["location"]],
-      // A231 (#148): horn, flash lights and the distance driven today and this month.
-      ["horn", "button", ["honk_horn"]],
-      ["flash", "button", ["flash_lights"]],
-      ["distToday", "sensor", ["daily_distance"]],
-      ["distMonth", "sensor", ["monthly_distance"]]
-    ];
-    TOYOTA = "toyota";
-    TOYOTA_SLOTS = [
-      ["battery", "sensor", ["battery_level", "phev_usable_battery_level"]],
-      ["fuel", "sensor", ["fuel_level"]],
-      ["range", "sensor", ["total_range"]],
-      ["erange", "sensor", ["battery_range"]],
-      ["frange", "sensor", ["fuel_range"]],
-      ["chargeState", "sensor", ["charging_status"]],
-      ["chargeLeft", "sensor", ["remaining_charge_time"]],
-      ["mileage", "sensor", ["odometer"]],
-      ["distToday", "sensor", ["current_day_statistics"]],
-      ["distMonth", "sensor", ["current_month_statistics"]],
-      ["tracker", "device_tracker", ["parking_location"]]
-    ];
-    SKODA = "skoda";
-    SKODA_SLOTS = [
-      ["battery", "sensor", ["battery_percentage"]],
-      ["fuel", "sensor", ["fuel_level"]],
-      ["range", "sensor", ["total_range"]],
-      ["erange", "sensor", ["electric_range"]],
-      ["chargeState", "sensor", ["charging_state"]],
-      ["chargePower", "sensor", ["charging_power"]],
-      ["chargeLeft", "sensor", ["remaining_time_to_full_battery"]],
-      ["chargeLimit", "number", ["charge_limit"]],
-      ["cable", "binary_sensor", ["charging_cable"]],
-      ["charging", "switch", ["charging"]],
-      ["mileage", "sensor", ["mileage"]]
-    ];
-    KNOWN = { [VW]: VW_SLOTS, [STELLANTIS]: STELLANTIS_SLOTS, [KIA]: KIA_SLOTS, [SMART]: SMART_SLOTS, [NISSAN]: NISSAN_SLOTS, [TOYOTA]: TOYOTA_SLOTS, [SKODA]: SKODA_SLOTS };
-    isKnownCar = (hass, dev) => !!carPlatform(hass, dev);
-    VW_PLUG = /^sensor\..*_charging_plug1_connectionstate$/;
-    plugKey = (hass, s) => cableIn(hass, s.cable) === true ? "car_plugged" : cableIn(hass, s.cable) === false ? "car_not_plugged" : "";
-    carCharging = (hass, s) => /^(dc_)?charging$|^laden$/i.test(hass.states[s.chargeState]?.state || "") || hass.states[s.charging]?.state === "on";
-    TRUNK = /trunk|tailgate|kofferraum|heckklappe/i;
-    BONNET = /bonnet|hood|motorhaube/i;
-    carOf = (hass, entityId) => {
-      const dev = hass.entities?.[entityId]?.device_id;
-      return dev && carDevices(hass).includes(dev) ? dev : null;
-    };
-    ringSlot = (s) => !s?.battery && s?.fuel ? "fuel" : !s?.battery && !s?.fuel && (s?.range || s?.erange || s?.frange) ? "range" : "battery";
   }
 });
 
@@ -14647,164 +14647,13 @@ function securityView(ctx, summary, { status = true } = {}) {
   );
 }
 
-// custom_components/hauspanel/frontend/lib/sidepanel.js
-init_i18n();
-var SIDE_DEFAULTS = { weather: true, agenda: true, status: true, scenes: true, scenesBig: false, onnow: false, rooms: false, camera: false, cameras: [], agendaMax: 0, todoMax: 3, agendaDays: 14, hideOn: [], tabs: false };
-var sideFolded = (device) => device?.sideFolded === true;
-var sideShownOn = (side, tab) => !(side?.hideOn || []).includes(String(tab || "home").startsWith("page:") ? tab : String(tab || "home"));
-var AGENDA_MAX = [0, 3, 6, "all"];
-var TODO_MAX = [3, 6, "all"];
-var AGENDA_DAYS = [1, 3, 7, 14];
-function countLimit(setting) {
-  if (setting === "all") return Infinity;
-  const n = Math.floor(Number(setting));
-  return n > 0 ? n : null;
-}
-function sideEvents(events, now, { max = 4, days = 14 } = {}) {
-  const today2 = startOfDay(now);
-  const until = addDays(today2, Math.max(1, days || 14));
-  return (events || []).filter((e) => (e.allDay ? e.end > today2 : e.end > now) && e.start < until).slice(0, Math.max(1, max || 4));
-}
-function sideCameras(hass, side) {
-  return [...new Set(Array.isArray(side?.cameras) ? side.cameras : [])].filter((id) => typeof id === "string" && id.startsWith("camera.") && hass.states[id]);
-}
-function camerasWidget(ctx, ids) {
-  const el = h("div", { class: "hp-side-cams" });
-  for (const id of ids) {
-    const st = ctx.hass.states[id];
-    const still = h("img", { class: "hp-cam-still", alt: "" });
-    const url = snapshotUrl(st);
-    if (url) still.src = url;
-    const cam = h(
-      "div",
-      { class: "hp-side-cam", role: "button", tabindex: "0", dataset: { key: id } },
-      still,
-      h("span", { class: "hp-side-cam-name" }, entityName(ctx.hass, id)),
-      // Shows only while frames really arrive (the live picture marks itself "playing").
-      h("span", { class: "hp-pr-badge hp-side-cam-live" }, h("i"), t("live"))
-    );
-    still.addEventListener("load", () => {
-      if (!cam.classList.contains("live-sized") && still.naturalWidth && still.naturalHeight) cam.style.setProperty("--ar", (still.naturalWidth / still.naturalHeight).toFixed(4));
-    });
-    if (st.state !== "unavailable") {
-      const video = liveVideo(ctx, id);
-      cam.insertBefore(video, cam.lastChild);
-      trackAspect(cam, video, { fit: "contain" });
-      cam.update = (hass) => video.update(hass);
-      ctx.live.push(cam);
-    } else cam.classList.add("unavail");
-    cam.addEventListener("click", () => !ctx.editing && openCameraFull(ctx, id, ids));
-    el.append(cam);
-  }
-  return el;
-}
-function weatherWidget(ctx) {
-  const el = h("div", { class: "hp-side-wx", role: "button", tabindex: "0" });
-  el.addEventListener("click", () => !ctx.editing && openWeather(ctx));
-  el.sideRefresh = () => {
-    const c = ctx.weather.current();
-    el.hidden = !c;
-    if (!c) return;
-    const n = (v) => v != null ? `${formatNumber(ctx.hass, v, 0)}\xB0` : "\u2013";
-    const hours = ctx.weather.hourly.filter((x) => new Date(x.datetime) > /* @__PURE__ */ new Date()).filter((_, i) => i % 2 === 0).slice(0, 5);
-    const sig = JSON.stringify([c.temperature, c.condition, c.high, c.low, hours.map((x) => [x.datetime, x.temperature, x.condition])]);
-    if (el.dataset.sig === sig) return;
-    el.dataset.sig = sig;
-    el.replaceChildren(...[
-      h(
-        "div",
-        { class: "hp-side-wx-now" },
-        icon(WEATHER_ICONS[c.condition] || "mdi:weather-partly-cloudy", "hp-side-wx-icon"),
-        h("div", {}, h("b", {}, n(c.temperature)), h("small", {}, c.label)),
-        h("div", { class: "hp-side-wx-hl" }, h("span", {}, `\u2191 ${n(c.high)}`), h("span", {}, `\u2193 ${n(c.low)}`))
-      ),
-      hours.length ? h("div", { class: "hp-side-wx-hours" }, hours.map((x) => h(
-        "div",
-        {},
-        h("small", {}, formatTime(ctx.hass, new Date(x.datetime)).replace(/:00(?=\D|$)/, "")),
-        icon(WEATHER_ICONS[x.condition] || "mdi:weather-cloudy"),
-        h("b", {}, n(x.temperature))
-      ))) : null
-    ].filter(Boolean));
-  };
-  el.update = el.sideRefresh;
-  el.sideRefresh();
-  return el;
-}
-function agendaWidget(ctx, max = 4, days = 14, todoMax = 3) {
-  const el = h("div", { class: "hp-side-agenda", role: "button", tabindex: "0" });
-  el.addEventListener("click", (e) => !ctx.editing && openCalendar(ctx));
-  el.sideRefresh = () => {
-    const now = /* @__PURE__ */ new Date();
-    const today2 = startOfDay(now);
-    const evs = sideEvents(ctx.agenda.events, now, { max, days });
-    const todos = [...ctx.agenda.overdue(), ...ctx.agenda.dueToday()].slice(0, Math.max(1, todoMax));
-    const dayLabel = (d) => sameDay(d, now) || d < now ? t("today") : sameDay(d, addDays(today2, 1)) ? t("tomorrow") : formatDate(ctx.hass, d, { weekday: "short", day: "numeric", month: "short" });
-    const rows = [];
-    let last = "";
-    for (const e of evs) {
-      const label = dayLabel(e.start);
-      if (label !== last) {
-        rows.push(h("div", { class: "hp-side-day" }, label));
-        last = label;
-      }
-      rows.push(h(
-        "div",
-        { class: "hp-side-ev" },
-        h("i", { style: { background: ctx.agenda.color(e.cal) } }),
-        h("span", {}, e.summary),
-        h("small", {}, e.allDay ? t("all_day") : formatTime(ctx.hass, e.start))
-      ));
-    }
-    if (todos.length) {
-      const openTodos = (e) => {
-        e.stopPropagation();
-        if (!ctx.editing) openReminders(ctx);
-      };
-      rows.push(h("div", { class: "hp-side-day", role: "button", tabindex: "0", onclick: openTodos }, t("reminders")));
-      for (const i of todos) rows.push(h("div", { class: "hp-side-ev todo", role: "button", tabindex: "0", onclick: openTodos }, icon("mdi:checkbox-blank-circle-outline"), h("span", {}, i.summary)));
-    }
-    el.replaceChildren(
-      h("div", { class: "hp-label" }, icon("mdi:calendar-blank-outline"), t("upcoming")),
-      ...rows.length ? rows : [h("div", { class: "hp-muted small" }, t("no_upcoming"))]
-    );
-  };
-  el.update = () => {
-  };
-  el.sideRefresh();
-  return el;
-}
-function sideWidgets(ctx, { statusBlock: statusBlock2, roomNav: roomNav2, selected, scenes, onNow, noRooms = false }) {
-  const on = { ...SIDE_DEFAULTS, ...ctx.settings.s.side || {} };
-  const needRooms = selected && selected !== "overview";
-  const parts = [];
-  if (on.weather) parts.push(weatherWidget(ctx));
-  if (on.agenda && (ctx.agenda.calendars().length || ctx.agenda.todoLists().length)) parts.push(agendaWidget(
-    ctx,
-    countLimit(on.agendaMax) ?? (on.status && on.scenes && ctx.allScenes().length ? 2 : on.status ? 3 : 4),
-    on.agendaDays,
-    countLimit(on.todoMax) ?? 3
-  ));
-  if (on.status) {
-    const sec = homeSecurity(ctx);
-    if (sec) parts.push(h("div", { class: "hp-side-status" }, sec));
-  }
-  if (on.scenes && scenes) {
-    const sc = scenes();
-    if (sc) parts.push(h("div", { class: `hp-side-scenes ${on.scenesBig ? "big" : ""}` }, sc));
-  }
-  if (on.onnow && onNow) parts.push(h("div", { class: "hp-side-onnow" }, onNow()));
-  if (on.rooms && !noRooms || needRooms) parts.push(roomNav2(ctx, selected, { overview: true }));
-  const cams = on.camera ? sideCameras(ctx.hass, on) : [];
-  if (cams.length) parts.push(camerasWidget(ctx, cams));
-  for (const p of parts) if (p.sideRefresh) ctx.live.push(p);
-  const out = [];
-  parts.forEach((p, i) => {
-    if (i) out.push(h("div", { class: "hp-side-sep" }));
-    out.push(p);
-  });
-  return out;
-}
+// custom_components/hauspanel/frontend/lib/alarm.js
+init_util();
+
+// custom_components/hauspanel/frontend/lib/overviews.js
+init_rules();
+init_util();
+init_model();
 
 // custom_components/hauspanel/frontend/lib/catsheets.js
 init_util();
@@ -15120,522 +14969,718 @@ function openMaintenanceSheet(ctx) {
   });
 }
 
-// custom_components/hauspanel/frontend/lib/layouts.js
-init_shades();
+// custom_components/hauspanel/frontend/lib/overviews.js
 init_dialogs();
-init_appliance();
+init_domains();
+init_climate();
 
-// custom_components/hauspanel/frontend/lib/printer.js
+// custom_components/hauspanel/frontend/lib/heatpump.js
 init_util();
 init_domains();
 init_dialogs();
-init_i18n();
 init_usage();
-var SLOTS = [
-  ["status", "sensor", /_(druckstatus|print_status)$/],
-  ["stage", "sensor", /_(aktueller_arbeitsschritt|current_stage)$/],
-  ["progress", "sensor", /_(druckfortschritt|print_progress)$/],
-  ["remaining", "sensor", /_(verbleibende_zeit|remaining_time)$/],
-  ["end", "sensor", /_(endzeit|end_time)$/],
-  ["start", "sensor", /_(startzeit|start_time)$/],
-  ["layer", "sensor", /_(aktuelle_schicht|current_layer)$/],
-  ["layers", "sensor", /_(gesamtzahl_der_schichten|total_layer_count)$/],
-  ["job", "sensor", /_(name_der_aufgabe|task_name)$/],
-  ["printer", "sensor", /_(name_des_druckers|printer_name)$/],
-  ["nozzle", "sensor", /_(temperatur_der_duse|nozzle_temperature)$/],
-  ["nozzleT", "sensor", /_(zieltemperatur_der_duse|nozzle_target_temperature)$/],
-  ["bed", "sensor", /_(druckbetttemperatur|bed_temperature)$/],
-  ["bedT", "sensor", /_(zieltemperatur_vom_druckbett|bed_target_temperature)$/],
-  ["weight", "sensor", /_(gewicht_des_drucks|print_weight)$/],
-  ["length", "sensor", /_(drucklange|print_length)$/],
-  ["tray", "sensor", /_(aktiver_slot|active_tray)$/],
-  ["speed", "select", /_(druckgeschwindigkeit|printing_speed)$/],
-  ["light", "light", /_(druckraumbeleuchtung|chamber_light)$/],
-  ["camera", "camera", /./],
-  ["cover", "image", /_(titelbild|cover_image)$/],
-  ["pause", "button", /_(druckvorgang_anhalten|pause)$/],
-  ["resume", "button", /_(druckvorgang_fortsetzen|resume)$/],
-  ["stop", "button", /_(druckvorgang_beenden|stop)$/],
-  ["hms", "binary_sensor", /_(hms_fehler|hms_errors)$/],
-  ["error", "binary_sensor", /_(druckfehler|print_error)$/],
-  // OctoPrint (A261, #185), checked against the sources. The core integration "octoprint" names its entities in
-  // English and never translates them ("OctoPrint Current State", "OctoPrint actual tool0 temp", buttons "Pause Job",
-  // "Resume Job", "Stop Job"). The plugin "HomeAssistant Discovery for OctoPrint" (cmroche/OctoPrint-HomeAssistant)
-  // announces fixed English names over MQTT ("Print status", "Print time left" in s, "Print file", "Tool 0 temperature",
-  // "Bed target", "Current Z", the switch "Pause print" (on = paused), the button "Cancel print").
-  ["status", "sensor", /_current_state$/],
-  ["progress", "sensor", /_job_percentage$/],
-  ["remaining", "sensor", /_print_time_left$/],
-  ["end", "sensor", /_(estimated_finish_time|approximate_completion_time)$/],
-  ["job", "sensor", /_(current_file|print_file)$/],
-  ["nozzle", "sensor", /_(actual_tool0_temp|tool_0_temperature)$/],
-  ["nozzleT", "sensor", /_(target_tool0_temp|tool_0_target)$/],
-  ["bed", "sensor", /_actual_bed_temp$/],
-  ["bedT", "sensor", /_(target_bed_temp|bed_target)$/],
-  ["z", "sensor", /_current_z$/],
-  ["pause", "button", /_pause_job$/],
-  ["resume", "button", /_resume_job$/],
-  ["stop", "button", /_(stop_job|cancel_print)$/],
-  ["pauseSw", "switch", /_pause_print$/]
-];
-var ACTIVE = /* @__PURE__ */ new Set(["running", "pause", "prepare", "slicing", "init"]);
-function printerPhase(state) {
-  const s = String(state ?? "").toLowerCase().trim().replace(/[\s-]+/g, "_");
-  if (["running", "pause", "prepare", "slicing", "init", "finish", "failed", "idle"].includes(s)) return s;
-  if (/^(printing|starting|resuming|cancelling|sending)/.test(s)) return "running";
-  if (/^paus/.test(s)) return "pause";
-  if (/^finish/.test(s)) return "finish";
-  if (/error/.test(s)) return "failed";
-  if (s === "operational" || s === "ready") return "idle";
-  return s;
-}
-var phaseOf = (hass, p) => printerPhase(hass.states[p.status]?.state);
-function printerOf(hass, dev) {
-  if (!dev) return null;
-  const out = { dev };
-  const ents = Object.values(hass.entities).filter((e) => e.device_id === dev);
-  for (const [slot, domain, re] of SLOTS) {
-    const e = ents.find((x) => x.entity_id.startsWith(`${domain}.`) && re.test(x.entity_id) && !x.disabled_by);
-    if (e && !out[slot]) out[slot] = e.entity_id;
-  }
-  if (!out.status || !out.progress) return null;
-  out.octo = ents.some((e) => e.platform === "octoprint") || /_print_status$/.test(out.status) && ents.some((e) => e.platform === "mqtt");
-  out.ams = Object.values(hass.devices || {}).filter((d) => d.via_device_id === dev).flatMap((d) => Object.values(hass.entities).filter((e) => e.device_id === d.id && /_slot_\d+$/.test(e.entity_id)).map((e) => e.entity_id)).sort();
-  return out;
-}
-function printerForEntity(hass, entityId) {
-  return printerOf(hass, hass.entities?.[entityId]?.device_id);
-}
-function runningPrinters(hass, { all = false } = {}) {
-  return [...printerDevices(hass)].map((d) => printerOf(hass, d)).filter((p) => p && (all || ACTIVE.has(phaseOf(hass, p))));
-}
-var num3 = (hass, id) => {
-  const v = Number(hass.states[id]?.state);
-  return id && Number.isFinite(v) ? v : null;
-};
-var leftMin = (hass, p) => {
-  const v = num3(hass, p.remaining);
-  if (v != null) {
-    const u = hass.states[p.remaining].attributes.unit_of_measurement;
-    return u === "h" ? v * 60 : u === "s" ? v / 60 : v;
-  }
-  const e = (Date.parse(hass.states[p.end]?.state) - Date.now()) / 6e4;
-  return Number.isFinite(e) ? e : null;
-};
-var fmtLeft = (m) => m >= 60 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")} h` : `${Math.max(1, Math.round(m))} min`;
-var fmtState2 = (hass, id) => {
-  const st = hass.states[id];
-  if (!st) return "";
-  try {
-    return hass.formatEntityState ? hass.formatEntityState(st) : st.state;
-  } catch {
-    return st.state;
-  }
-};
-function octoText(phase, raw) {
-  return { running: t("printer_printing"), pause: t("paused"), idle: t("printer_ready"), finish: t("printer_done"), failed: t("printer_error") }[phase] || String(raw || "\u2013");
-}
-function printerName(hass, p) {
-  const d = hass.devices?.[p.dev];
-  return d?.name_by_user || hass.states[p.printer]?.state || d?.model || d?.name || "3D printer";
-}
-function printerText(hass, p) {
-  const s = phaseOf(hass, p);
-  if (!ACTIVE.has(s)) return null;
-  const parts = [s === "pause" ? t("paused") : s === "running" ? `${Math.round(num3(hass, p.progress) || 0)} %` : t("printer_preparing")];
-  const m = leftMin(hass, p);
-  if (s === "running" && m > 0) parts.push(t("left_n", { n: fmtLeft(m) }));
-  return parts.join(" \xB7 ");
-}
-var SVGNS4 = "http://www.w3.org/2000/svg";
-function openPrinter(ctx, p) {
-  const hass = ctx.hass;
-  const area = ctx.model.areaById.get(ctx.model.areaOf[p.status] || hass.devices?.[p.dev]?.area_id)?.name;
-  const media = h("div", { class: "hp-pr-media" });
-  let live4 = null;
-  const cover = p.cover ? h("img", { class: "hp-pr-cover", alt: "" }) : null;
-  const badge = h("div", { class: "hp-pr-badge" }, h("i"), t("live"));
-  media.append(...[cover, badge].filter(Boolean));
-  media.addEventListener("click", () => p.camera && ctx.openCamera(p.camera));
-  const svg2 = document.createElementNS(SVGNS4, "svg");
-  svg2.setAttribute("viewBox", "0 0 120 120");
-  svg2.setAttribute("class", "hp-app-ring");
-  const circle = (cls) => {
-    const c = document.createElementNS(SVGNS4, "circle");
-    for (const [k, v] of [["cx", 60], ["cy", 60], ["r", 54], ["pathLength", 100], ["class", cls]]) c.setAttribute(k, v);
-    svg2.append(c);
-    return c;
-  };
-  circle("track");
-  const bar = circle("bar");
-  const pct = h("b");
-  const dial = h("div", { class: "hp-pr-dial" }, svg2, h("div", { class: "hp-app-center" }, pct, h("small", {}, t("printed"))));
-  const status = h("span", { class: "hp-app-status" });
-  const job = h("div", { class: "hp-app-prog" });
-  const left = h("div", { class: "hp-pr-left" });
-  const eta = h("div", { class: "hp-app-eta" });
-  const hero2 = h("div", { class: "hp-pr-hero" }, dial, h("div", { class: "hp-app-info" }, status, job, left, eta));
-  const stat2 = (ic, label) => {
-    const v = h("b");
-    const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label)));
-    el.v = v;
-    return el;
-  };
-  const sLayer = stat2("mdi:layers-triple-outline", t("printer_layer"));
-  const sNoz = stat2("mdi:printer-3d-nozzle-heat-outline", t("printer_nozzle"));
-  const sBed = stat2("mdi:radiator", t("printer_bed"));
-  const sMat = stat2("mdi:weight-gram", t("printer_material"));
-  const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sLayer, sNoz, sBed, sMat);
-  const fil = h("div", { class: "hp-pr-fil" });
-  const hints = h("div", { class: "hp-app-hints" });
-  const lightBtn = p.light ? h("button", { class: "hp-btn ghost" }) : null;
-  lightBtn?.addEventListener("click", () => ctx.hass.callService("light", "toggle", { entity_id: p.light }));
-  const armed2 = /* @__PURE__ */ new Map();
-  const confirmBtn = (key, ic, label, run) => {
-    const b = h("button", { class: `hp-btn ${key === "stop" ? "danger" : "ghost"}` }, icon(ic), h("span", {}, label));
-    b.addEventListener("click", () => {
-      if (armed2.get(key)) {
-        clearTimeout(armed2.get(key));
-        armed2.delete(key);
-        b.classList.remove("armed");
-        b.querySelector("span").textContent = label;
-        run();
-        return;
-      }
-      b.classList.add("armed");
-      b.querySelector("span").textContent = t("sec_confirm");
-      armed2.set(key, setTimeout(() => {
-        armed2.delete(key);
-        b.classList.remove("armed");
-        b.querySelector("span").textContent = label;
-      }, 4e3));
-    });
-    return b;
-  };
-  const press = (id) => id && ctx.hass.callService("button", "press", { entity_id: id });
-  const pauseSw = (on) => ctx.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: p.pauseSw });
-  const pauseBtn = p.pause || p.pauseSw ? confirmBtn("pause", "mdi:pause", t("printer_pause"), () => p.pause ? press(p.pause) : pauseSw(true)) : null;
-  const resumeBtn = p.resume || p.pauseSw ? confirmBtn("resume", "mdi:play", t("printer_resume"), () => p.resume ? press(p.resume) : pauseSw(false)) : null;
-  const stopBtn = p.stop ? confirmBtn("stop", "mdi:stop", t("printer_stop"), () => press(p.stop)) : null;
-  const more = h("button", { class: "hp-btn ghost" }, icon("mdi:home-assistant"), t("more_short"));
-  const plug = plugEntityFor(hass, p.dev, ctx.settings.s.plugPick);
-  const plugSw = plug?.startsWith("switch.") ? plug : null;
-  const plugBtn = plugSw ? h("button", { class: "hp-btn ghost" }, icon("mdi:power-socket-de"), h("span", {}, t("app_socket"))) : null;
-  let plugArmed = null;
-  const disarm = () => {
-    clearTimeout(plugArmed);
-    plugArmed = null;
-    plugBtn.classList.remove("armed");
-    plugBtn.querySelector("span").textContent = t("app_socket");
-  };
-  plugBtn?.addEventListener("click", () => {
-    const hs = ctx.hass;
-    const on = hs.states[plugSw]?.state === "on";
-    if (on && ACTIVE.has(phaseOf(hs, p)) && !plugArmed) {
-      plugBtn.classList.add("armed");
-      plugBtn.querySelector("span").textContent = t("pk_tap_again");
-      plugArmed = setTimeout(disarm, 4e3);
-      return;
-    }
-    if (plugArmed) disarm();
-    hs.callService("switch", on ? "turn_off" : "turn_on", { entity_id: plugSw });
-  });
-  const actions = h("div", { class: "hp-sheet-actions hp-app-foot hp-pr-foot" }, ...[plugBtn, lightBtn, pauseBtn, resumeBtn, stopBtn, more].filter(Boolean));
-  const pickBtn = h("button", { class: "hp-chip small" }, icon("mdi:power-plug-outline"), t("app_socket_pick"));
-  const pickRow = h("div", { class: "hp-plug-pick" }, pickBtn);
-  const sheet = openSheet(ctx, { title: printerName(hass, p), subtitle: area, cls: "appliance printer", onClose: () => live4?.stop() });
-  more.addEventListener("click", () => {
-    sheet.close();
-    openMoreInfo(ctx.root, p.status);
-  });
-  pickBtn.addEventListener("click", () => {
-    sheet.close();
-    plugPickDialog(ctx, p.dev, plugSw, () => openPrinter(ctx, printerOf(ctx.hass, p.dev)));
-  });
-  const usage = plug && !["unavailable", "unknown"].includes(hass.states[plug]?.state) ? usageBlock(ctx, plug) : null;
-  sheet.body.append(...[media, hero2, stats, fil, usage, hints, actions, pickRow].filter(Boolean));
-  if (usage) sheet.updaters.push((hs) => usage.update(hs));
-  let liveOn = null;
-  const update = (hs) => {
-    const s = phaseOf(hs, p);
-    const active = ACTIVE.has(s);
-    const camOk = p.camera && !["unavailable", "unknown", "idle"].includes(hs.states[p.camera]?.state);
-    if (camOk !== liveOn) {
-      liveOn = camOk;
-      if (camOk) {
-        live4 = liveVideo(ctx, p.camera);
-        media.prepend(live4);
-      } else {
-        live4?.stop();
-        live4?.remove();
-        live4 = null;
-      }
-    } else live4?.update?.(hs);
-    media.classList.toggle("live", !!camOk);
-    const pic = hs.states[p.cover]?.attributes.entity_picture;
-    if (cover && pic && cover.getAttribute("src") !== pic) cover.src = pic;
-    media.hidden = !camOk && !pic;
-    const prog = num3(hs, p.progress) ?? 0;
-    bar.style.strokeDasharray = `${Math.max(0.5, s === "finish" ? 100 : prog)} 100`;
-    pct.textContent = `${Math.round(s === "finish" ? 100 : prog)}`;
-    pct.append(h("span", {}, "%"));
-    hero2.classList.toggle("active", active);
-    status.textContent = p.octo ? octoText(s, hs.states[p.status]?.state) : fmtState2(hs, p.status);
-    status.dataset.phase = s === "running" ? "run" : s === "pause" ? "pause" : s === "finish" ? "done" : s === "failed" ? "fail" : active ? "run" : "off";
-    const stage = hs.states[p.stage]?.state;
-    job.replaceChildren(...[hs.states[p.job]?.state, active && stage && !["printing", "idle", "unknown"].includes(stage) ? fmtState2(hs, p.stage) : null].filter((x) => x && x !== "unknown" && x !== "unavailable").map((x, i) => h("span", { class: i ? "step" : "" }, x)));
-    job.hidden = !job.childElementCount;
-    const m = leftMin(hs, p);
-    left.textContent = active && m > 0 ? t("left_n", { n: fmtLeft(m) }) : "";
-    left.hidden = !left.textContent;
-    const end = Date.parse(hs.states[p.end]?.state);
-    eta.textContent = active && Number.isFinite(end) ? t("app_done_at", { time: formatTime(hs, new Date(end)) }) : s === "finish" ? t("printer_done") : "";
-    eta.hidden = !eta.textContent;
-    const L = num3(hs, p.layer);
-    const LL2 = num3(hs, p.layers);
-    const z = num3(hs, p.z);
-    sLayer.v.textContent = L != null && LL2 ? `${L} / ${LL2}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "\u2013";
-    const temp = (a, b) => {
-      const v = num3(hs, a);
-      const tg = num3(hs, b);
-      return v == null ? "\u2013" : tg ? `${Math.round(v)}\xB0 / ${Math.round(tg)}\xB0` : `${Math.round(v)}\xB0`;
-    };
-    sNoz.v.textContent = temp(p.nozzle, p.nozzleT);
-    sBed.v.textContent = temp(p.bed, p.bedT);
-    const g = num3(hs, p.weight);
-    const len = num3(hs, p.length);
-    sMat.v.textContent = g ? `${Math.round(g)} g${len ? ` \xB7 ${len.toFixed(1)} m` : ""}` : "\u2013";
-    sMat.hidden = !p.weight;
-    const tray = hs.states[p.tray]?.attributes || {};
-    const dots = p.ams.map((id) => {
-      const a = hs.states[id]?.attributes || {};
-      const col = String(a.color || "#888888").slice(0, 7);
-      const on = a.active === true || tray.tray_uuid && a.tray_uuid === tray.tray_uuid;
-      return h(
-        "div",
-        { class: `hp-pr-spool ${on ? "on" : ""} ${a.empty ? "empty" : ""}`, title: a.name || "" },
-        h("i", { style: { background: a.empty ? "transparent" : col } }),
-        h("small", {}, a.empty ? "\u2013" : a.remain >= 0 ? `${a.remain} %` : a.type || "")
-      );
-    });
-    fil.replaceChildren(...dots.length ? [h("div", { class: "hp-pr-fil-head" }, h("small", {}, t("printer_filament")), h("small", {}, [tray.type, tray.name].filter(Boolean).join(" \xB7 "))), h("div", { class: "hp-pr-spools" }, ...dots)] : []);
-    fil.hidden = !dots.length;
-    const list = [];
-    if (hs.states[p.hms]?.state === "on") list.push(["mdi:alert-circle-outline", t("printer_hms")]);
-    if (hs.states[p.error]?.state === "on") list.push(["mdi:alert-octagon-outline", t("printer_error")]);
-    hints.replaceChildren(...list.map(([ic, txt]) => h("div", { class: "hp-app-hint bad" }, icon(ic), h("span", {}, txt))));
-    hints.hidden = !list.length;
-    if (lightBtn) {
-      const on = hs.states[p.light]?.state === "on";
-      lightBtn.replaceChildren(icon(on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"), t(on ? "printer_light_off" : "printer_light_on"));
-      lightBtn.classList.toggle("lit", on);
-    }
-    if (plugBtn) {
-      plugBtn.classList.toggle("lit", hs.states[plugSw]?.state === "on");
-      plugBtn.disabled = ["unavailable", "unknown"].includes(hs.states[plugSw]?.state);
-    }
-    const usable = (id) => id && !["unavailable"].includes(hs.states[id]?.state);
-    if (pauseBtn) pauseBtn.hidden = !(s === "running" && usable(p.pause || p.pauseSw));
-    if (resumeBtn) resumeBtn.hidden = !(s === "pause" && usable(p.resume || p.pauseSw));
-    if (stopBtn) stopBtn.hidden = !(active && usable(p.stop));
-  };
-  update(hass);
-  sheet.updaters.push(update);
-}
-
-// custom_components/hauspanel/frontend/lib/layouts.js
-init_usage();
-init_powerdevice();
-init_car();
-
-// custom_components/hauspanel/frontend/lib/pool.js
-init_util();
-init_domains();
-init_dialogs();
 init_i18n();
 init_popkit();
-var SLOTS4 = [
-  ["temp", /^sensor\..*_(temperature|wassertemperatur|water_temperature)$/],
-  ["ph", /^sensor\.(?!.*(control|approach|dosing|target|alert|pause)).*_ph$/],
-  ["phTarget", /^number\..*_ph_target$/],
-  // A Tuya tester names the limits _ph_warn_min/_max and the redox ORP (A217, #147).
-  ["phMin", /^(number|sensor)\..*_(ph_alert_min|ph_warn_min)$/],
-  ["phMax", /^(number|sensor)\..*_(ph_alert_max|ph_warn_max)$/],
-  ["redox", /^sensor\..*_(redox|orp)$/],
-  ["redoxTarget", /^sensor\..*_(se_timed_cycle_redox_limit|redox_target)$/],
-  ["salt", /^sensor\..*_salt$/],
-  ["saltAdd", /^sensor\..*_salt_to_add$/],
-  ["pump", /^sensor\..*_flow_pump_status$/],
-  ["message", /^sensor\..*_messages$/],
-  ["online", /^binary_sensor\..*_device_online$/],
-  ["lastMsg", /^sensor\..*_last_mqtt_message$/],
-  ["canister", /^sensor\..*_ph_minus_canister_status$/]
+var SLOTS3 = [
+  ["flow", /^sensor\.(?!.*_(heizkreis|heating)_).*_vorlauftemperatur$|^(?!.*_heating_).*_flow_temperature$/],
+  ["ret", /^sensor\.(?!.*_(heizkreis|heating)_).*_rucklauftemperatur$|^(?!.*_heating_).*_return_temperature$/],
+  ["hcFlow", /^sensor\..*_(heizkreis_vorlauf(temperatur)?|heating_flow_temperature|supply_temp_s1)$/],
+  ["hcReturn", /^sensor\..*_(heizkreis_rucklauf(temperatur)?|heating_return_temperature)$/],
+  ["outside", /^sensor\..*_(aussentemperatur|outside_temperature)$/],
+  ["tank", /^sensor\..*_(speichertemperatur|tank_water_temperature)$/],
+  ["fan", /^sensor\..*_(lufterfrequenz|fan_frequency)$/],
+  ["demand", /^sensor\..*_(nachfrageanteil|demand_percentage)$/],
+  ["valve3", /^binary_sensor\..*_3_wege_ventil$/],
+  ["rod", /^binary_sensor\..*_heizstab$/],
+  ["boost1", /^binary_sensor\..*_zuheizer_1$/],
+  ["boost2", /^binary_sensor\..*_zuheizer_2$/]
 ];
-var POOL_PICKS = [
-  ["temp", ["sensor"], "pool_water"],
-  ["ph", ["sensor"], "pool_ph"],
-  ["phTarget", ["number", "sensor"], "pool_ph_target"],
-  ["phMin", ["number", "sensor"], "pool_ph_min"],
-  ["phMax", ["number", "sensor"], "pool_ph_max"],
-  ["redox", ["sensor"], "pool_redox"],
-  ["salt", ["sensor"], "pool_salt"],
-  ["pump", ["switch", "sensor", "binary_sensor"], "pool_pump"],
-  ["heater", ["climate"], "pool_heater"],
-  ["light", ["light", "switch"], "pool_light"]
+var EMS = "mqtt";
+var EMS_SLOTS = [
+  ["flow", /^sensor\..*_curflowtemp$/],
+  ["ret", /^sensor\..*_rettemp$/],
+  ["outside", /^sensor\..*_outdoortemp$/],
+  ["tank", /^sensor\..*_(ww|dhw_?)curtemp2?$/],
+  ["demand", /^sensor\..*_hpcompspd$/],
+  ["valve3", /^binary_sensor\..*_(ww|dhw_?)3wayvalve$/],
+  ["power", /^sensor\..*_hpcurrpower$/],
+  ["activity", /^sensor\..*_hpactivity$/],
+  ["pc1", /^binary_sensor\..*_pc1on$/],
+  ["circ", /^switch\..*_(ww|dhw_?)circ$/]
 ];
-var FITS = {
-  temp: (st) => st.attributes?.device_class === "temperature",
-  ph: (st) => st.attributes?.device_class === "ph" || /^ph$/i.test(String(st.attributes?.unit_of_measurement || "").trim()),
-  redox: (st) => /^mv$/i.test(String(st.attributes?.unit_of_measurement || "").trim())
-};
-function poolCandidates(hass, dev, slot) {
-  const pick = POOL_PICKS.find(([k]) => k === slot);
-  if (!pick) return [];
-  const [, doms] = pick;
-  const fits = FITS[slot] || (() => true);
-  const name = (id) => String(hass.states[id]?.attributes?.friendly_name || id);
-  const rank = { device: 0, pool: 1, other: 2 };
-  return Object.keys(hass.states || {}).filter((id) => doms.includes(id.split(".")[0]) && fits(hass.states[id])).map((id) => ({ id, group: hass.entities?.[id]?.device_id === dev ? "device" : /pool/i.test(`${id} ${name(id)}`) ? "pool" : "other" })).sort((a, b) => rank[a.group] - rank[b.group] || name(a.id).localeCompare(name(b.id)));
+var NIBE = "nibe_heatpump";
+var NIBE_SLOTS = { 40004: "outside", 40008: "hcFlow", 40012: "hcReturn", 40013: "tank", 44058: "flow", 44055: "ret", 41002: "fan", 43086: "prio", 43084: "rod" };
+var registers = {};
+var regEntities = null;
+var registerOf = (e) => registers[e.entity_id] ?? Number(/_(\d{5})$/.exec(e.entity_id)?.[1]);
+function loadRegisters(hass, onLoaded) {
+  if (!hass?.entities || hass.entities === regEntities) return;
+  regEntities = hass.entities;
+  if (!Object.values(hass.entities).some((e) => e.platform === NIBE)) return;
+  hass.callWS({ type: "hauspanel/registers" }).then((r) => {
+    registers = r || {};
+    onLoaded?.();
+  }).catch(() => {
+  });
 }
-function poolSlots(hass, dev, pick) {
-  const auto = slotsOf(hass, dev, SLOTS4);
-  const own = pick?.[dev] || {};
-  const out = { ...auto };
-  for (const [k] of POOL_PICKS) if (own[k] && hass.states?.[own[k]]) out[k] = own[k];
+var IDLE_ACTIVITY = /* @__PURE__ */ new Set(["", "off", "none", "not installed", "unknown", "unavailable"]);
+var RUNNING2 = /* @__PURE__ */ new Set(["running", "hot_water", "defrost"]);
+var ACT_TEXT = { hot_water: "hp_hot_water", defrost: "hp_defrost", alarm: "hp_alarm" };
+var CHARGE = /^switch\..*_(ww|dhw_?)charge$/;
+var CHARGE_TIME = /^number\..*_(ww|dhw_?)chargeduration$/;
+function activityState(state) {
+  if (state == null) return null;
+  const v = String(state).trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  if (IDLE_ACTIVITY.has(v)) return "idle";
+  if (/\balarms?\b/.test(v)) return "alarm";
+  if (/\b(hot water|warm water|dhw|ww)\b/.test(v)) return "hot_water";
+  return /\bdefrost(ing)?\b/.test(v) ? "defrost" : "running";
+}
+var stateText2 = (act, running, hot) => act && ACT_TEXT[act] ? t(ACT_TEXT[act]) : running ? hot ? t("hp_hot_water") : t("hp_heating") : t("hp_idle");
+function hpSlots(hass, dev) {
+  const out = {};
+  for (const e of Object.values(hass.entities || {})) {
+    if (e.device_id !== dev) continue;
+    if (e.platform === NIBE) {
+      const slot = NIBE_SLOTS[registerOf(e)];
+      if (slot && !out[slot]) out[slot] = e.entity_id;
+      continue;
+    }
+    for (const [slot, re] of e.platform === EMS ? EMS_SLOTS.concat(SLOTS3) : SLOTS3) if (!out[slot] && re.test(e.entity_id)) out[slot] = e.entity_id;
+  }
   return out;
 }
-function poolDevices(hass) {
-  const devs = /* @__PURE__ */ new Set();
+var BURNER = /burner|brenner/i;
+function hasBurner(hass, dev) {
+  if (!dev) return false;
+  return Object.values(hass.entities || {}).some((x) => x.device_id === dev && (BURNER.test(x.translation_key || "") || BURNER.test(x.entity_id)));
+}
+function heatPumps(hass) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
   for (const e of Object.values(hass.entities || {})) {
-    if (!e.device_id || !/^sensor\.(?!.*(control|approach|dosing)).*_ph$/.test(e.entity_id)) continue;
-    const s = slotsOf(hass, e.device_id, SLOTS4);
-    if (s.redox || s.salt) devs.add(e.device_id);
+    if (!e.entity_id.startsWith("water_heater.") || !e.device_id) continue;
+    const s = hpSlots(hass, e.device_id);
+    if (!s.flow && !s.tank && !s.hcFlow) continue;
+    if (hasBurner(hass, e.device_id)) continue;
+    const climate = Object.values(hass.entities).find((x) => x.entity_id.startsWith("climate.") && x.platform === e.platform)?.entity_id || null;
+    seen.add(e.device_id);
+    out.push({ dev: e.device_id, wh: e.entity_id, climate });
   }
-  return [...devs];
+  for (const e of Object.values(hass.entities || {})) {
+    if (e.platform !== EMS && e.platform !== NIBE || !e.device_id || seen.has(e.device_id)) continue;
+    const s = hpSlots(hass, e.device_id);
+    if (e.platform === EMS && !s.power || !s.flow && !s.tank) continue;
+    seen.add(e.device_id);
+    out.push({ dev: e.device_id, wh: null, climate: null });
+  }
+  return out;
 }
-var poolOf = (hass, entityId) => {
+function heatPumpOf(hass, entityId) {
   const dev = hass.entities?.[entityId]?.device_id;
-  return dev && poolDevices(hass).includes(dev) ? dev : null;
-};
-function scale(label, ic, { lo, hi, goodLo, goodHi, digits = 1, unit = "" }) {
-  const dot = h("i", { class: "dot" });
-  const tgt = h("i", { class: "tgt" });
-  const good = h("i", { class: "good" });
-  const val = h("b");
-  const el = h(
-    "div",
-    { class: "hp-pool-scale" },
-    h("div", { class: "head" }, h("span", {}, icon(ic), label), val),
-    h("div", { class: "track" }, good, tgt, dot),
-    h("div", { class: "ends" }, h("small", {}, String(lo)), h("small", {}, String(hi)))
-  );
-  const pos = (v) => `${Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100))}%`;
-  el.set = (hass, v, target, gl = goodLo, gh = goodHi) => {
-    good.style.left = pos(gl);
-    good.style.width = `calc(${pos(gh)} - ${pos(gl)})`;
-    tgt.hidden = target == null;
-    if (target != null) tgt.style.left = pos(target);
-    dot.hidden = v == null;
-    if (v != null) dot.style.left = pos(v);
-    val.textContent = v == null ? "\u2013" : `${fmt(hass, v, digits)}${unit}`;
-    el.dataset.tone = v == null ? "" : v < gl || v > gh ? "bad" : "";
-  };
-  return el;
+  return heatPumps(hass).find((p) => p.dev === dev || p.climate && hass.entities?.[p.climate]?.device_id === dev) || null;
 }
-function openPool(ctx, dev) {
-  const hass = ctx.hass;
-  const s = poolSlots(hass, dev, ctx.settings?.s?.poolPick);
-  const d = hass.devices?.[dev];
-  const area = ctx.model.areaById.get(d?.area_id)?.name;
-  const lights = s.light ? [s.light] : Object.keys(hass.states).filter((id) => domainOf(id) === "light" && /pool/i.test(id) && hass.states[id].state !== "unavailable");
-  const temp = h("b");
-  const tempSub = h("small");
-  const water = h(
-    "div",
-    { class: "hp-pool-water" },
-    h("i", { class: "w1" }),
-    h("i", { class: "w2" }),
-    h("i", { class: "w3" }),
-    h("div", { class: "hp-pool-temp" }, temp, tempSub)
-  );
-  const ph = scale("pH", "mdi:ph", { lo: 6.4, hi: 8.4, goodLo: 7, goodHi: 7.4, digits: 1 });
-  const redox = scale(t("pool_redox"), "mdi:flask-outline", { lo: 400, hi: 900, goodLo: 650, goodHi: 800, digits: 0, unit: " mV" });
-  const sSalt = stat("mdi:shaker-outline", t("pool_salt"));
-  const sPump = stat("mdi:pump", t("pool_pump"));
-  const sHeat = stat("mdi:radiator", t("pool_heater"));
-  if (s.heater) {
-    sHeat.setAttribute("role", "button");
-    sHeat.style.cursor = "pointer";
-    sHeat.addEventListener("click", () => Promise.resolve().then(() => (init_climate(), climate_exports)).then((m) => m.openThermostat(ctx, s.heater)));
-  }
-  const pumpSw = s.pump && domainOf(s.pump) === "switch";
-  if (pumpSw) {
-    sPump.setAttribute("role", "button");
-    sPump.style.cursor = "pointer";
-    sPump.addEventListener("click", () => ctx.hass.callService("switch", "toggle", { entity_id: s.pump }));
-  }
-  const stats = h("div", { class: "hp-app-stats" }, sSalt, sPump, ...s.heater ? [sHeat] : []);
-  const hints = h("div", { class: "hp-app-hints" });
-  const lightBox = h("div", { class: "hp-modes hp-pk-chips" });
-  const lightBtns = lights.map((id) => {
-    const b = h("button", { class: "hp-chip" }, icon("mdi:lightbulb-outline"), (hass.states[id].attributes.friendly_name || id).replace(/garten|pool|light bulb|licht/gi, "").trim() || t("pool_light"));
-    b.addEventListener("click", () => ctx.hass.callService(domainOf(id), "toggle", { entity_id: id }));
-    lightBox.append(b);
-    return [id, b];
+function chargeSwitch(hass) {
+  if (heatPumps(hass).filter((p) => !p.wh).length !== 1) return null;
+  const found = Object.values(hass.entities || {}).filter((e) => e.platform === EMS && CHARGE.test(e.entity_id));
+  return found.length === 1 ? found[0].entity_id : null;
+}
+function boostLabel(on, minutes2, fmtNum = String) {
+  if (on) return t("hp_boost_stop");
+  return minutes2 != null ? `${t("hp_boost")} \xB7 ${fmtNum(minutes2)} min` : t("hp_boost");
+}
+var chargeMinutes2 = (hass, id) => {
+  const dev = hass.entities?.[id]?.device_id;
+  const e = dev && Object.values(hass.entities).find((x) => x.device_id === dev && CHARGE_TIME.test(x.entity_id));
+  return e ? num(hass, e.entity_id) : null;
+};
+var prioOf = (hass, s) => {
+  const v = hass.states[s.prio]?.state;
+  return v == null || v === "unavailable" || v === "unknown" ? null : String(v).trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+};
+function partOn(hass, s, k) {
+  if (k === "valve3" && s.prio) return /^hot ?water$/.test(prioOf(hass, s) || "");
+  const id = s[k];
+  if (!id) return false;
+  const v = hass.states[id]?.state;
+  return id.startsWith("sensor.") ? Number(v) > 0 : v === "on";
+}
+function hpState(hass, s, pumpIds) {
+  const act = activityState(hass.states[s.activity]?.state);
+  const prio = s.prio ? prioOf(hass, s) : null;
+  const running = act ? RUNNING2.has(act) : s.prio ? !!prio && prio !== "off" : pumpIds.some((id) => hass.states[id]?.state === "on");
+  return { act, running, hot: act ? act === "hot_water" : partOn(hass, s, "valve3") };
+}
+var pumps = (hass, dev) => Object.values(hass.entities).filter((e) => e.device_id === dev && /^binary_sensor\..*_(wasserpumpe|water_pump)_\d+$/.test(e.entity_id)).map((e) => e.entity_id);
+function runningParts(hass, s, pumpIds, running) {
+  const on = (id) => !!id && hass.states[id]?.state === "on";
+  const demand = s.demand ? Number(hass.states[s.demand]?.state) : NaN;
+  const parts = [];
+  if (s.activity && (running || demand > 0)) parts.push(["mdi:air-conditioner", t("hp_compressor"), "comp"]);
+  if (on(s.pc1)) parts.push(["mdi:pump", t("hp_circuit_pump"), "pc1"]);
+  if (on(s.circ)) parts.push(["mdi:water-sync", t("hp_circ"), "circ"]);
+  pumpIds.forEach((id, i) => {
+    if (on(id)) parts.push(["mdi:pump", t("hp_pump_n", { n: i + 1 }), ""]);
   });
-  const sheet = openSheet(ctx, { title: t("pool_title"), subtitle: area, cls: "appliance pool" });
+  if (s.prio && running) parts.push(["mdi:pump", t("hp_pump_n", { n: 1 }), ""]);
+  for (const [k, ic, l] of [["valve3", "mdi:valve", "hp_valve"], ["rod", "mdi:heating-coil", "hp_rod"], ["boost1", "mdi:fire", "hp_backup"]]) {
+    if (partOn(hass, s, k)) parts.push([ic, t(l), k]);
+  }
+  return parts;
+}
+var costSensor = (hass, re) => Object.keys(hass.states).find((id) => id.startsWith("sensor.") && re.test(id));
+function circuitSpread(hass, s) {
+  if (!live2(hass, s.hcFlow) || !live2(hass, s.hcReturn)) return null;
+  const f = num(hass, s.hcFlow);
+  const r = num(hass, s.hcReturn);
+  return f != null && r != null ? Math.round((f - r) * 10) / 10 : null;
+}
+function boostCall(hass, p, chargeId) {
+  if (chargeId) {
+    const on2 = hass.states[chargeId]?.state === "on";
+    return { start: !on2, call: ["switch", on2 ? "turn_off" : "turn_on", { entity_id: chargeId }] };
+  }
+  const on = hass.states[p.wh]?.attributes.operation_mode === "force_hot_water";
+  return { start: !on, call: ["water_heater", "set_operation_mode", { entity_id: p.wh, operation_mode: on ? "auto" : "force_hot_water" }] };
+}
+function heatPumpText(hass, p) {
+  const s = hpSlots(hass, p.dev);
+  const { act, running, hot } = hpState(hass, s, pumps(hass, p.dev));
+  const tank = num(hass, s.tank);
+  return [stateText2(act, running, hot), tank != null ? `${fmt(hass, tank, 0)}\xB0 ${t("hp_tank_short")}` : null].filter(Boolean).join(" \xB7 ");
+}
+function openHeatPump(ctx, p) {
+  const hass = ctx.hass;
+  const s = hpSlots(hass, p.dev);
+  const pumpIds = pumps(hass, p.dev);
+  const powerId = (ctx.energyPrefs?.device_consumption || []).find((d) => /w(a|ä|ae)rmepumpe|heat.?pump/i.test(`${d.name || ""} ${d.stat_consumption}`))?.stat_rate || s.power || null;
+  const costDay = costSensor(hass, /tageskosten_w(a|ae)rmepumpe|heat_pump.*cost.*day/);
+  const costMonth = costSensor(hass, /monatskosten_w(a|ae)rmepumpe/);
+  const useDay = costSensor(hass, /tagesverbrauch_w(a|ae)rmepumpe/);
+  const area = ctx.model.areaById.get(hass.devices?.[p.dev]?.area_id)?.name;
+  const fan = h("div", { class: "hp-hp-fan" }, h("i"), h("i"), h("i"));
+  const unit = h("div", { class: "hp-hp-unit" }, fan);
+  const flowT = h("b", { class: "flow" });
+  const retT = h("b", { class: "ret" });
+  const pipes = h("div", { class: "hp-hp-pipes" }, h("div", { class: "pipe hot" }, h("i")), h("div", { class: "pipe cold" }, h("i")), flowT, retT);
+  const tankFill = h("i", { class: "fill" });
+  const tankT = h("b");
+  const tank = h("div", { class: "hp-hp-tank" }, tankFill, h("div", { class: "lbl" }, tankT, h("small", {}, t("hp_tank"))));
+  const circuit = !!(s.hcFlow || s.hcReturn);
+  const hcFlowT = h("b", { class: "flow" });
+  const hcRetT = h("b", { class: "ret" });
+  const hcPipes = h("div", { class: "hp-hp-pipes circuit" }, h("div", { class: "pipe hot" }, h("i")), h("div", { class: "pipe cold" }, h("i")), hcFlowT, hcRetT);
+  const house = h("div", { class: "hp-hp-house" }, icon("mdi:home-thermometer-outline"), h("span", {}, t("hp_circuit")));
+  const mode = h("span", { class: "hp-app-status" });
+  const outside = h("span", { class: "hp-hp-out" });
+  const scene = h("div", { class: "hp-hp-scene" }, h("div", { class: "hp-hp-head" }, mode, outside), h("div", { class: `hp-hp-graphic${circuit ? " circuit" : ""}` }, unit, pipes, tank, ...circuit ? [hcPipes, house] : []));
+  const sPow = stat("mdi:flash", t("power_now"));
+  const sDay = stat("mdi:currency-eur", t("hp_today"));
+  const sMonth = stat("mdi:calendar-month", t("hp_month"));
+  const sDemand = stat("mdi:speedometer", t("hp_demand"));
+  const sSpread = stat("mdi:arrow-expand-vertical", t("hp_spread"));
+  const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sPow, sDay, sMonth, sDemand, ...circuit ? [sSpread] : []);
+  const parts = h("div", { class: "hp-hp-parts" });
+  const hints = h("div", { class: "hp-app-hints" });
+  const chart2 = historyChart(ctx, {
+    label: t("hp_24h"),
+    hours: 24,
+    unit: "\xB0",
+    digits: 0,
+    minSpan: 5,
+    series: [{ id: s.flow, cls: "now", area: true }, ...s.tank ? [{ id: s.tank, cls: "target" }] : [], ...s.hcFlow ? [{ id: s.hcFlow, cls: "circuit" }] : []].filter((x) => x.id)
+  });
+  const sheet = openSheet(ctx, { title: t("hp_title"), subtitle: area, cls: "appliance heatpump" });
+  const chargeId = p.wh ? null : chargeSwitch(hass);
+  const boost = twoTap(
+    btn("mdi:water-boiler", t("hp_boost")),
+    () => ctx.hass.callService(...boostCall(ctx.hass, p, chargeId).call),
+    t("pk_tap_again"),
+    () => boostCall(ctx.hass, p, chargeId).start
+  );
+  const canBoost = p.wh ? (hass.states[p.wh]?.attributes.operation_list || []).includes("force_hot_water") : !!chargeId;
+  const moreId = p.wh || s.activity || s.flow || null;
   const more = btn("mdi:home-assistant", t("more_short"));
   more.addEventListener("click", () => {
     sheet.close();
-    openMoreInfo(ctx.root, s.ph);
+    openMoreInfo(ctx.root, moreId);
   });
-  sheet.body.append(
-    water,
-    h("div", { class: "hp-pool-scales" }, ph, redox),
-    stats,
-    ...lights.length ? [h("div", { class: "hp-label" }, t("pool_lights")), lightBox] : [],
-    hints,
-    h("div", { class: "hp-sheet-actions hp-app-foot" }, more)
-  );
+  sheet.body.append(scene, stats, parts, hints, chart2, h("div", { class: "hp-sheet-actions hp-app-foot" }, ...canBoost ? [boost] : [], ...moreId ? [more] : []));
   const update = (hs) => {
-    const offline = s.online && hs.states[s.online]?.state === "off";
-    const tv = num(hs, s.temp);
-    const okT = tv != null && tv > -5 && tv < 45;
-    temp.textContent = okT ? `${fmt(hs, tv, 1)}\xB0` : "\u2013";
-    tempSub.textContent = t("pool_water");
-    water.classList.toggle("warm", okT && tv >= 24);
-    water.classList.toggle("cold", okT && tv < 18);
-    water.classList.toggle("still", !!offline);
-    const pt2 = num(hs, s.phTarget);
-    ph.set(hs, num(hs, s.ph), pt2, num(hs, s.phMin) != null && pt2 != null ? pt2 - 0.2 : 7, pt2 != null ? pt2 + 0.2 : 7.4);
-    const rt = num(hs, s.redoxTarget);
-    redox.set(hs, num(hs, s.redox), rt);
-    const salt = num(hs, s.salt);
-    sSalt.set(salt != null ? `${fmt(hs, salt, 1)} g/l` : "\u2013");
-    const pump = hs.states[s.pump]?.state;
-    sPump.set(live2(hs, s.pump) ? /off|aus/i.test(pump) ? t("off") : t("on") : "\u2013");
-    if (s.heater) {
-      const ha = hs.states[s.heater]?.attributes || {};
-      const parts = [ha.current_temperature != null ? `${fmt(hs, ha.current_temperature, 1)}\xB0` : null, ha.temperature != null ? `\u2192 ${fmt(hs, ha.temperature, 1)}\xB0` : null].filter(Boolean);
-      sHeat.set(hs.states[s.heater]?.state === "off" ? t("off") : parts.join(" ") || "\u2013");
-    }
+    const { act, running, hot } = hpState(hs, s, pumpIds);
+    scene.classList.toggle("run", running);
+    scene.classList.toggle("dhw", hot);
+    const fq = num(hs, s.fan);
+    const demand = num(hs, s.demand);
+    const turn = fq ? 6 / fq : demand > 0 ? 3 - Math.min(100, demand) / 100 * 2.5 : 0;
+    fan.style.animationDuration = turn ? `${Math.max(0.25, turn).toFixed(2)}s` : "";
+    fan.classList.toggle("spin", !!turn);
+    outside.replaceChildren(...live2(hs, s.outside) ? [icon("mdi:thermometer"), `${fmt(hs, num(hs, s.outside), 0)}\xB0 ${t("hp_outside")}`] : []);
+    flowT.textContent = live2(hs, s.flow) ? `${fmt(hs, num(hs, s.flow), 1)}\xB0` : "";
+    retT.textContent = live2(hs, s.ret) ? `${fmt(hs, num(hs, s.ret), 1)}\xB0` : "";
+    const tv = num(hs, s.tank);
+    tankT.textContent = tv != null ? `${fmt(hs, tv, 0)}\xB0` : "\u2013";
+    hcFlowT.textContent = live2(hs, s.hcFlow) ? `${fmt(hs, num(hs, s.hcFlow), 1)}\xB0` : "";
+    hcRetT.textContent = live2(hs, s.hcReturn) ? `${fmt(hs, num(hs, s.hcReturn), 1)}\xB0` : "";
+    const spread = circuitSpread(hs, s);
+    sSpread.set(spread != null ? `${fmt(hs, spread, 1)} K` : "\u2013");
+    tankFill.style.height = `${tv != null ? Math.max(8, Math.min(100, (tv - 20) / 40 * 100)) : 0}%`;
+    mode.textContent = stateText2(act, running, hot);
+    mode.dataset.phase = running ? "run" : "";
+    const w = watts(hs, powerId);
+    sPow.set(w != null ? formatWatts(hs, w) : "\u2013");
+    sPow.hidden = !powerId;
+    sDay.set(live2(hs, costDay) ? `${fmt(hs, num(hs, costDay), 2)} \u20AC` : live2(hs, useDay) ? `${fmt(hs, num(hs, useDay), 1)} kWh` : "\u2013");
+    sDay.querySelector("small").textContent = live2(hs, costDay) && live2(hs, useDay) ? `${t("hp_today")} \xB7 ${fmt(hs, num(hs, useDay), 1)} kWh` : t("hp_today");
+    sMonth.set(live2(hs, costMonth) ? `${fmt(hs, num(hs, costMonth), 0)} \u20AC` : "\u2013");
+    const dem = num(hs, s.demand);
+    sDemand.set(dem != null ? `${Math.round(dem)} %` : "\u2013");
+    sDemand.hidden = !s.demand;
+    const onParts = runningParts(hs, s, pumpIds, running);
+    parts.replaceChildren(
+      h("small", { class: "lbl" }, t("hp_running_now")),
+      ...onParts.length ? onParts.map(([ic, l, k]) => h("span", { class: `hp-hp-part on ${k}` }, icon(ic), l)) : [h("span", { class: "hp-hp-part" }, icon("mdi:sleep"), t("hp_all_quiet"))]
+    );
     const list = [];
-    if (offline) list.push(hint("mdi:wifi-off", t("pool_offline", { when: live2(hs, s.lastMsg) ? ago(hs, hs.states[s.lastMsg].state) : "?" }), true));
-    const add = num(hs, s.saltAdd);
-    if (add > 0) list.push(hint("mdi:shaker", t("pool_salt_add", { n: fmt(hs, add) })));
-    if (/missing|leer|empty|low/i.test(hs.states[s.canister]?.state || "")) list.push(hint("mdi:bottle-tonic-outline", t("pool_canister")));
-    const msg = hs.states[s.message]?.state;
-    if (msg && live2(hs, s.message) && !/^(none|ok|keine)/i.test(msg)) list.push(hint("mdi:message-alert-outline", msg));
+    if (act === "alarm") list.push(hint("mdi:alert", t("hp_alarm"), true));
+    if (["rod", "boost1", "boost2"].some((k) => partOn(hs, s, k))) list.push(hint("mdi:heating-coil", t("hp_rod_on"), true));
     hints.replaceChildren(...list);
     hints.hidden = !list.length;
-    for (const [id, b] of lightBtns) b.classList.toggle("active", hs.states[id]?.state === "on");
+    if (canBoost) {
+      const on = chargeId ? hs.states[chargeId]?.state === "on" : hs.states[p.wh]?.attributes.operation_mode === "force_hot_water";
+      boost.classList.toggle("lit", on);
+      if (!boost.classList.contains("armed")) boost.querySelector("span").textContent = boostLabel(on, chargeId ? chargeMinutes2(hs, chargeId) : null, (n) => fmt(hs, n, 0));
+      if (chargeId) boost.disabled = !live2(hs, chargeId);
+    }
   };
   update(hass);
   sheet.updaters.push(update);
+  chart2.load(hass);
 }
 
-// custom_components/hauspanel/frontend/lib/layouts.js
-init_energyflow();
+// custom_components/hauspanel/frontend/lib/visitors.js
+init_util();
+init_dialogs();
+init_i18n();
+init_popkit();
+
+// custom_components/hauspanel/frontend/lib/clips.js
+function titleDate(title) {
+  const m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(String(title || ""));
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? { y, m: mo, d } : null;
+}
+function titleTime(title) {
+  const m = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(` ${String(title || "")}`);
+  if (!m) return null;
+  const [hh, mm, ss] = [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
+  return hh < 24 && mm < 60 && ss < 60 ? hh * 3600 + mm * 60 + ss : null;
+}
+var dateKey = (x) => x ? x.y * 1e4 + x.m * 100 + x.d : -1;
+function newestFolder(children) {
+  const folders = (children || []).filter((c) => c?.can_expand);
+  if (!folders.length) return null;
+  return [...folders].sort((a, b) => dateKey(titleDate(b.title)) - dateKey(titleDate(a.title)) || String(b.title || "").localeCompare(String(a.title || "")))[0];
+}
+function folderClips(children, day3, now = /* @__PURE__ */ new Date()) {
+  const d = day3 || { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+  return (children || []).filter((c) => c?.can_play).map((c) => {
+    const s = titleTime(c.title);
+    const own = titleDate(c.title) || d;
+    const at = s == null ? null : new Date(own.y, own.m - 1, own.d, Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60);
+    return { id: c.media_content_id, title: c.title || "", thumb: c.thumbnail || null, at };
+  }).sort((a, b) => (b.at?.getTime() ?? -1) - (a.at?.getTime() ?? -1) || b.title.localeCompare(a.title));
+}
+function clipSources(s) {
+  return Object.entries(s?.camClips || {}).filter(([cam, v]) => cam.startsWith("camera.") && v && typeof v.id === "string" && v.id).map(([camera, v]) => ({ camera, id: v.id, title: v.title || "" }));
+}
+async function loadClips(browse, root, { limit = 6, depth = 3, now = /* @__PURE__ */ new Date() } = {}) {
+  let node = await browse(root);
+  let day3 = titleDate(node?.title);
+  for (let i = 0; i < depth && node; i++) {
+    const kids = node.children || [];
+    if (kids.some((c) => c.can_play)) break;
+    const dated = kids.filter((c) => c.can_expand && titleDate(c.title));
+    if (dated.length) {
+      const next = newestFolder(dated);
+      day3 = titleDate(next.title) || day3;
+      node = await browse(next.media_content_id);
+      continue;
+    }
+    const folders = kids.filter((c) => c.can_expand).slice(0, 4);
+    if (!folders.length) break;
+    const parts = await Promise.all(folders.map((f) => browse(f.media_content_id).catch(() => null)));
+    const all = parts.flatMap((p) => folderClips(p?.children, day3, now));
+    return all.sort((a, b) => (b.at?.getTime() ?? -1) - (a.at?.getTime() ?? -1)).slice(0, limit);
+  }
+  return folderClips(node?.children, day3, now).slice(0, limit);
+}
+async function cameraClips(hass, s, { limit = 6 } = {}) {
+  const browse = (id) => hass.callWS({ type: "media_source/browse_media", media_content_id: id });
+  const lists = await Promise.all(clipSources(s).map((src) => loadClips(browse, src.id, { limit }).then((l) => l.map((c) => ({ ...c, camera: src.camera })), () => [])));
+  return lists.flat().sort((a, b) => (b.at?.getTime() ?? -1) - (a.at?.getTime() ?? -1)).slice(0, limit);
+}
+async function clipUrl(hass, id) {
+  const r = await hass.callWS({ type: "media_source/resolve_media", media_content_id: id });
+  return r?.url ? hass.hassUrl?.(r.url) || r.url : null;
+}
+
+// custom_components/hauspanel/frontend/lib/visitors.js
+var INDOOR = /baby|nursery|kind|technik|wand|tablet|wohn|schlaf|buero|büro|office|flur|hallway|kueche|küche|kitchen/i;
+var OUTSIDE2 = /outdoor|outside|garten|garden|einfahrt|driveway|drive|terrasse|terrace|patio|hof|yard|au(ß|ss)en|pool|carport|strasse|straße|street|eingang|entrance|front/i;
+function indoorCam(hass, id) {
+  const e = hass.entities?.[id];
+  const areaId = e?.area_id || hass.devices?.[e?.device_id]?.area_id;
+  const area = areaId && hass.areas?.[areaId];
+  if (area) return !OUTSIDE2.test(`${area.area_id} ${area.name} ${area.floor_id || ""}`);
+  return INDOOR.test(`${id} ${hass.states[id].attributes.camera_name}`);
+}
+var LABEL_IC = { person: "mdi:account", car: "mdi:car", dog: "mdi:dog", cat: "mdi:cat", bicycle: "mdi:bicycle", motorcycle: "mdi:motorbike", package: "mdi:package-variant" };
+function frigateOutdoor(hass, { only = null } = {}) {
+  const cams = Object.keys(hass.states).filter((id) => id.startsWith("camera.") && hass.states[id].attributes.client_id && hass.states[id].attributes.camera_name);
+  const outdoor = only ? cams.filter((id) => only.includes(id)) : cams.filter((id) => !indoorCam(hass, id));
+  if (!outdoor.length) return null;
+  const names = {};
+  const keys = outdoor.flatMap((id) => {
+    const a = hass.states[id].attributes;
+    const key = id.split(".")[1].replace(/_frigate$/, "");
+    const label = a.friendly_name || a.camera_name || key;
+    names[key] = label;
+    names[a.camera_name] = label;
+    return [.../* @__PURE__ */ new Set([key, a.camera_name])];
+  });
+  return { instance: hass.states[outdoor[0]].attributes.client_id, cameras: keys, names };
+}
+async function loadVisits(hass, { hours = 24, labels = ["person", "car", "dog", "cat"], limit = 40, only = null } = {}) {
+  const f = frigateOutdoor(hass, { only });
+  if (!f) return [];
+  try {
+    const q = { type: "frigate/events/get", instance_id: f.instance, cameras: f.cameras, limit, has_snapshot: true, after: Math.floor(Date.now() / 1e3 - hours * 3600) };
+    if (labels) q.labels = labels;
+    const r = await hass.callWS(q);
+    const list = typeof r === "string" ? JSON.parse(r) : r;
+    return (list || []).map((e) => ({ ...e, camName: f.names[e.camera] || e.camera, instance: f.instance }));
+  } catch {
+    return [];
+  }
+}
+var PAD_S = 5;
+var CLIP_MAX_S = 120;
+function frigatePaths(e, now = Date.now() / 1e3) {
+  const base = `/api/frigate/${e.instance}`;
+  const end = Math.min(Number.isFinite(e.end_time) ? e.end_time : now, e.start_time + CLIP_MAX_S);
+  return {
+    thumb: `${base}/thumbnail/${e.id}`,
+    snapshot: `${base}/snapshot/${e.id}`,
+    clip: `${base}/recording/${e.camera}/start/${Math.floor(e.start_time - PAD_S)}/end/${Math.ceil(end + PAD_S)}`,
+    preview: `${base}/notifications/${e.id}/event_preview.gif`
+  };
+}
+var SIGN_S = 3600;
+var signedPaths = /* @__PURE__ */ new Map();
+async function signedPath(hass, path, expires = SIGN_S) {
+  const c = signedPaths.get(path);
+  if (c && c.until > Date.now() + 6e4) return c.url;
+  const r = await hass.callWS({ type: "auth/sign_path", path, expires });
+  signedPaths.set(path, { url: r.path, until: Date.now() + expires * 1e3 });
+  return r.path;
+}
+function signedImg(hass, path, attrs = {}) {
+  const img = h("img", { alt: "", ...attrs });
+  signedPath(hass, path).then((u) => {
+    img.src = u;
+  }, () => {
+  });
+  return img;
+}
+var previewOff = false;
+var subLabel = (e) => (Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label) || e.data?.recognized_license_plate || null;
+function openVisitors(ctx) {
+  const hass = ctx.hass;
+  let filter = "all";
+  let events = [];
+  const chips = h("div", { class: "hp-modes hp-pk-chips hp-vis-chips" });
+  const FILTERS = [["all", "mdi:eye-outline", "vis_all"], ["person", "mdi:account", "vis_people"], ["car", "mdi:car", "vis_cars"], ["animal", "mdi:paw", "vis_animals"]];
+  const chipEls = FILTERS.map(([k, ic, l]) => {
+    const b = h("button", { class: "hp-chip" }, icon(ic), h("span", {}, t(l)));
+    b.addEventListener("click", () => {
+      filter = k;
+      draw();
+    });
+    chips.append(b);
+    return [k, b];
+  });
+  const big = h("div", { class: "hp-vis-big", hidden: true });
+  const grid = h("div", { class: "hp-vis-grid" }, h("div", { class: "hp-muted small" }, t("loading")));
+  const sheet = openSheet(ctx, { title: t("vis_title"), subtitle: t("vis_sub"), cls: "appliance visitors" });
+  sheet.body.append(chips, big, grid);
+  const when2 = (ts) => {
+    const d = new Date(ts * 1e3);
+    return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
+  };
+  const showBig = (e) => {
+    const img = signedImg(hass, frigatePaths(e).snapshot);
+    const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
+    close.addEventListener("click", () => {
+      big.hidden = true;
+      big.replaceChildren();
+    });
+    big.replaceChildren(img, h("div", { class: "cap" }, icon(LABEL_IC[e.label] || "mdi:eye"), h("b", {}, subLabel(e) || t(`vis_l_${e.label}`) || e.label), h("small", {}, `${e.camName} \xB7 ${when2(e.start_time)}`)), close);
+    big.hidden = false;
+    big.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  const draw = () => {
+    chipEls.forEach(([k, b]) => b.classList.toggle("active", k === filter));
+    const list = events.filter((e) => filter === "all" || (filter === "animal" ? ["dog", "cat"].includes(e.label) : e.label === filter));
+    if (!list.length) {
+      grid.replaceChildren(h("div", { class: "hp-qempty" }, t("vis_none")));
+      return;
+    }
+    grid.replaceChildren(...list.map((e) => {
+      const name = subLabel(e);
+      const el = h(
+        "button",
+        { class: `hp-vis-item ${e.label} ${name ? "known" : ""}` },
+        signedImg(hass, frigatePaths(e).thumb, { loading: "lazy" }),
+        h("span", { class: "tag" }, icon(LABEL_IC[e.label] || "mdi:eye")),
+        h("div", { class: "cap" }, h("b", {}, name || t(`vis_l_${e.label}`)), h("small", {}, `${when2(e.start_time)} \xB7 ${e.camName}`))
+      );
+      el.addEventListener("click", () => showBig(e));
+      return el;
+    }));
+  };
+  chipEls.forEach(([k, b]) => b.classList.toggle("active", k === filter));
+  loadVisits(hass, { hours: 48 }).then((list) => {
+    events = list;
+    draw();
+  });
+}
+var MOTION_KEY = "hauspanel_motion_cams";
+var frigateCams = (hass) => Object.keys(hass.states).filter((id) => id.startsWith("camera.") && hass.states[id].attributes.client_id && hass.states[id].attributes.camera_name);
+async function motionCamPref(hass) {
+  try {
+    const r = await hass.callWS({ type: "frontend/get_user_data", key: MOTION_KEY });
+    return Array.isArray(r?.value) ? r.value : null;
+  } catch {
+    return null;
+  }
+}
+var setMotionCamPref = (hass, value) => hass.callWS({ type: "frontend/set_user_data", key: MOTION_KEY, value });
+async function openMotionCams(ctx, defaults, onDone = () => {
+}) {
+  const hass = ctx.hass;
+  const all = frigateCams(hass);
+  const saved = await motionCamPref(hass);
+  let chosen = new Set(saved ?? defaults.filter((id) => all.includes(id)));
+  let changed = false;
+  const sheet = openSheet(ctx, { title: t("sec_recent_cams"), subtitle: hass.user?.name || "", cls: "qsheet", onClose: () => {
+    if (changed) onDone();
+  } });
+  const save = () => {
+    changed = true;
+    setMotionCamPref(hass, [...chosen]).catch(() => {
+    });
+  };
+  const list = h("div", { class: "hp-qlist" });
+  const draw = () => list.replaceChildren(...all.map((id) => {
+    const sw = toggleSwitch(chosen.has(id), () => {
+      if (chosen.has(id)) chosen.delete(id);
+      else chosen.add(id);
+      sw.update(chosen.has(id));
+      row3.classList.toggle("off", !chosen.has(id));
+      save();
+    });
+    const st = hass.states[id];
+    const row3 = h(
+      "div",
+      { class: `hp-qrow ${chosen.has(id) ? "" : "off"}` },
+      h("span", { class: "hp-qrow-ic" }, icon("mdi:cctv")),
+      h("div", { class: "hp-qrow-text" }, h("b", {}, st?.attributes.friendly_name || id)),
+      sw
+    );
+    row3.addEventListener("click", () => sw.click());
+    return row3;
+  }));
+  draw();
+  const reset = h("button", { class: "hp-btn ghost" }, icon("mdi:restore"), h("span", {}, t("sec_recent_reset")));
+  reset.addEventListener("click", () => {
+    chosen = new Set(defaults.filter((id) => all.includes(id)));
+    changed = true;
+    hass.callWS({ type: "frontend/set_user_data", key: MOTION_KEY, value: null }).catch(() => {
+    });
+    draw();
+  });
+  sheet.body.append(
+    h("p", { class: "hp-muted small" }, t("sec_recent_cams_hint")),
+    all.length ? list : h("div", { class: "hp-qempty" }, t("sec_recent_no_cams")),
+    h("div", { class: "hp-sheet-actions hp-app-foot" }, reset)
+  );
+}
+function recentMotions(ctx, camIds, { limit = 6 } = {}) {
+  const hass = ctx.hass;
+  const big = h("div", { class: "hp-vis-big", hidden: true });
+  const grid = h("div", { class: "hp-vis-grid hp-sec-recent" }, h("div", { class: "hp-muted small" }, t("loading")));
+  const pick = h("button", { class: "hp-round ghost small hp-sec-recent-pick", "aria-label": t("sec_recent_cams"), title: t("sec_recent_cams") }, icon("mdi:cctv"));
+  const head = h("div", { class: "hp-label hp-ov-label hp-sec-recent-head" }, h("span", {}, t("sec_recent")), pick);
+  const box = h("div", { class: "hp-sec-recent-box" }, head, big, grid);
+  const when2 = (ts) => {
+    const d = new Date(ts * 1e3);
+    return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
+  };
+  const label = (e) => subLabel(e) || t(`vis_l_${e.label}`) || e.label;
+  pick.addEventListener("click", () => openMotionCams(ctx, camIds, () => load3()));
+  const clipItem = (c) => {
+    const camName = hass.states[c.camera]?.attributes?.friendly_name || c.camera;
+    const el = h(
+      "button",
+      { class: "hp-vis-item clip own" },
+      c.thumb ? h("img", { alt: "", loading: "lazy", src: c.thumb }) : h("span", { class: "hp-vis-noimg" }, icon("mdi:cctv")),
+      h("span", { class: "tag" }, icon("mdi:filmstrip")),
+      h("div", { class: "cap" }, h("b", {}, t("sec_clip")), h("small", {}, `${c.at ? when2(c.at.getTime() / 1e3) : c.title} \xB7 ${camName}`))
+    );
+    el.addEventListener("click", async () => {
+      big._stop?.();
+      const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
+      close.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        big.hidden = true;
+        big.replaceChildren();
+      });
+      const media = h("video", { muted: true, playsinline: true, controls: true, autoplay: true, ...c.thumb ? { poster: c.thumb } : {} });
+      media.muted = true;
+      media.playsInline = true;
+      media.controls = true;
+      media.setAttribute("playsinline", "");
+      big.replaceChildren(media, h("div", { class: "cap" }, icon("mdi:filmstrip"), h("b", {}, t("sec_clip")), h("small", {}, `${camName} \xB7 ${c.at ? when2(c.at.getTime() / 1e3) : c.title}`)), close);
+      big.hidden = false;
+      big.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      try {
+        const url = await clipUrl(ctx.hass, c.id);
+        if (url && media.isConnected) {
+          media.src = url;
+          media.play?.().catch(() => {
+          });
+        }
+      } catch {
+        if (media.isConnected) media.replaceWith(h("div", { class: "hp-qempty" }, t("sec_clip_failed")));
+      }
+    });
+    return el;
+  };
+  const load3 = async () => {
+    const hasFrigate = frigateCams(hass).length > 0;
+    const hasClips = clipSources(ctx.settings?.s).length > 0;
+    if (!hasFrigate && !hasClips) {
+      box.hidden = true;
+      return;
+    }
+    pick.hidden = !hasFrigate;
+    const own = hasFrigate ? await motionCamPref(hass) : null;
+    const only = own ?? camIds;
+    big.hidden = true;
+    big.replaceChildren();
+    const [list, clips] = await Promise.all([
+      hasFrigate && only.length ? loadVisits(hass, { hours: 72, labels: null, limit, only }) : [],
+      hasClips ? cameraClips(hass, ctx.settings.s, { limit }).catch(() => []) : []
+    ]);
+    const merged = [...list.map((e) => ({ ts: e.start_time, e })), ...clips.map((c) => ({ ts: c.at ? c.at.getTime() / 1e3 : 0, c }))].sort((a, b) => b.ts - a.ts).slice(0, limit);
+    if (!merged.length) {
+      grid.replaceChildren(h("div", { class: "hp-qempty" }, t(hasClips || only.length ? "sec_recent_none" : "sec_recent_no_pick")));
+      return;
+    }
+    grid.replaceChildren(...merged.map(({ e, c }) => c ? clipItem(c) : frigateItem(e)));
+  };
+  const frigateItem = (e) => {
+    {
+      const fp = frigatePaths(e);
+      const img = signedImg(hass, fp.thumb, { loading: "lazy" });
+      if (e.has_clip) {
+        const gif = new Image();
+        gif.onload = () => {
+          img.src = gif.src;
+        };
+        gif.onerror = () => {
+          previewOff = true;
+        };
+        if (!previewOff) gif.src = fp.preview;
+      }
+      const el = h(
+        "button",
+        { class: `hp-vis-item ${e.label} ${subLabel(e) ? "known" : ""} ${e.has_clip ? "clip" : ""}` },
+        img,
+        h("span", { class: "tag" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor")),
+        h("div", { class: "cap" }, h("b", {}, label(e)), h("small", {}, `${when2(e.start_time)} \xB7 ${e.camName}`))
+      );
+      el.addEventListener("click", () => {
+        const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
+        big._stop?.();
+        let blobUrl = null;
+        const stop = () => {
+          if (blobUrl) URL.revokeObjectURL(blobUrl);
+          blobUrl = null;
+        };
+        big._stop = stop;
+        close.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          stop();
+          big.hidden = true;
+          big.replaceChildren();
+        });
+        let media;
+        let wait = null;
+        if (e.has_clip) {
+          media = h("video", { muted: true, playsinline: true, controls: true, loop: true, preload: "auto" });
+          signedPath(ctx.hass, fp.snapshot).then((u) => {
+            media.poster = u;
+          }, () => {
+          });
+          media.muted = true;
+          media.playsInline = true;
+          media.loop = true;
+          media.controls = true;
+          media.setAttribute("playsinline", "");
+          wait = h("span", { class: "hp-vis-wait" }, icon("mdi:loading", "hp-keep-anim"));
+          big.classList.add("loading");
+          ctx.hass.fetchWithAuth(fp.clip).then((r) => r.ok ? r.blob() : Promise.reject(r.status)).then((b) => {
+            if (!media.isConnected) return;
+            stop();
+            blobUrl = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" }));
+            media.src = blobUrl;
+            media.play?.().catch(() => {
+            });
+          }).catch(() => {
+            if (media.isConnected) media.replaceWith(signedImg(ctx.hass, fp.snapshot));
+          }).finally(() => {
+            big.classList.remove("loading");
+            wait.remove();
+          });
+        } else media = signedImg(ctx.hass, fp.snapshot);
+        const full = h("button", { class: "hp-round ghost small full", "aria-label": t("fullscreen"), title: t("fullscreen") }, icon("mdi:fullscreen"));
+        if (!e.has_clip && !big.requestFullscreen) full.hidden = true;
+        full.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const m = big.querySelector("video, img");
+          if (document.fullscreenElement) return document.exitFullscreen?.();
+          if (m?.tagName === "VIDEO" && m.webkitEnterFullscreen && !big.requestFullscreen) return m.webkitEnterFullscreen();
+          (big.requestFullscreen?.() || Promise.reject()).catch(() => m?.webkitEnterFullscreen?.());
+        });
+        big.replaceChildren(
+          media,
+          ...wait ? [wait] : [],
+          h("div", { class: "cap" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor"), h("b", {}, label(e)), h("small", {}, `${e.camName} \xB7 ${when2(e.start_time)}`)),
+          full,
+          close
+        );
+        big.hidden = false;
+        big.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+      return el;
+    }
+  };
+  load3();
+  return box;
+}
 
 // custom_components/hauspanel/frontend/lib/leave.js
 init_util();
@@ -16706,722 +16751,6 @@ function openLeaveExtra(ctx, onChange = () => {
   draw();
   sheet.body.append(h("p", { class: "hp-muted small" }, t("leave_extra_hint")), list, h("div", { class: "hp-sheet-actions" }, add));
   return sheet;
-}
-
-// custom_components/hauspanel/frontend/lib/overviews.js
-init_rules();
-init_util();
-init_model();
-init_dialogs();
-init_domains();
-init_climate();
-
-// custom_components/hauspanel/frontend/lib/heatpump.js
-init_util();
-init_domains();
-init_dialogs();
-init_usage();
-init_i18n();
-init_popkit();
-var SLOTS5 = [
-  ["flow", /^sensor\.(?!.*_(heizkreis|heating)_).*_vorlauftemperatur$|^(?!.*_heating_).*_flow_temperature$/],
-  ["ret", /^sensor\.(?!.*_(heizkreis|heating)_).*_rucklauftemperatur$|^(?!.*_heating_).*_return_temperature$/],
-  ["hcFlow", /^sensor\..*_(heizkreis_vorlauf(temperatur)?|heating_flow_temperature|supply_temp_s1)$/],
-  ["hcReturn", /^sensor\..*_(heizkreis_rucklauf(temperatur)?|heating_return_temperature)$/],
-  ["outside", /^sensor\..*_(aussentemperatur|outside_temperature)$/],
-  ["tank", /^sensor\..*_(speichertemperatur|tank_water_temperature)$/],
-  ["fan", /^sensor\..*_(lufterfrequenz|fan_frequency)$/],
-  ["demand", /^sensor\..*_(nachfrageanteil|demand_percentage)$/],
-  ["valve3", /^binary_sensor\..*_3_wege_ventil$/],
-  ["rod", /^binary_sensor\..*_heizstab$/],
-  ["boost1", /^binary_sensor\..*_zuheizer_1$/],
-  ["boost2", /^binary_sensor\..*_zuheizer_2$/]
-];
-var EMS = "mqtt";
-var EMS_SLOTS = [
-  ["flow", /^sensor\..*_curflowtemp$/],
-  ["ret", /^sensor\..*_rettemp$/],
-  ["outside", /^sensor\..*_outdoortemp$/],
-  ["tank", /^sensor\..*_(ww|dhw_?)curtemp2?$/],
-  ["demand", /^sensor\..*_hpcompspd$/],
-  ["valve3", /^binary_sensor\..*_(ww|dhw_?)3wayvalve$/],
-  ["power", /^sensor\..*_hpcurrpower$/],
-  ["activity", /^sensor\..*_hpactivity$/],
-  ["pc1", /^binary_sensor\..*_pc1on$/],
-  ["circ", /^switch\..*_(ww|dhw_?)circ$/]
-];
-var NIBE = "nibe_heatpump";
-var NIBE_SLOTS = { 40004: "outside", 40008: "hcFlow", 40012: "hcReturn", 40013: "tank", 44058: "flow", 44055: "ret", 41002: "fan", 43086: "prio", 43084: "rod" };
-var registers = {};
-var regEntities = null;
-var registerOf = (e) => registers[e.entity_id] ?? Number(/_(\d{5})$/.exec(e.entity_id)?.[1]);
-function loadRegisters(hass, onLoaded) {
-  if (!hass?.entities || hass.entities === regEntities) return;
-  regEntities = hass.entities;
-  if (!Object.values(hass.entities).some((e) => e.platform === NIBE)) return;
-  hass.callWS({ type: "hauspanel/registers" }).then((r) => {
-    registers = r || {};
-    onLoaded?.();
-  }).catch(() => {
-  });
-}
-var IDLE_ACTIVITY = /* @__PURE__ */ new Set(["", "off", "none", "not installed", "unknown", "unavailable"]);
-var RUNNING2 = /* @__PURE__ */ new Set(["running", "hot_water", "defrost"]);
-var ACT_TEXT = { hot_water: "hp_hot_water", defrost: "hp_defrost", alarm: "hp_alarm" };
-var CHARGE = /^switch\..*_(ww|dhw_?)charge$/;
-var CHARGE_TIME = /^number\..*_(ww|dhw_?)chargeduration$/;
-function activityState(state) {
-  if (state == null) return null;
-  const v = String(state).trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-  if (IDLE_ACTIVITY.has(v)) return "idle";
-  if (/\balarms?\b/.test(v)) return "alarm";
-  if (/\b(hot water|warm water|dhw|ww)\b/.test(v)) return "hot_water";
-  return /\bdefrost(ing)?\b/.test(v) ? "defrost" : "running";
-}
-var stateText2 = (act, running, hot) => act && ACT_TEXT[act] ? t(ACT_TEXT[act]) : running ? hot ? t("hp_hot_water") : t("hp_heating") : t("hp_idle");
-function hpSlots(hass, dev) {
-  const out = {};
-  for (const e of Object.values(hass.entities || {})) {
-    if (e.device_id !== dev) continue;
-    if (e.platform === NIBE) {
-      const slot = NIBE_SLOTS[registerOf(e)];
-      if (slot && !out[slot]) out[slot] = e.entity_id;
-      continue;
-    }
-    for (const [slot, re] of e.platform === EMS ? EMS_SLOTS.concat(SLOTS5) : SLOTS5) if (!out[slot] && re.test(e.entity_id)) out[slot] = e.entity_id;
-  }
-  return out;
-}
-var BURNER = /burner|brenner/i;
-function hasBurner(hass, dev) {
-  if (!dev) return false;
-  return Object.values(hass.entities || {}).some((x) => x.device_id === dev && (BURNER.test(x.translation_key || "") || BURNER.test(x.entity_id)));
-}
-function heatPumps(hass) {
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const e of Object.values(hass.entities || {})) {
-    if (!e.entity_id.startsWith("water_heater.") || !e.device_id) continue;
-    const s = hpSlots(hass, e.device_id);
-    if (!s.flow && !s.tank && !s.hcFlow) continue;
-    if (hasBurner(hass, e.device_id)) continue;
-    const climate = Object.values(hass.entities).find((x) => x.entity_id.startsWith("climate.") && x.platform === e.platform)?.entity_id || null;
-    seen.add(e.device_id);
-    out.push({ dev: e.device_id, wh: e.entity_id, climate });
-  }
-  for (const e of Object.values(hass.entities || {})) {
-    if (e.platform !== EMS && e.platform !== NIBE || !e.device_id || seen.has(e.device_id)) continue;
-    const s = hpSlots(hass, e.device_id);
-    if (e.platform === EMS && !s.power || !s.flow && !s.tank) continue;
-    seen.add(e.device_id);
-    out.push({ dev: e.device_id, wh: null, climate: null });
-  }
-  return out;
-}
-function heatPumpOf(hass, entityId) {
-  const dev = hass.entities?.[entityId]?.device_id;
-  return heatPumps(hass).find((p) => p.dev === dev || p.climate && hass.entities?.[p.climate]?.device_id === dev) || null;
-}
-function chargeSwitch(hass) {
-  if (heatPumps(hass).filter((p) => !p.wh).length !== 1) return null;
-  const found = Object.values(hass.entities || {}).filter((e) => e.platform === EMS && CHARGE.test(e.entity_id));
-  return found.length === 1 ? found[0].entity_id : null;
-}
-function boostLabel(on, minutes2, fmtNum = String) {
-  if (on) return t("hp_boost_stop");
-  return minutes2 != null ? `${t("hp_boost")} \xB7 ${fmtNum(minutes2)} min` : t("hp_boost");
-}
-var chargeMinutes2 = (hass, id) => {
-  const dev = hass.entities?.[id]?.device_id;
-  const e = dev && Object.values(hass.entities).find((x) => x.device_id === dev && CHARGE_TIME.test(x.entity_id));
-  return e ? num(hass, e.entity_id) : null;
-};
-var prioOf = (hass, s) => {
-  const v = hass.states[s.prio]?.state;
-  return v == null || v === "unavailable" || v === "unknown" ? null : String(v).trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-};
-function partOn(hass, s, k) {
-  if (k === "valve3" && s.prio) return /^hot ?water$/.test(prioOf(hass, s) || "");
-  const id = s[k];
-  if (!id) return false;
-  const v = hass.states[id]?.state;
-  return id.startsWith("sensor.") ? Number(v) > 0 : v === "on";
-}
-function hpState(hass, s, pumpIds) {
-  const act = activityState(hass.states[s.activity]?.state);
-  const prio = s.prio ? prioOf(hass, s) : null;
-  const running = act ? RUNNING2.has(act) : s.prio ? !!prio && prio !== "off" : pumpIds.some((id) => hass.states[id]?.state === "on");
-  return { act, running, hot: act ? act === "hot_water" : partOn(hass, s, "valve3") };
-}
-var pumps = (hass, dev) => Object.values(hass.entities).filter((e) => e.device_id === dev && /^binary_sensor\..*_(wasserpumpe|water_pump)_\d+$/.test(e.entity_id)).map((e) => e.entity_id);
-function runningParts(hass, s, pumpIds, running) {
-  const on = (id) => !!id && hass.states[id]?.state === "on";
-  const demand = s.demand ? Number(hass.states[s.demand]?.state) : NaN;
-  const parts = [];
-  if (s.activity && (running || demand > 0)) parts.push(["mdi:air-conditioner", t("hp_compressor"), "comp"]);
-  if (on(s.pc1)) parts.push(["mdi:pump", t("hp_circuit_pump"), "pc1"]);
-  if (on(s.circ)) parts.push(["mdi:water-sync", t("hp_circ"), "circ"]);
-  pumpIds.forEach((id, i) => {
-    if (on(id)) parts.push(["mdi:pump", t("hp_pump_n", { n: i + 1 }), ""]);
-  });
-  if (s.prio && running) parts.push(["mdi:pump", t("hp_pump_n", { n: 1 }), ""]);
-  for (const [k, ic, l] of [["valve3", "mdi:valve", "hp_valve"], ["rod", "mdi:heating-coil", "hp_rod"], ["boost1", "mdi:fire", "hp_backup"]]) {
-    if (partOn(hass, s, k)) parts.push([ic, t(l), k]);
-  }
-  return parts;
-}
-var costSensor = (hass, re) => Object.keys(hass.states).find((id) => id.startsWith("sensor.") && re.test(id));
-function circuitSpread(hass, s) {
-  if (!live2(hass, s.hcFlow) || !live2(hass, s.hcReturn)) return null;
-  const f = num(hass, s.hcFlow);
-  const r = num(hass, s.hcReturn);
-  return f != null && r != null ? Math.round((f - r) * 10) / 10 : null;
-}
-function boostCall(hass, p, chargeId) {
-  if (chargeId) {
-    const on2 = hass.states[chargeId]?.state === "on";
-    return { start: !on2, call: ["switch", on2 ? "turn_off" : "turn_on", { entity_id: chargeId }] };
-  }
-  const on = hass.states[p.wh]?.attributes.operation_mode === "force_hot_water";
-  return { start: !on, call: ["water_heater", "set_operation_mode", { entity_id: p.wh, operation_mode: on ? "auto" : "force_hot_water" }] };
-}
-function heatPumpText(hass, p) {
-  const s = hpSlots(hass, p.dev);
-  const { act, running, hot } = hpState(hass, s, pumps(hass, p.dev));
-  const tank = num(hass, s.tank);
-  return [stateText2(act, running, hot), tank != null ? `${fmt(hass, tank, 0)}\xB0 ${t("hp_tank_short")}` : null].filter(Boolean).join(" \xB7 ");
-}
-function openHeatPump(ctx, p) {
-  const hass = ctx.hass;
-  const s = hpSlots(hass, p.dev);
-  const pumpIds = pumps(hass, p.dev);
-  const powerId = (ctx.energyPrefs?.device_consumption || []).find((d) => /w(a|ä|ae)rmepumpe|heat.?pump/i.test(`${d.name || ""} ${d.stat_consumption}`))?.stat_rate || s.power || null;
-  const costDay = costSensor(hass, /tageskosten_w(a|ae)rmepumpe|heat_pump.*cost.*day/);
-  const costMonth = costSensor(hass, /monatskosten_w(a|ae)rmepumpe/);
-  const useDay = costSensor(hass, /tagesverbrauch_w(a|ae)rmepumpe/);
-  const area = ctx.model.areaById.get(hass.devices?.[p.dev]?.area_id)?.name;
-  const fan = h("div", { class: "hp-hp-fan" }, h("i"), h("i"), h("i"));
-  const unit = h("div", { class: "hp-hp-unit" }, fan);
-  const flowT = h("b", { class: "flow" });
-  const retT = h("b", { class: "ret" });
-  const pipes = h("div", { class: "hp-hp-pipes" }, h("div", { class: "pipe hot" }, h("i")), h("div", { class: "pipe cold" }, h("i")), flowT, retT);
-  const tankFill = h("i", { class: "fill" });
-  const tankT = h("b");
-  const tank = h("div", { class: "hp-hp-tank" }, tankFill, h("div", { class: "lbl" }, tankT, h("small", {}, t("hp_tank"))));
-  const circuit = !!(s.hcFlow || s.hcReturn);
-  const hcFlowT = h("b", { class: "flow" });
-  const hcRetT = h("b", { class: "ret" });
-  const hcPipes = h("div", { class: "hp-hp-pipes circuit" }, h("div", { class: "pipe hot" }, h("i")), h("div", { class: "pipe cold" }, h("i")), hcFlowT, hcRetT);
-  const house = h("div", { class: "hp-hp-house" }, icon("mdi:home-thermometer-outline"), h("span", {}, t("hp_circuit")));
-  const mode = h("span", { class: "hp-app-status" });
-  const outside = h("span", { class: "hp-hp-out" });
-  const scene = h("div", { class: "hp-hp-scene" }, h("div", { class: "hp-hp-head" }, mode, outside), h("div", { class: `hp-hp-graphic${circuit ? " circuit" : ""}` }, unit, pipes, tank, ...circuit ? [hcPipes, house] : []));
-  const sPow = stat("mdi:flash", t("power_now"));
-  const sDay = stat("mdi:currency-eur", t("hp_today"));
-  const sMonth = stat("mdi:calendar-month", t("hp_month"));
-  const sDemand = stat("mdi:speedometer", t("hp_demand"));
-  const sSpread = stat("mdi:arrow-expand-vertical", t("hp_spread"));
-  const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sPow, sDay, sMonth, sDemand, ...circuit ? [sSpread] : []);
-  const parts = h("div", { class: "hp-hp-parts" });
-  const hints = h("div", { class: "hp-app-hints" });
-  const chart2 = historyChart(ctx, {
-    label: t("hp_24h"),
-    hours: 24,
-    unit: "\xB0",
-    digits: 0,
-    minSpan: 5,
-    series: [{ id: s.flow, cls: "now", area: true }, ...s.tank ? [{ id: s.tank, cls: "target" }] : [], ...s.hcFlow ? [{ id: s.hcFlow, cls: "circuit" }] : []].filter((x) => x.id)
-  });
-  const sheet = openSheet(ctx, { title: t("hp_title"), subtitle: area, cls: "appliance heatpump" });
-  const chargeId = p.wh ? null : chargeSwitch(hass);
-  const boost = twoTap(
-    btn("mdi:water-boiler", t("hp_boost")),
-    () => ctx.hass.callService(...boostCall(ctx.hass, p, chargeId).call),
-    t("pk_tap_again"),
-    () => boostCall(ctx.hass, p, chargeId).start
-  );
-  const canBoost = p.wh ? (hass.states[p.wh]?.attributes.operation_list || []).includes("force_hot_water") : !!chargeId;
-  const moreId = p.wh || s.activity || s.flow || null;
-  const more = btn("mdi:home-assistant", t("more_short"));
-  more.addEventListener("click", () => {
-    sheet.close();
-    openMoreInfo(ctx.root, moreId);
-  });
-  sheet.body.append(scene, stats, parts, hints, chart2, h("div", { class: "hp-sheet-actions hp-app-foot" }, ...canBoost ? [boost] : [], ...moreId ? [more] : []));
-  const update = (hs) => {
-    const { act, running, hot } = hpState(hs, s, pumpIds);
-    scene.classList.toggle("run", running);
-    scene.classList.toggle("dhw", hot);
-    const fq = num(hs, s.fan);
-    const demand = num(hs, s.demand);
-    const turn = fq ? 6 / fq : demand > 0 ? 3 - Math.min(100, demand) / 100 * 2.5 : 0;
-    fan.style.animationDuration = turn ? `${Math.max(0.25, turn).toFixed(2)}s` : "";
-    fan.classList.toggle("spin", !!turn);
-    outside.replaceChildren(...live2(hs, s.outside) ? [icon("mdi:thermometer"), `${fmt(hs, num(hs, s.outside), 0)}\xB0 ${t("hp_outside")}`] : []);
-    flowT.textContent = live2(hs, s.flow) ? `${fmt(hs, num(hs, s.flow), 1)}\xB0` : "";
-    retT.textContent = live2(hs, s.ret) ? `${fmt(hs, num(hs, s.ret), 1)}\xB0` : "";
-    const tv = num(hs, s.tank);
-    tankT.textContent = tv != null ? `${fmt(hs, tv, 0)}\xB0` : "\u2013";
-    hcFlowT.textContent = live2(hs, s.hcFlow) ? `${fmt(hs, num(hs, s.hcFlow), 1)}\xB0` : "";
-    hcRetT.textContent = live2(hs, s.hcReturn) ? `${fmt(hs, num(hs, s.hcReturn), 1)}\xB0` : "";
-    const spread = circuitSpread(hs, s);
-    sSpread.set(spread != null ? `${fmt(hs, spread, 1)} K` : "\u2013");
-    tankFill.style.height = `${tv != null ? Math.max(8, Math.min(100, (tv - 20) / 40 * 100)) : 0}%`;
-    mode.textContent = stateText2(act, running, hot);
-    mode.dataset.phase = running ? "run" : "";
-    const w = watts(hs, powerId);
-    sPow.set(w != null ? formatWatts(hs, w) : "\u2013");
-    sPow.hidden = !powerId;
-    sDay.set(live2(hs, costDay) ? `${fmt(hs, num(hs, costDay), 2)} \u20AC` : live2(hs, useDay) ? `${fmt(hs, num(hs, useDay), 1)} kWh` : "\u2013");
-    sDay.querySelector("small").textContent = live2(hs, costDay) && live2(hs, useDay) ? `${t("hp_today")} \xB7 ${fmt(hs, num(hs, useDay), 1)} kWh` : t("hp_today");
-    sMonth.set(live2(hs, costMonth) ? `${fmt(hs, num(hs, costMonth), 0)} \u20AC` : "\u2013");
-    const dem = num(hs, s.demand);
-    sDemand.set(dem != null ? `${Math.round(dem)} %` : "\u2013");
-    sDemand.hidden = !s.demand;
-    const onParts = runningParts(hs, s, pumpIds, running);
-    parts.replaceChildren(
-      h("small", { class: "lbl" }, t("hp_running_now")),
-      ...onParts.length ? onParts.map(([ic, l, k]) => h("span", { class: `hp-hp-part on ${k}` }, icon(ic), l)) : [h("span", { class: "hp-hp-part" }, icon("mdi:sleep"), t("hp_all_quiet"))]
-    );
-    const list = [];
-    if (act === "alarm") list.push(hint("mdi:alert", t("hp_alarm"), true));
-    if (["rod", "boost1", "boost2"].some((k) => partOn(hs, s, k))) list.push(hint("mdi:heating-coil", t("hp_rod_on"), true));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
-    if (canBoost) {
-      const on = chargeId ? hs.states[chargeId]?.state === "on" : hs.states[p.wh]?.attributes.operation_mode === "force_hot_water";
-      boost.classList.toggle("lit", on);
-      if (!boost.classList.contains("armed")) boost.querySelector("span").textContent = boostLabel(on, chargeId ? chargeMinutes2(hs, chargeId) : null, (n) => fmt(hs, n, 0));
-      if (chargeId) boost.disabled = !live2(hs, chargeId);
-    }
-  };
-  update(hass);
-  sheet.updaters.push(update);
-  chart2.load(hass);
-}
-
-// custom_components/hauspanel/frontend/lib/visitors.js
-init_util();
-init_dialogs();
-init_i18n();
-init_popkit();
-
-// custom_components/hauspanel/frontend/lib/clips.js
-function titleDate(title) {
-  const m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(String(title || ""));
-  if (!m) return null;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? { y, m: mo, d } : null;
-}
-function titleTime(title) {
-  const m = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(` ${String(title || "")}`);
-  if (!m) return null;
-  const [hh, mm, ss] = [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
-  return hh < 24 && mm < 60 && ss < 60 ? hh * 3600 + mm * 60 + ss : null;
-}
-var dateKey = (x) => x ? x.y * 1e4 + x.m * 100 + x.d : -1;
-function newestFolder(children) {
-  const folders = (children || []).filter((c) => c?.can_expand);
-  if (!folders.length) return null;
-  return [...folders].sort((a, b) => dateKey(titleDate(b.title)) - dateKey(titleDate(a.title)) || String(b.title || "").localeCompare(String(a.title || "")))[0];
-}
-function folderClips(children, day3, now = /* @__PURE__ */ new Date()) {
-  const d = day3 || { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
-  return (children || []).filter((c) => c?.can_play).map((c) => {
-    const s = titleTime(c.title);
-    const own = titleDate(c.title) || d;
-    const at = s == null ? null : new Date(own.y, own.m - 1, own.d, Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60);
-    return { id: c.media_content_id, title: c.title || "", thumb: c.thumbnail || null, at };
-  }).sort((a, b) => (b.at?.getTime() ?? -1) - (a.at?.getTime() ?? -1) || b.title.localeCompare(a.title));
-}
-function clipSources(s) {
-  return Object.entries(s?.camClips || {}).filter(([cam, v]) => cam.startsWith("camera.") && v && typeof v.id === "string" && v.id).map(([camera, v]) => ({ camera, id: v.id, title: v.title || "" }));
-}
-async function loadClips(browse, root, { limit = 6, depth = 3, now = /* @__PURE__ */ new Date() } = {}) {
-  let node = await browse(root);
-  let day3 = titleDate(node?.title);
-  for (let i = 0; i < depth && node; i++) {
-    const kids = node.children || [];
-    if (kids.some((c) => c.can_play)) break;
-    const dated = kids.filter((c) => c.can_expand && titleDate(c.title));
-    if (dated.length) {
-      const next = newestFolder(dated);
-      day3 = titleDate(next.title) || day3;
-      node = await browse(next.media_content_id);
-      continue;
-    }
-    const folders = kids.filter((c) => c.can_expand).slice(0, 4);
-    if (!folders.length) break;
-    const parts = await Promise.all(folders.map((f) => browse(f.media_content_id).catch(() => null)));
-    const all = parts.flatMap((p) => folderClips(p?.children, day3, now));
-    return all.sort((a, b) => (b.at?.getTime() ?? -1) - (a.at?.getTime() ?? -1)).slice(0, limit);
-  }
-  return folderClips(node?.children, day3, now).slice(0, limit);
-}
-async function cameraClips(hass, s, { limit = 6 } = {}) {
-  const browse = (id) => hass.callWS({ type: "media_source/browse_media", media_content_id: id });
-  const lists = await Promise.all(clipSources(s).map((src) => loadClips(browse, src.id, { limit }).then((l) => l.map((c) => ({ ...c, camera: src.camera })), () => [])));
-  return lists.flat().sort((a, b) => (b.at?.getTime() ?? -1) - (a.at?.getTime() ?? -1)).slice(0, limit);
-}
-async function clipUrl(hass, id) {
-  const r = await hass.callWS({ type: "media_source/resolve_media", media_content_id: id });
-  return r?.url ? hass.hassUrl?.(r.url) || r.url : null;
-}
-
-// custom_components/hauspanel/frontend/lib/visitors.js
-var INDOOR = /baby|nursery|kind|technik|wand|tablet|wohn|schlaf|buero|büro|office|flur|hallway|kueche|küche|kitchen/i;
-var OUTSIDE2 = /outdoor|outside|garten|garden|einfahrt|driveway|drive|terrasse|terrace|patio|hof|yard|au(ß|ss)en|pool|carport|strasse|straße|street|eingang|entrance|front/i;
-function indoorCam(hass, id) {
-  const e = hass.entities?.[id];
-  const areaId = e?.area_id || hass.devices?.[e?.device_id]?.area_id;
-  const area = areaId && hass.areas?.[areaId];
-  if (area) return !OUTSIDE2.test(`${area.area_id} ${area.name} ${area.floor_id || ""}`);
-  return INDOOR.test(`${id} ${hass.states[id].attributes.camera_name}`);
-}
-var LABEL_IC = { person: "mdi:account", car: "mdi:car", dog: "mdi:dog", cat: "mdi:cat", bicycle: "mdi:bicycle", motorcycle: "mdi:motorbike", package: "mdi:package-variant" };
-function frigateOutdoor(hass, { only = null } = {}) {
-  const cams = Object.keys(hass.states).filter((id) => id.startsWith("camera.") && hass.states[id].attributes.client_id && hass.states[id].attributes.camera_name);
-  const outdoor = only ? cams.filter((id) => only.includes(id)) : cams.filter((id) => !indoorCam(hass, id));
-  if (!outdoor.length) return null;
-  const names = {};
-  const keys = outdoor.flatMap((id) => {
-    const a = hass.states[id].attributes;
-    const key = id.split(".")[1].replace(/_frigate$/, "");
-    const label = a.friendly_name || a.camera_name || key;
-    names[key] = label;
-    names[a.camera_name] = label;
-    return [.../* @__PURE__ */ new Set([key, a.camera_name])];
-  });
-  return { instance: hass.states[outdoor[0]].attributes.client_id, cameras: keys, names };
-}
-async function loadVisits(hass, { hours = 24, labels = ["person", "car", "dog", "cat"], limit = 40, only = null } = {}) {
-  const f = frigateOutdoor(hass, { only });
-  if (!f) return [];
-  try {
-    const q = { type: "frigate/events/get", instance_id: f.instance, cameras: f.cameras, limit, has_snapshot: true, after: Math.floor(Date.now() / 1e3 - hours * 3600) };
-    if (labels) q.labels = labels;
-    const r = await hass.callWS(q);
-    const list = typeof r === "string" ? JSON.parse(r) : r;
-    return (list || []).map((e) => ({ ...e, camName: f.names[e.camera] || e.camera, instance: f.instance }));
-  } catch {
-    return [];
-  }
-}
-var PAD_S = 5;
-var CLIP_MAX_S = 120;
-function frigatePaths(e, now = Date.now() / 1e3) {
-  const base = `/api/frigate/${e.instance}`;
-  const end = Math.min(Number.isFinite(e.end_time) ? e.end_time : now, e.start_time + CLIP_MAX_S);
-  return {
-    thumb: `${base}/thumbnail/${e.id}`,
-    snapshot: `${base}/snapshot/${e.id}`,
-    clip: `${base}/recording/${e.camera}/start/${Math.floor(e.start_time - PAD_S)}/end/${Math.ceil(end + PAD_S)}`,
-    preview: `${base}/notifications/${e.id}/event_preview.gif`
-  };
-}
-var SIGN_S = 3600;
-var signedPaths = /* @__PURE__ */ new Map();
-async function signedPath(hass, path, expires = SIGN_S) {
-  const c = signedPaths.get(path);
-  if (c && c.until > Date.now() + 6e4) return c.url;
-  const r = await hass.callWS({ type: "auth/sign_path", path, expires });
-  signedPaths.set(path, { url: r.path, until: Date.now() + expires * 1e3 });
-  return r.path;
-}
-function signedImg(hass, path, attrs = {}) {
-  const img = h("img", { alt: "", ...attrs });
-  signedPath(hass, path).then((u) => {
-    img.src = u;
-  }, () => {
-  });
-  return img;
-}
-var previewOff = false;
-var subLabel = (e) => (Array.isArray(e.sub_label) ? e.sub_label[0] : e.sub_label) || e.data?.recognized_license_plate || null;
-function openVisitors(ctx) {
-  const hass = ctx.hass;
-  let filter = "all";
-  let events = [];
-  const chips = h("div", { class: "hp-modes hp-pk-chips hp-vis-chips" });
-  const FILTERS = [["all", "mdi:eye-outline", "vis_all"], ["person", "mdi:account", "vis_people"], ["car", "mdi:car", "vis_cars"], ["animal", "mdi:paw", "vis_animals"]];
-  const chipEls = FILTERS.map(([k, ic, l]) => {
-    const b = h("button", { class: "hp-chip" }, icon(ic), h("span", {}, t(l)));
-    b.addEventListener("click", () => {
-      filter = k;
-      draw();
-    });
-    chips.append(b);
-    return [k, b];
-  });
-  const big = h("div", { class: "hp-vis-big", hidden: true });
-  const grid = h("div", { class: "hp-vis-grid" }, h("div", { class: "hp-muted small" }, t("loading")));
-  const sheet = openSheet(ctx, { title: t("vis_title"), subtitle: t("vis_sub"), cls: "appliance visitors" });
-  sheet.body.append(chips, big, grid);
-  const when2 = (ts) => {
-    const d = new Date(ts * 1e3);
-    return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
-  };
-  const showBig = (e) => {
-    const img = signedImg(hass, frigatePaths(e).snapshot);
-    const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
-    close.addEventListener("click", () => {
-      big.hidden = true;
-      big.replaceChildren();
-    });
-    big.replaceChildren(img, h("div", { class: "cap" }, icon(LABEL_IC[e.label] || "mdi:eye"), h("b", {}, subLabel(e) || t(`vis_l_${e.label}`) || e.label), h("small", {}, `${e.camName} \xB7 ${when2(e.start_time)}`)), close);
-    big.hidden = false;
-    big.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  };
-  const draw = () => {
-    chipEls.forEach(([k, b]) => b.classList.toggle("active", k === filter));
-    const list = events.filter((e) => filter === "all" || (filter === "animal" ? ["dog", "cat"].includes(e.label) : e.label === filter));
-    if (!list.length) {
-      grid.replaceChildren(h("div", { class: "hp-qempty" }, t("vis_none")));
-      return;
-    }
-    grid.replaceChildren(...list.map((e) => {
-      const name = subLabel(e);
-      const el = h(
-        "button",
-        { class: `hp-vis-item ${e.label} ${name ? "known" : ""}` },
-        signedImg(hass, frigatePaths(e).thumb, { loading: "lazy" }),
-        h("span", { class: "tag" }, icon(LABEL_IC[e.label] || "mdi:eye")),
-        h("div", { class: "cap" }, h("b", {}, name || t(`vis_l_${e.label}`)), h("small", {}, `${when2(e.start_time)} \xB7 ${e.camName}`))
-      );
-      el.addEventListener("click", () => showBig(e));
-      return el;
-    }));
-  };
-  chipEls.forEach(([k, b]) => b.classList.toggle("active", k === filter));
-  loadVisits(hass, { hours: 48 }).then((list) => {
-    events = list;
-    draw();
-  });
-}
-var MOTION_KEY = "hauspanel_motion_cams";
-var frigateCams = (hass) => Object.keys(hass.states).filter((id) => id.startsWith("camera.") && hass.states[id].attributes.client_id && hass.states[id].attributes.camera_name);
-async function motionCamPref(hass) {
-  try {
-    const r = await hass.callWS({ type: "frontend/get_user_data", key: MOTION_KEY });
-    return Array.isArray(r?.value) ? r.value : null;
-  } catch {
-    return null;
-  }
-}
-var setMotionCamPref = (hass, value) => hass.callWS({ type: "frontend/set_user_data", key: MOTION_KEY, value });
-async function openMotionCams(ctx, defaults, onDone = () => {
-}) {
-  const hass = ctx.hass;
-  const all = frigateCams(hass);
-  const saved = await motionCamPref(hass);
-  let chosen = new Set(saved ?? defaults.filter((id) => all.includes(id)));
-  let changed = false;
-  const sheet = openSheet(ctx, { title: t("sec_recent_cams"), subtitle: hass.user?.name || "", cls: "qsheet", onClose: () => {
-    if (changed) onDone();
-  } });
-  const save = () => {
-    changed = true;
-    setMotionCamPref(hass, [...chosen]).catch(() => {
-    });
-  };
-  const list = h("div", { class: "hp-qlist" });
-  const draw = () => list.replaceChildren(...all.map((id) => {
-    const sw = toggleSwitch(chosen.has(id), () => {
-      if (chosen.has(id)) chosen.delete(id);
-      else chosen.add(id);
-      sw.update(chosen.has(id));
-      row3.classList.toggle("off", !chosen.has(id));
-      save();
-    });
-    const st = hass.states[id];
-    const row3 = h(
-      "div",
-      { class: `hp-qrow ${chosen.has(id) ? "" : "off"}` },
-      h("span", { class: "hp-qrow-ic" }, icon("mdi:cctv")),
-      h("div", { class: "hp-qrow-text" }, h("b", {}, st?.attributes.friendly_name || id)),
-      sw
-    );
-    row3.addEventListener("click", () => sw.click());
-    return row3;
-  }));
-  draw();
-  const reset = h("button", { class: "hp-btn ghost" }, icon("mdi:restore"), h("span", {}, t("sec_recent_reset")));
-  reset.addEventListener("click", () => {
-    chosen = new Set(defaults.filter((id) => all.includes(id)));
-    changed = true;
-    hass.callWS({ type: "frontend/set_user_data", key: MOTION_KEY, value: null }).catch(() => {
-    });
-    draw();
-  });
-  sheet.body.append(
-    h("p", { class: "hp-muted small" }, t("sec_recent_cams_hint")),
-    all.length ? list : h("div", { class: "hp-qempty" }, t("sec_recent_no_cams")),
-    h("div", { class: "hp-sheet-actions hp-app-foot" }, reset)
-  );
-}
-function recentMotions(ctx, camIds, { limit = 6 } = {}) {
-  const hass = ctx.hass;
-  const big = h("div", { class: "hp-vis-big", hidden: true });
-  const grid = h("div", { class: "hp-vis-grid hp-sec-recent" }, h("div", { class: "hp-muted small" }, t("loading")));
-  const pick = h("button", { class: "hp-round ghost small hp-sec-recent-pick", "aria-label": t("sec_recent_cams"), title: t("sec_recent_cams") }, icon("mdi:cctv"));
-  const head = h("div", { class: "hp-label hp-ov-label hp-sec-recent-head" }, h("span", {}, t("sec_recent")), pick);
-  const box = h("div", { class: "hp-sec-recent-box" }, head, big, grid);
-  const when2 = (ts) => {
-    const d = new Date(ts * 1e3);
-    return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
-  };
-  const label = (e) => subLabel(e) || t(`vis_l_${e.label}`) || e.label;
-  pick.addEventListener("click", () => openMotionCams(ctx, camIds, () => load3()));
-  const clipItem = (c) => {
-    const camName = hass.states[c.camera]?.attributes?.friendly_name || c.camera;
-    const el = h(
-      "button",
-      { class: "hp-vis-item clip own" },
-      c.thumb ? h("img", { alt: "", loading: "lazy", src: c.thumb }) : h("span", { class: "hp-vis-noimg" }, icon("mdi:cctv")),
-      h("span", { class: "tag" }, icon("mdi:filmstrip")),
-      h("div", { class: "cap" }, h("b", {}, t("sec_clip")), h("small", {}, `${c.at ? when2(c.at.getTime() / 1e3) : c.title} \xB7 ${camName}`))
-    );
-    el.addEventListener("click", async () => {
-      big._stop?.();
-      const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
-      close.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        big.hidden = true;
-        big.replaceChildren();
-      });
-      const media = h("video", { muted: true, playsinline: true, controls: true, autoplay: true, ...c.thumb ? { poster: c.thumb } : {} });
-      media.muted = true;
-      media.playsInline = true;
-      media.controls = true;
-      media.setAttribute("playsinline", "");
-      big.replaceChildren(media, h("div", { class: "cap" }, icon("mdi:filmstrip"), h("b", {}, t("sec_clip")), h("small", {}, `${camName} \xB7 ${c.at ? when2(c.at.getTime() / 1e3) : c.title}`)), close);
-      big.hidden = false;
-      big.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      try {
-        const url = await clipUrl(ctx.hass, c.id);
-        if (url && media.isConnected) {
-          media.src = url;
-          media.play?.().catch(() => {
-          });
-        }
-      } catch {
-        if (media.isConnected) media.replaceWith(h("div", { class: "hp-qempty" }, t("sec_clip_failed")));
-      }
-    });
-    return el;
-  };
-  const load3 = async () => {
-    const hasFrigate = frigateCams(hass).length > 0;
-    const hasClips = clipSources(ctx.settings?.s).length > 0;
-    if (!hasFrigate && !hasClips) {
-      box.hidden = true;
-      return;
-    }
-    pick.hidden = !hasFrigate;
-    const own = hasFrigate ? await motionCamPref(hass) : null;
-    const only = own ?? camIds;
-    big.hidden = true;
-    big.replaceChildren();
-    const [list, clips] = await Promise.all([
-      hasFrigate && only.length ? loadVisits(hass, { hours: 72, labels: null, limit, only }) : [],
-      hasClips ? cameraClips(hass, ctx.settings.s, { limit }).catch(() => []) : []
-    ]);
-    const merged = [...list.map((e) => ({ ts: e.start_time, e })), ...clips.map((c) => ({ ts: c.at ? c.at.getTime() / 1e3 : 0, c }))].sort((a, b) => b.ts - a.ts).slice(0, limit);
-    if (!merged.length) {
-      grid.replaceChildren(h("div", { class: "hp-qempty" }, t(hasClips || only.length ? "sec_recent_none" : "sec_recent_no_pick")));
-      return;
-    }
-    grid.replaceChildren(...merged.map(({ e, c }) => c ? clipItem(c) : frigateItem(e)));
-  };
-  const frigateItem = (e) => {
-    {
-      const fp = frigatePaths(e);
-      const img = signedImg(hass, fp.thumb, { loading: "lazy" });
-      if (e.has_clip) {
-        const gif = new Image();
-        gif.onload = () => {
-          img.src = gif.src;
-        };
-        gif.onerror = () => {
-          previewOff = true;
-        };
-        if (!previewOff) gif.src = fp.preview;
-      }
-      const el = h(
-        "button",
-        { class: `hp-vis-item ${e.label} ${subLabel(e) ? "known" : ""} ${e.has_clip ? "clip" : ""}` },
-        img,
-        h("span", { class: "tag" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor")),
-        h("div", { class: "cap" }, h("b", {}, label(e)), h("small", {}, `${when2(e.start_time)} \xB7 ${e.camName}`))
-      );
-      el.addEventListener("click", () => {
-        const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
-        big._stop?.();
-        let blobUrl = null;
-        const stop = () => {
-          if (blobUrl) URL.revokeObjectURL(blobUrl);
-          blobUrl = null;
-        };
-        big._stop = stop;
-        close.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          stop();
-          big.hidden = true;
-          big.replaceChildren();
-        });
-        let media;
-        let wait = null;
-        if (e.has_clip) {
-          media = h("video", { muted: true, playsinline: true, controls: true, loop: true, preload: "auto" });
-          signedPath(ctx.hass, fp.snapshot).then((u) => {
-            media.poster = u;
-          }, () => {
-          });
-          media.muted = true;
-          media.playsInline = true;
-          media.loop = true;
-          media.controls = true;
-          media.setAttribute("playsinline", "");
-          wait = h("span", { class: "hp-vis-wait" }, icon("mdi:loading", "hp-keep-anim"));
-          big.classList.add("loading");
-          ctx.hass.fetchWithAuth(fp.clip).then((r) => r.ok ? r.blob() : Promise.reject(r.status)).then((b) => {
-            if (!media.isConnected) return;
-            stop();
-            blobUrl = URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" }));
-            media.src = blobUrl;
-            media.play?.().catch(() => {
-            });
-          }).catch(() => {
-            if (media.isConnected) media.replaceWith(signedImg(ctx.hass, fp.snapshot));
-          }).finally(() => {
-            big.classList.remove("loading");
-            wait.remove();
-          });
-        } else media = signedImg(ctx.hass, fp.snapshot);
-        const full = h("button", { class: "hp-round ghost small full", "aria-label": t("fullscreen"), title: t("fullscreen") }, icon("mdi:fullscreen"));
-        if (!e.has_clip && !big.requestFullscreen) full.hidden = true;
-        full.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          const m = big.querySelector("video, img");
-          if (document.fullscreenElement) return document.exitFullscreen?.();
-          if (m?.tagName === "VIDEO" && m.webkitEnterFullscreen && !big.requestFullscreen) return m.webkitEnterFullscreen();
-          (big.requestFullscreen?.() || Promise.reject()).catch(() => m?.webkitEnterFullscreen?.());
-        });
-        big.replaceChildren(
-          media,
-          ...wait ? [wait] : [],
-          h("div", { class: "cap" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor"), h("b", {}, label(e)), h("small", {}, `${e.camName} \xB7 ${when2(e.start_time)}`)),
-          full,
-          close
-        );
-        big.hidden = false;
-        big.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      });
-      return el;
-    }
-  };
-  load3();
-  return box;
 }
 
 // custom_components/hauspanel/frontend/lib/overviews.js
@@ -18973,6 +18302,866 @@ function openShadesOverview(ctx, { title, ids: all }, openClassic) {
   upd(hass);
   sheet.updaters.push(upd);
 }
+
+// custom_components/hauspanel/frontend/lib/alarm.js
+var ALARM_MODES = [
+  ["disarm", "disarmed", "mdi:shield-off-outline", "Unscharf", 0],
+  ["arm_night", "armed_night", "mdi:shield-moon", "Nacht", 4],
+  ["arm_away", "armed_away", "mdi:shield-lock", "Abwesend", 2]
+];
+var LABELS = {
+  disarmed: "Unscharf",
+  armed_home: "Zuhause",
+  armed_away: "Abwesend",
+  armed_night: "Nacht",
+  armed_vacation: "Urlaub",
+  armed_custom_bypass: "Scharf",
+  arming: "Wird scharf \u2026",
+  pending: "Vorwarnung",
+  triggered: "ALARM",
+  disarming: "Wird entsch\xE4rft \u2026"
+};
+var DELAY = { armed_night: 30, armed_home: 30 };
+var entryDelay = (prev) => DELAY[prev] ?? 60;
+function alarmIdOf(ctx, hass = ctx.hass) {
+  return statusItems(ctx, hass).alarm[0] || Object.keys(hass?.states || {}).find((id) => id.startsWith("alarm_control_panel.")) || null;
+}
+var alarmLabel = (state) => LABELS[state] || state || "\u2013";
+function needsCode(attrs, svc) {
+  if (attrs?.code_format == null) return false;
+  return svc === "disarm" ? true : attrs.code_arm_required !== false;
+}
+function doorLine(ctx, hass = ctx.hass) {
+  let doors = statusItems(ctx, hass).doors.filter((id) => id.startsWith("binary_sensor.") && hass.states[id]);
+  if (!doors.length) doors = Object.keys(hass.states).filter((id) => id.startsWith("binary_sensor.") && hass.states[id].attributes?.device_class === "door");
+  if (!doors.length) return null;
+  const isDoor = (id) => hass.states[id].attributes?.device_class === "door";
+  const list = doors.filter(isDoor).length ? doors.filter(isDoor) : doors;
+  const open = list.find((id) => hass.states[id].state === "on");
+  const pick = open || [...list].sort((a, b) => new Date(hass.states[b].last_changed) - new Date(hass.states[a].last_changed))[0];
+  const st = hass.states[pick];
+  const name = entityName(hass, pick);
+  const when2 = new Date(st.last_changed);
+  const today2 = when2.toDateString() === (/* @__PURE__ */ new Date()).toDateString();
+  const time = today2 ? formatTime(hass, when2) : `${when2.getDate()}.${when2.getMonth() + 1}. ${formatTime(hass, when2)}`;
+  return st.state === "on" ? `${name} offen seit ${time}` : `${name} zu \xB7 zuletzt ${time}`;
+}
+function setMode(ctx, alarmId, svc, label) {
+  const st = ctx.hass.states[alarmId];
+  if (!st) return;
+  const run = (code, pad2) => ctx.hass.callService("alarm_control_panel", `alarm_${svc}`, { entity_id: alarmId, ...code ? { code } : {} }).then(() => pad2?.close()).catch(() => {
+    ctx.toast?.("Falscher Code");
+    pad2?.el.classList.add("shake");
+    setTimeout(() => pad2?.el.classList.remove("shake"), 500);
+  });
+  if (needsCode(st.attributes, svc)) codePad(ctx, { title: label, onCode: run });
+  else run();
+}
+function alarmWidget(ctx) {
+  const ic = icon("mdi:shield-off-outline");
+  const big = h("b");
+  const sub = h("small");
+  const head = h("div", { class: "hp-side-alarm-head" }, h("div", { class: "hp-side-alarm-ic" }, ic), h("div", { class: "txt" }, big, sub));
+  const btns = h("div", { class: "hp-side-alarm-modes" });
+  const el = h("div", { class: "hp-side-alarm" }, head, btns);
+  let built = "";
+  el.sideRefresh = () => {
+    const hass = ctx.hass;
+    const id = alarmIdOf(ctx, hass);
+    const st = id ? hass.states[id] : null;
+    el.hidden = !st;
+    if (!st) return;
+    const modes = ALARM_MODES.filter(([, , , , bit]) => bit === 0 || (st.attributes.supported_features || 0) & bit);
+    const key = `${id}|${modes.map((m) => m[0]).join()}`;
+    if (key !== built) {
+      built = key;
+      btns.replaceChildren(...modes.map(([svc, state, mic, label2]) => {
+        const b = h("button", { class: "hp-side-alarm-mode" }, icon(mic), h("span", {}, label2));
+        b.dataset.state = state;
+        b.addEventListener("click", () => {
+          if (ctx.editing || ctx.hass.states[id]?.state === state) return;
+          setMode(ctx, id, svc, label2);
+        });
+        return b;
+      }));
+    }
+    const s = st.state;
+    el.dataset.state = s;
+    const label = alarmLabel(s);
+    if (big.textContent !== label) big.textContent = label;
+    const line = doorLine(ctx, hass) || "";
+    if (sub.textContent !== line) sub.textContent = line;
+    ic.icon = s === "triggered" || s === "pending" ? "mdi:shield-alert" : s === "disarmed" ? "mdi:shield-off-outline" : s === "armed_night" ? "mdi:shield-moon" : "mdi:shield-lock";
+    for (const b of btns.children) b.classList.toggle("active", b.dataset.state === s);
+  };
+  el.update = el.sideRefresh;
+  el.sideRefresh();
+  return el;
+}
+function alarmOverlay(ctx) {
+  const ic = icon("mdi:shield-alert");
+  const title = h("div", { class: "hp-alarm-ov-title" });
+  const sub = h("div", { class: "hp-alarm-ov-sub" });
+  const count = h("div", { class: "hp-alarm-ov-count" });
+  const msg = h("div", { class: "hp-alarm-ov-msg" });
+  const dots = h("div", { class: "hp-ov-dots hp-alarm-ov-dots" });
+  const keys = h("div", { class: "hp-ov-keys hp-alarm-ov-keys" });
+  const plain = h("button", { class: "hp-alarm-ov-plain" }, icon("mdi:shield-off-outline"), h("span", {}, "Ich bin's \u2013 Alarm aus"));
+  const pad2 = h("div", { class: "hp-alarm-ov-pad" }, dots, keys);
+  const box = h("div", { class: "hp-alarm-ov-box" }, h("div", { class: "hp-alarm-ov-ic" }, ic), title, sub, count, pad2, plain, msg);
+  const el = h("div", { class: "hp-alarm-ov", hidden: true, role: "alertdialog", "aria-modal": "true" }, box);
+  let code = "";
+  let alarmId = null;
+  let timer = null;
+  const paint = () => dots.replaceChildren(...Array.from({ length: Math.max(4, code.length) }, (_, i) => h("i", { class: i < code.length ? "on" : "" })));
+  const fail = () => {
+    msg.textContent = "Falscher Code";
+    box.classList.add("shake");
+    setTimeout(() => box.classList.remove("shake"), 500);
+  };
+  const disarm = (c) => {
+    if (!alarmId) return;
+    msg.textContent = "";
+    ctx.hass.callService("alarm_control_panel", "alarm_disarm", { entity_id: alarmId, ...c ? { code: c } : {} }).catch(fail);
+  };
+  for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "del", "0", "ok"]) {
+    const b = h("button", { class: `hp-ov-key ${k === "ok" ? "ok" : k === "del" ? "del" : ""}` }, k === "del" ? icon("mdi:backspace-outline") : k === "ok" ? icon("mdi:check") : k);
+    b.addEventListener("click", () => {
+      if (k === "del") code = code.slice(0, -1);
+      else if (k === "ok") {
+        if (!code) return;
+        const c = code;
+        code = "";
+        paint();
+        disarm(c);
+        return;
+      } else if (code.length < 10) code += k;
+      msg.textContent = "";
+      paint();
+    });
+    keys.append(b);
+  }
+  plain.addEventListener("click", () => disarm());
+  paint();
+  const tick = () => {
+    const st = alarmId ? ctx.hass?.states?.[alarmId] : null;
+    if (!st || st.state !== "pending") {
+      count.textContent = "";
+      return;
+    }
+    const left = Math.max(0, Math.ceil(entryDelay(st.attributes.previous_state) - (Date.now() - new Date(st.last_changed)) / 1e3));
+    count.textContent = String(left);
+  };
+  el.update = (hass) => {
+    alarmId = alarmIdOf(ctx, hass);
+    const st = alarmId ? hass.states[alarmId] : null;
+    const s = st?.state;
+    const show = s === "pending" || s === "triggered";
+    if (!show) {
+      if (!el.hidden) {
+        el.hidden = true;
+        code = "";
+        paint();
+        msg.textContent = "";
+      }
+      clearInterval(timer);
+      timer = null;
+      return;
+    }
+    el.hidden = false;
+    el.dataset.state = s;
+    title.textContent = s === "triggered" ? "ALARM" : "Vorwarnung";
+    const door = doorLine(ctx, hass);
+    sub.textContent = s === "triggered" ? "Code eingeben, um den Alarm zu beenden" : `${door ? `${door} \u2013 ` : ""}Code eingeben, sonst geht der Alarm los`;
+    const withCode = st.attributes.code_format != null;
+    pad2.hidden = !withCode;
+    plain.hidden = withCode;
+    tick();
+    if (!timer && s === "pending") timer = setInterval(tick, 500);
+    if (s !== "pending") {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+  return el;
+}
+
+// custom_components/hauspanel/frontend/lib/sidepanel.js
+init_i18n();
+var SIDE_DEFAULTS = { weather: true, agenda: true, alarm: true, status: true, scenes: true, scenesBig: false, onnow: false, rooms: false, camera: false, cameras: [], agendaMax: 0, todoMax: 3, agendaDays: 14, hideOn: [], tabs: false };
+var sideFolded = (device) => device?.sideFolded === true;
+var sideShownOn = (side, tab) => !(side?.hideOn || []).includes(String(tab || "home").startsWith("page:") ? tab : String(tab || "home"));
+var AGENDA_MAX = [0, 3, 6, "all"];
+var TODO_MAX = [3, 6, "all"];
+var AGENDA_DAYS = [1, 3, 7, 14];
+function countLimit(setting) {
+  if (setting === "all") return Infinity;
+  const n = Math.floor(Number(setting));
+  return n > 0 ? n : null;
+}
+function sideEvents(events, now, { max = 4, days = 14 } = {}) {
+  const today2 = startOfDay(now);
+  const until = addDays(today2, Math.max(1, days || 14));
+  return (events || []).filter((e) => (e.allDay ? e.end > today2 : e.end > now) && e.start < until).slice(0, Math.max(1, max || 4));
+}
+function sideCameras(hass, side) {
+  return [...new Set(Array.isArray(side?.cameras) ? side.cameras : [])].filter((id) => typeof id === "string" && id.startsWith("camera.") && hass.states[id]);
+}
+function camerasWidget(ctx, ids) {
+  const el = h("div", { class: "hp-side-cams" });
+  for (const id of ids) {
+    const st = ctx.hass.states[id];
+    const still = h("img", { class: "hp-cam-still", alt: "" });
+    const url = snapshotUrl(st);
+    if (url) still.src = url;
+    const cam = h(
+      "div",
+      { class: "hp-side-cam", role: "button", tabindex: "0", dataset: { key: id } },
+      still,
+      h("span", { class: "hp-side-cam-name" }, entityName(ctx.hass, id)),
+      // Shows only while frames really arrive (the live picture marks itself "playing").
+      h("span", { class: "hp-pr-badge hp-side-cam-live" }, h("i"), t("live"))
+    );
+    still.addEventListener("load", () => {
+      if (!cam.classList.contains("live-sized") && still.naturalWidth && still.naturalHeight) cam.style.setProperty("--ar", (still.naturalWidth / still.naturalHeight).toFixed(4));
+    });
+    if (st.state !== "unavailable") {
+      const video = liveVideo(ctx, id);
+      cam.insertBefore(video, cam.lastChild);
+      trackAspect(cam, video, { fit: "contain" });
+      cam.update = (hass) => video.update(hass);
+      ctx.live.push(cam);
+    } else cam.classList.add("unavail");
+    cam.addEventListener("click", () => !ctx.editing && openCameraFull(ctx, id, ids));
+    el.append(cam);
+  }
+  return el;
+}
+function weatherWidget(ctx) {
+  const el = h("div", { class: "hp-side-wx", role: "button", tabindex: "0" });
+  el.addEventListener("click", () => !ctx.editing && openWeather(ctx));
+  el.sideRefresh = () => {
+    const c = ctx.weather.current();
+    el.hidden = !c;
+    if (!c) return;
+    const n = (v) => v != null ? `${formatNumber(ctx.hass, v, 0)}\xB0` : "\u2013";
+    const hours = ctx.weather.hourly.filter((x) => new Date(x.datetime) > /* @__PURE__ */ new Date()).filter((_, i) => i % 2 === 0).slice(0, 5);
+    const sig = JSON.stringify([c.temperature, c.condition, c.high, c.low, hours.map((x) => [x.datetime, x.temperature, x.condition])]);
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.replaceChildren(...[
+      h(
+        "div",
+        { class: "hp-side-wx-now" },
+        icon(WEATHER_ICONS[c.condition] || "mdi:weather-partly-cloudy", "hp-side-wx-icon"),
+        h("div", {}, h("b", {}, n(c.temperature)), h("small", {}, c.label)),
+        h("div", { class: "hp-side-wx-hl" }, h("span", {}, `\u2191 ${n(c.high)}`), h("span", {}, `\u2193 ${n(c.low)}`))
+      ),
+      hours.length ? h("div", { class: "hp-side-wx-hours" }, hours.map((x) => h(
+        "div",
+        {},
+        h("small", {}, formatTime(ctx.hass, new Date(x.datetime)).replace(/:00(?=\D|$)/, "")),
+        icon(WEATHER_ICONS[x.condition] || "mdi:weather-cloudy"),
+        h("b", {}, n(x.temperature))
+      ))) : null
+    ].filter(Boolean));
+  };
+  el.update = el.sideRefresh;
+  el.sideRefresh();
+  return el;
+}
+function agendaWidget(ctx, max = 4, days = 14, todoMax = 3) {
+  const el = h("div", { class: "hp-side-agenda", role: "button", tabindex: "0" });
+  el.addEventListener("click", (e) => !ctx.editing && openCalendar(ctx));
+  el.sideRefresh = () => {
+    const now = /* @__PURE__ */ new Date();
+    const today2 = startOfDay(now);
+    const evs = sideEvents(ctx.agenda.events, now, { max, days });
+    const todos = [...ctx.agenda.overdue(), ...ctx.agenda.dueToday()].slice(0, Math.max(1, todoMax));
+    const dayLabel = (d) => sameDay(d, now) || d < now ? t("today") : sameDay(d, addDays(today2, 1)) ? t("tomorrow") : formatDate(ctx.hass, d, { weekday: "short", day: "numeric", month: "short" });
+    const rows = [];
+    let last = "";
+    for (const e of evs) {
+      const label = dayLabel(e.start);
+      if (label !== last) {
+        rows.push(h("div", { class: "hp-side-day" }, label));
+        last = label;
+      }
+      rows.push(h(
+        "div",
+        { class: "hp-side-ev" },
+        h("i", { style: { background: ctx.agenda.color(e.cal) } }),
+        h("span", {}, e.summary),
+        h("small", {}, e.allDay ? t("all_day") : formatTime(ctx.hass, e.start))
+      ));
+    }
+    if (todos.length) {
+      const openTodos = (e) => {
+        e.stopPropagation();
+        if (!ctx.editing) openReminders(ctx);
+      };
+      rows.push(h("div", { class: "hp-side-day", role: "button", tabindex: "0", onclick: openTodos }, t("reminders")));
+      for (const i of todos) rows.push(h("div", { class: "hp-side-ev todo", role: "button", tabindex: "0", onclick: openTodos }, icon("mdi:checkbox-blank-circle-outline"), h("span", {}, i.summary)));
+    }
+    el.replaceChildren(
+      h("div", { class: "hp-label" }, icon("mdi:calendar-blank-outline"), t("upcoming")),
+      ...rows.length ? rows : [h("div", { class: "hp-muted small" }, t("no_upcoming"))]
+    );
+  };
+  el.update = () => {
+  };
+  el.sideRefresh();
+  return el;
+}
+function sideWidgets(ctx, { statusBlock: statusBlock2, roomNav: roomNav2, selected, scenes, onNow, noRooms = false }) {
+  const on = { ...SIDE_DEFAULTS, ...ctx.settings.s.side || {} };
+  const needRooms = selected && selected !== "overview";
+  const parts = [];
+  if (on.weather) parts.push(weatherWidget(ctx));
+  if (on.agenda && (ctx.agenda.calendars().length || ctx.agenda.todoLists().length)) parts.push(agendaWidget(
+    ctx,
+    countLimit(on.agendaMax) ?? (on.status && on.scenes && ctx.allScenes().length ? 2 : on.status ? 3 : 4),
+    on.agendaDays,
+    countLimit(on.todoMax) ?? 3
+  ));
+  if (on.alarm && Object.keys(ctx.hass.states).some((id) => id.startsWith("alarm_control_panel."))) parts.push(alarmWidget(ctx));
+  if (on.status) {
+    const sec = homeSecurity(ctx);
+    if (sec) parts.push(h("div", { class: "hp-side-status" }, sec));
+  }
+  if (on.scenes && scenes) {
+    const sc = scenes();
+    if (sc) parts.push(h("div", { class: `hp-side-scenes ${on.scenesBig ? "big" : ""}` }, sc));
+  }
+  if (on.onnow && onNow) parts.push(h("div", { class: "hp-side-onnow" }, onNow()));
+  if (on.rooms && !noRooms || needRooms) parts.push(roomNav2(ctx, selected, { overview: true }));
+  const cams = on.camera ? sideCameras(ctx.hass, on) : [];
+  if (cams.length) parts.push(camerasWidget(ctx, cams));
+  for (const p of parts) if (p.sideRefresh) ctx.live.push(p);
+  const out = [];
+  parts.forEach((p, i) => {
+    if (i) out.push(h("div", { class: "hp-side-sep" }));
+    out.push(p);
+  });
+  return out;
+}
+
+// custom_components/hauspanel/frontend/lib/layouts.js
+init_shades();
+init_dialogs();
+init_appliance();
+
+// custom_components/hauspanel/frontend/lib/printer.js
+init_util();
+init_domains();
+init_dialogs();
+init_i18n();
+init_usage();
+var SLOTS4 = [
+  ["status", "sensor", /_(druckstatus|print_status)$/],
+  ["stage", "sensor", /_(aktueller_arbeitsschritt|current_stage)$/],
+  ["progress", "sensor", /_(druckfortschritt|print_progress)$/],
+  ["remaining", "sensor", /_(verbleibende_zeit|remaining_time)$/],
+  ["end", "sensor", /_(endzeit|end_time)$/],
+  ["start", "sensor", /_(startzeit|start_time)$/],
+  ["layer", "sensor", /_(aktuelle_schicht|current_layer)$/],
+  ["layers", "sensor", /_(gesamtzahl_der_schichten|total_layer_count)$/],
+  ["job", "sensor", /_(name_der_aufgabe|task_name)$/],
+  ["printer", "sensor", /_(name_des_druckers|printer_name)$/],
+  ["nozzle", "sensor", /_(temperatur_der_duse|nozzle_temperature)$/],
+  ["nozzleT", "sensor", /_(zieltemperatur_der_duse|nozzle_target_temperature)$/],
+  ["bed", "sensor", /_(druckbetttemperatur|bed_temperature)$/],
+  ["bedT", "sensor", /_(zieltemperatur_vom_druckbett|bed_target_temperature)$/],
+  ["weight", "sensor", /_(gewicht_des_drucks|print_weight)$/],
+  ["length", "sensor", /_(drucklange|print_length)$/],
+  ["tray", "sensor", /_(aktiver_slot|active_tray)$/],
+  ["speed", "select", /_(druckgeschwindigkeit|printing_speed)$/],
+  ["light", "light", /_(druckraumbeleuchtung|chamber_light)$/],
+  ["camera", "camera", /./],
+  ["cover", "image", /_(titelbild|cover_image)$/],
+  ["pause", "button", /_(druckvorgang_anhalten|pause)$/],
+  ["resume", "button", /_(druckvorgang_fortsetzen|resume)$/],
+  ["stop", "button", /_(druckvorgang_beenden|stop)$/],
+  ["hms", "binary_sensor", /_(hms_fehler|hms_errors)$/],
+  ["error", "binary_sensor", /_(druckfehler|print_error)$/],
+  // OctoPrint (A261, #185), checked against the sources. The core integration "octoprint" names its entities in
+  // English and never translates them ("OctoPrint Current State", "OctoPrint actual tool0 temp", buttons "Pause Job",
+  // "Resume Job", "Stop Job"). The plugin "HomeAssistant Discovery for OctoPrint" (cmroche/OctoPrint-HomeAssistant)
+  // announces fixed English names over MQTT ("Print status", "Print time left" in s, "Print file", "Tool 0 temperature",
+  // "Bed target", "Current Z", the switch "Pause print" (on = paused), the button "Cancel print").
+  ["status", "sensor", /_current_state$/],
+  ["progress", "sensor", /_job_percentage$/],
+  ["remaining", "sensor", /_print_time_left$/],
+  ["end", "sensor", /_(estimated_finish_time|approximate_completion_time)$/],
+  ["job", "sensor", /_(current_file|print_file)$/],
+  ["nozzle", "sensor", /_(actual_tool0_temp|tool_0_temperature)$/],
+  ["nozzleT", "sensor", /_(target_tool0_temp|tool_0_target)$/],
+  ["bed", "sensor", /_actual_bed_temp$/],
+  ["bedT", "sensor", /_(target_bed_temp|bed_target)$/],
+  ["z", "sensor", /_current_z$/],
+  ["pause", "button", /_pause_job$/],
+  ["resume", "button", /_resume_job$/],
+  ["stop", "button", /_(stop_job|cancel_print)$/],
+  ["pauseSw", "switch", /_pause_print$/]
+];
+var ACTIVE = /* @__PURE__ */ new Set(["running", "pause", "prepare", "slicing", "init"]);
+function printerPhase(state) {
+  const s = String(state ?? "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  if (["running", "pause", "prepare", "slicing", "init", "finish", "failed", "idle"].includes(s)) return s;
+  if (/^(printing|starting|resuming|cancelling|sending)/.test(s)) return "running";
+  if (/^paus/.test(s)) return "pause";
+  if (/^finish/.test(s)) return "finish";
+  if (/error/.test(s)) return "failed";
+  if (s === "operational" || s === "ready") return "idle";
+  return s;
+}
+var phaseOf = (hass, p) => printerPhase(hass.states[p.status]?.state);
+function printerOf(hass, dev) {
+  if (!dev) return null;
+  const out = { dev };
+  const ents = Object.values(hass.entities).filter((e) => e.device_id === dev);
+  for (const [slot, domain, re] of SLOTS4) {
+    const e = ents.find((x) => x.entity_id.startsWith(`${domain}.`) && re.test(x.entity_id) && !x.disabled_by);
+    if (e && !out[slot]) out[slot] = e.entity_id;
+  }
+  if (!out.status || !out.progress) return null;
+  out.octo = ents.some((e) => e.platform === "octoprint") || /_print_status$/.test(out.status) && ents.some((e) => e.platform === "mqtt");
+  out.ams = Object.values(hass.devices || {}).filter((d) => d.via_device_id === dev).flatMap((d) => Object.values(hass.entities).filter((e) => e.device_id === d.id && /_slot_\d+$/.test(e.entity_id)).map((e) => e.entity_id)).sort();
+  return out;
+}
+function printerForEntity(hass, entityId) {
+  return printerOf(hass, hass.entities?.[entityId]?.device_id);
+}
+function runningPrinters(hass, { all = false } = {}) {
+  return [...printerDevices(hass)].map((d) => printerOf(hass, d)).filter((p) => p && (all || ACTIVE.has(phaseOf(hass, p))));
+}
+var num4 = (hass, id) => {
+  const v = Number(hass.states[id]?.state);
+  return id && Number.isFinite(v) ? v : null;
+};
+var leftMin = (hass, p) => {
+  const v = num4(hass, p.remaining);
+  if (v != null) {
+    const u = hass.states[p.remaining].attributes.unit_of_measurement;
+    return u === "h" ? v * 60 : u === "s" ? v / 60 : v;
+  }
+  const e = (Date.parse(hass.states[p.end]?.state) - Date.now()) / 6e4;
+  return Number.isFinite(e) ? e : null;
+};
+var fmtLeft = (m) => m >= 60 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")} h` : `${Math.max(1, Math.round(m))} min`;
+var fmtState2 = (hass, id) => {
+  const st = hass.states[id];
+  if (!st) return "";
+  try {
+    return hass.formatEntityState ? hass.formatEntityState(st) : st.state;
+  } catch {
+    return st.state;
+  }
+};
+function octoText(phase, raw) {
+  return { running: t("printer_printing"), pause: t("paused"), idle: t("printer_ready"), finish: t("printer_done"), failed: t("printer_error") }[phase] || String(raw || "\u2013");
+}
+function printerName(hass, p) {
+  const d = hass.devices?.[p.dev];
+  return d?.name_by_user || hass.states[p.printer]?.state || d?.model || d?.name || "3D printer";
+}
+function printerText(hass, p) {
+  const s = phaseOf(hass, p);
+  if (!ACTIVE.has(s)) return null;
+  const parts = [s === "pause" ? t("paused") : s === "running" ? `${Math.round(num4(hass, p.progress) || 0)} %` : t("printer_preparing")];
+  const m = leftMin(hass, p);
+  if (s === "running" && m > 0) parts.push(t("left_n", { n: fmtLeft(m) }));
+  return parts.join(" \xB7 ");
+}
+var SVGNS4 = "http://www.w3.org/2000/svg";
+function openPrinter(ctx, p) {
+  const hass = ctx.hass;
+  const area = ctx.model.areaById.get(ctx.model.areaOf[p.status] || hass.devices?.[p.dev]?.area_id)?.name;
+  const media = h("div", { class: "hp-pr-media" });
+  let live4 = null;
+  const cover = p.cover ? h("img", { class: "hp-pr-cover", alt: "" }) : null;
+  const badge = h("div", { class: "hp-pr-badge" }, h("i"), t("live"));
+  media.append(...[cover, badge].filter(Boolean));
+  media.addEventListener("click", () => p.camera && ctx.openCamera(p.camera));
+  const svg2 = document.createElementNS(SVGNS4, "svg");
+  svg2.setAttribute("viewBox", "0 0 120 120");
+  svg2.setAttribute("class", "hp-app-ring");
+  const circle = (cls) => {
+    const c = document.createElementNS(SVGNS4, "circle");
+    for (const [k, v] of [["cx", 60], ["cy", 60], ["r", 54], ["pathLength", 100], ["class", cls]]) c.setAttribute(k, v);
+    svg2.append(c);
+    return c;
+  };
+  circle("track");
+  const bar = circle("bar");
+  const pct = h("b");
+  const dial = h("div", { class: "hp-pr-dial" }, svg2, h("div", { class: "hp-app-center" }, pct, h("small", {}, t("printed"))));
+  const status = h("span", { class: "hp-app-status" });
+  const job = h("div", { class: "hp-app-prog" });
+  const left = h("div", { class: "hp-pr-left" });
+  const eta = h("div", { class: "hp-app-eta" });
+  const hero2 = h("div", { class: "hp-pr-hero" }, dial, h("div", { class: "hp-app-info" }, status, job, left, eta));
+  const stat2 = (ic, label) => {
+    const v = h("b");
+    const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label)));
+    el.v = v;
+    return el;
+  };
+  const sLayer = stat2("mdi:layers-triple-outline", t("printer_layer"));
+  const sNoz = stat2("mdi:printer-3d-nozzle-heat-outline", t("printer_nozzle"));
+  const sBed = stat2("mdi:radiator", t("printer_bed"));
+  const sMat = stat2("mdi:weight-gram", t("printer_material"));
+  const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sLayer, sNoz, sBed, sMat);
+  const fil = h("div", { class: "hp-pr-fil" });
+  const hints = h("div", { class: "hp-app-hints" });
+  const lightBtn = p.light ? h("button", { class: "hp-btn ghost" }) : null;
+  lightBtn?.addEventListener("click", () => ctx.hass.callService("light", "toggle", { entity_id: p.light }));
+  const armed2 = /* @__PURE__ */ new Map();
+  const confirmBtn = (key, ic, label, run) => {
+    const b = h("button", { class: `hp-btn ${key === "stop" ? "danger" : "ghost"}` }, icon(ic), h("span", {}, label));
+    b.addEventListener("click", () => {
+      if (armed2.get(key)) {
+        clearTimeout(armed2.get(key));
+        armed2.delete(key);
+        b.classList.remove("armed");
+        b.querySelector("span").textContent = label;
+        run();
+        return;
+      }
+      b.classList.add("armed");
+      b.querySelector("span").textContent = t("sec_confirm");
+      armed2.set(key, setTimeout(() => {
+        armed2.delete(key);
+        b.classList.remove("armed");
+        b.querySelector("span").textContent = label;
+      }, 4e3));
+    });
+    return b;
+  };
+  const press = (id) => id && ctx.hass.callService("button", "press", { entity_id: id });
+  const pauseSw = (on) => ctx.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: p.pauseSw });
+  const pauseBtn = p.pause || p.pauseSw ? confirmBtn("pause", "mdi:pause", t("printer_pause"), () => p.pause ? press(p.pause) : pauseSw(true)) : null;
+  const resumeBtn = p.resume || p.pauseSw ? confirmBtn("resume", "mdi:play", t("printer_resume"), () => p.resume ? press(p.resume) : pauseSw(false)) : null;
+  const stopBtn = p.stop ? confirmBtn("stop", "mdi:stop", t("printer_stop"), () => press(p.stop)) : null;
+  const more = h("button", { class: "hp-btn ghost" }, icon("mdi:home-assistant"), t("more_short"));
+  const plug = plugEntityFor(hass, p.dev, ctx.settings.s.plugPick);
+  const plugSw = plug?.startsWith("switch.") ? plug : null;
+  const plugBtn = plugSw ? h("button", { class: "hp-btn ghost" }, icon("mdi:power-socket-de"), h("span", {}, t("app_socket"))) : null;
+  let plugArmed = null;
+  const disarm = () => {
+    clearTimeout(plugArmed);
+    plugArmed = null;
+    plugBtn.classList.remove("armed");
+    plugBtn.querySelector("span").textContent = t("app_socket");
+  };
+  plugBtn?.addEventListener("click", () => {
+    const hs = ctx.hass;
+    const on = hs.states[plugSw]?.state === "on";
+    if (on && ACTIVE.has(phaseOf(hs, p)) && !plugArmed) {
+      plugBtn.classList.add("armed");
+      plugBtn.querySelector("span").textContent = t("pk_tap_again");
+      plugArmed = setTimeout(disarm, 4e3);
+      return;
+    }
+    if (plugArmed) disarm();
+    hs.callService("switch", on ? "turn_off" : "turn_on", { entity_id: plugSw });
+  });
+  const actions = h("div", { class: "hp-sheet-actions hp-app-foot hp-pr-foot" }, ...[plugBtn, lightBtn, pauseBtn, resumeBtn, stopBtn, more].filter(Boolean));
+  const pickBtn = h("button", { class: "hp-chip small" }, icon("mdi:power-plug-outline"), t("app_socket_pick"));
+  const pickRow = h("div", { class: "hp-plug-pick" }, pickBtn);
+  const sheet = openSheet(ctx, { title: printerName(hass, p), subtitle: area, cls: "appliance printer", onClose: () => live4?.stop() });
+  more.addEventListener("click", () => {
+    sheet.close();
+    openMoreInfo(ctx.root, p.status);
+  });
+  pickBtn.addEventListener("click", () => {
+    sheet.close();
+    plugPickDialog(ctx, p.dev, plugSw, () => openPrinter(ctx, printerOf(ctx.hass, p.dev)));
+  });
+  const usage = plug && !["unavailable", "unknown"].includes(hass.states[plug]?.state) ? usageBlock(ctx, plug) : null;
+  sheet.body.append(...[media, hero2, stats, fil, usage, hints, actions, pickRow].filter(Boolean));
+  if (usage) sheet.updaters.push((hs) => usage.update(hs));
+  let liveOn = null;
+  const update = (hs) => {
+    const s = phaseOf(hs, p);
+    const active = ACTIVE.has(s);
+    const camOk = p.camera && !["unavailable", "unknown", "idle"].includes(hs.states[p.camera]?.state);
+    if (camOk !== liveOn) {
+      liveOn = camOk;
+      if (camOk) {
+        live4 = liveVideo(ctx, p.camera);
+        media.prepend(live4);
+      } else {
+        live4?.stop();
+        live4?.remove();
+        live4 = null;
+      }
+    } else live4?.update?.(hs);
+    media.classList.toggle("live", !!camOk);
+    const pic = hs.states[p.cover]?.attributes.entity_picture;
+    if (cover && pic && cover.getAttribute("src") !== pic) cover.src = pic;
+    media.hidden = !camOk && !pic;
+    const prog = num4(hs, p.progress) ?? 0;
+    bar.style.strokeDasharray = `${Math.max(0.5, s === "finish" ? 100 : prog)} 100`;
+    pct.textContent = `${Math.round(s === "finish" ? 100 : prog)}`;
+    pct.append(h("span", {}, "%"));
+    hero2.classList.toggle("active", active);
+    status.textContent = p.octo ? octoText(s, hs.states[p.status]?.state) : fmtState2(hs, p.status);
+    status.dataset.phase = s === "running" ? "run" : s === "pause" ? "pause" : s === "finish" ? "done" : s === "failed" ? "fail" : active ? "run" : "off";
+    const stage = hs.states[p.stage]?.state;
+    job.replaceChildren(...[hs.states[p.job]?.state, active && stage && !["printing", "idle", "unknown"].includes(stage) ? fmtState2(hs, p.stage) : null].filter((x) => x && x !== "unknown" && x !== "unavailable").map((x, i) => h("span", { class: i ? "step" : "" }, x)));
+    job.hidden = !job.childElementCount;
+    const m = leftMin(hs, p);
+    left.textContent = active && m > 0 ? t("left_n", { n: fmtLeft(m) }) : "";
+    left.hidden = !left.textContent;
+    const end = Date.parse(hs.states[p.end]?.state);
+    eta.textContent = active && Number.isFinite(end) ? t("app_done_at", { time: formatTime(hs, new Date(end)) }) : s === "finish" ? t("printer_done") : "";
+    eta.hidden = !eta.textContent;
+    const L = num4(hs, p.layer);
+    const LL2 = num4(hs, p.layers);
+    const z = num4(hs, p.z);
+    sLayer.v.textContent = L != null && LL2 ? `${L} / ${LL2}` : z != null ? `Z ${z.toFixed(z < 10 ? 2 : 1)} mm` : "\u2013";
+    const temp = (a, b) => {
+      const v = num4(hs, a);
+      const tg = num4(hs, b);
+      return v == null ? "\u2013" : tg ? `${Math.round(v)}\xB0 / ${Math.round(tg)}\xB0` : `${Math.round(v)}\xB0`;
+    };
+    sNoz.v.textContent = temp(p.nozzle, p.nozzleT);
+    sBed.v.textContent = temp(p.bed, p.bedT);
+    const g = num4(hs, p.weight);
+    const len = num4(hs, p.length);
+    sMat.v.textContent = g ? `${Math.round(g)} g${len ? ` \xB7 ${len.toFixed(1)} m` : ""}` : "\u2013";
+    sMat.hidden = !p.weight;
+    const tray = hs.states[p.tray]?.attributes || {};
+    const dots = p.ams.map((id) => {
+      const a = hs.states[id]?.attributes || {};
+      const col = String(a.color || "#888888").slice(0, 7);
+      const on = a.active === true || tray.tray_uuid && a.tray_uuid === tray.tray_uuid;
+      return h(
+        "div",
+        { class: `hp-pr-spool ${on ? "on" : ""} ${a.empty ? "empty" : ""}`, title: a.name || "" },
+        h("i", { style: { background: a.empty ? "transparent" : col } }),
+        h("small", {}, a.empty ? "\u2013" : a.remain >= 0 ? `${a.remain} %` : a.type || "")
+      );
+    });
+    fil.replaceChildren(...dots.length ? [h("div", { class: "hp-pr-fil-head" }, h("small", {}, t("printer_filament")), h("small", {}, [tray.type, tray.name].filter(Boolean).join(" \xB7 "))), h("div", { class: "hp-pr-spools" }, ...dots)] : []);
+    fil.hidden = !dots.length;
+    const list = [];
+    if (hs.states[p.hms]?.state === "on") list.push(["mdi:alert-circle-outline", t("printer_hms")]);
+    if (hs.states[p.error]?.state === "on") list.push(["mdi:alert-octagon-outline", t("printer_error")]);
+    hints.replaceChildren(...list.map(([ic, txt]) => h("div", { class: "hp-app-hint bad" }, icon(ic), h("span", {}, txt))));
+    hints.hidden = !list.length;
+    if (lightBtn) {
+      const on = hs.states[p.light]?.state === "on";
+      lightBtn.replaceChildren(icon(on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"), t(on ? "printer_light_off" : "printer_light_on"));
+      lightBtn.classList.toggle("lit", on);
+    }
+    if (plugBtn) {
+      plugBtn.classList.toggle("lit", hs.states[plugSw]?.state === "on");
+      plugBtn.disabled = ["unavailable", "unknown"].includes(hs.states[plugSw]?.state);
+    }
+    const usable = (id) => id && !["unavailable"].includes(hs.states[id]?.state);
+    if (pauseBtn) pauseBtn.hidden = !(s === "running" && usable(p.pause || p.pauseSw));
+    if (resumeBtn) resumeBtn.hidden = !(s === "pause" && usable(p.resume || p.pauseSw));
+    if (stopBtn) stopBtn.hidden = !(active && usable(p.stop));
+  };
+  update(hass);
+  sheet.updaters.push(update);
+}
+
+// custom_components/hauspanel/frontend/lib/layouts.js
+init_usage();
+init_powerdevice();
+init_car();
+
+// custom_components/hauspanel/frontend/lib/pool.js
+init_util();
+init_domains();
+init_dialogs();
+init_i18n();
+init_popkit();
+var SLOTS5 = [
+  ["temp", /^sensor\..*_(temperature|wassertemperatur|water_temperature)$/],
+  ["ph", /^sensor\.(?!.*(control|approach|dosing|target|alert|pause)).*_ph$/],
+  ["phTarget", /^number\..*_ph_target$/],
+  // A Tuya tester names the limits _ph_warn_min/_max and the redox ORP (A217, #147).
+  ["phMin", /^(number|sensor)\..*_(ph_alert_min|ph_warn_min)$/],
+  ["phMax", /^(number|sensor)\..*_(ph_alert_max|ph_warn_max)$/],
+  ["redox", /^sensor\..*_(redox|orp)$/],
+  ["redoxTarget", /^sensor\..*_(se_timed_cycle_redox_limit|redox_target)$/],
+  ["salt", /^sensor\..*_salt$/],
+  ["saltAdd", /^sensor\..*_salt_to_add$/],
+  ["pump", /^sensor\..*_flow_pump_status$/],
+  ["message", /^sensor\..*_messages$/],
+  ["online", /^binary_sensor\..*_device_online$/],
+  ["lastMsg", /^sensor\..*_last_mqtt_message$/],
+  ["canister", /^sensor\..*_ph_minus_canister_status$/]
+];
+var POOL_PICKS = [
+  ["temp", ["sensor"], "pool_water"],
+  ["ph", ["sensor"], "pool_ph"],
+  ["phTarget", ["number", "sensor"], "pool_ph_target"],
+  ["phMin", ["number", "sensor"], "pool_ph_min"],
+  ["phMax", ["number", "sensor"], "pool_ph_max"],
+  ["redox", ["sensor"], "pool_redox"],
+  ["salt", ["sensor"], "pool_salt"],
+  ["pump", ["switch", "sensor", "binary_sensor"], "pool_pump"],
+  ["heater", ["climate"], "pool_heater"],
+  ["light", ["light", "switch"], "pool_light"]
+];
+var FITS = {
+  temp: (st) => st.attributes?.device_class === "temperature",
+  ph: (st) => st.attributes?.device_class === "ph" || /^ph$/i.test(String(st.attributes?.unit_of_measurement || "").trim()),
+  redox: (st) => /^mv$/i.test(String(st.attributes?.unit_of_measurement || "").trim())
+};
+function poolCandidates(hass, dev, slot) {
+  const pick = POOL_PICKS.find(([k]) => k === slot);
+  if (!pick) return [];
+  const [, doms] = pick;
+  const fits = FITS[slot] || (() => true);
+  const name = (id) => String(hass.states[id]?.attributes?.friendly_name || id);
+  const rank = { device: 0, pool: 1, other: 2 };
+  return Object.keys(hass.states || {}).filter((id) => doms.includes(id.split(".")[0]) && fits(hass.states[id])).map((id) => ({ id, group: hass.entities?.[id]?.device_id === dev ? "device" : /pool/i.test(`${id} ${name(id)}`) ? "pool" : "other" })).sort((a, b) => rank[a.group] - rank[b.group] || name(a.id).localeCompare(name(b.id)));
+}
+function poolSlots(hass, dev, pick) {
+  const auto = slotsOf(hass, dev, SLOTS5);
+  const own = pick?.[dev] || {};
+  const out = { ...auto };
+  for (const [k] of POOL_PICKS) if (own[k] && hass.states?.[own[k]]) out[k] = own[k];
+  return out;
+}
+function poolDevices(hass) {
+  const devs = /* @__PURE__ */ new Set();
+  for (const e of Object.values(hass.entities || {})) {
+    if (!e.device_id || !/^sensor\.(?!.*(control|approach|dosing)).*_ph$/.test(e.entity_id)) continue;
+    const s = slotsOf(hass, e.device_id, SLOTS5);
+    if (s.redox || s.salt) devs.add(e.device_id);
+  }
+  return [...devs];
+}
+var poolOf = (hass, entityId) => {
+  const dev = hass.entities?.[entityId]?.device_id;
+  return dev && poolDevices(hass).includes(dev) ? dev : null;
+};
+function scale(label, ic, { lo, hi, goodLo, goodHi, digits = 1, unit = "" }) {
+  const dot = h("i", { class: "dot" });
+  const tgt = h("i", { class: "tgt" });
+  const good = h("i", { class: "good" });
+  const val = h("b");
+  const el = h(
+    "div",
+    { class: "hp-pool-scale" },
+    h("div", { class: "head" }, h("span", {}, icon(ic), label), val),
+    h("div", { class: "track" }, good, tgt, dot),
+    h("div", { class: "ends" }, h("small", {}, String(lo)), h("small", {}, String(hi)))
+  );
+  const pos = (v) => `${Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100))}%`;
+  el.set = (hass, v, target, gl = goodLo, gh = goodHi) => {
+    good.style.left = pos(gl);
+    good.style.width = `calc(${pos(gh)} - ${pos(gl)})`;
+    tgt.hidden = target == null;
+    if (target != null) tgt.style.left = pos(target);
+    dot.hidden = v == null;
+    if (v != null) dot.style.left = pos(v);
+    val.textContent = v == null ? "\u2013" : `${fmt(hass, v, digits)}${unit}`;
+    el.dataset.tone = v == null ? "" : v < gl || v > gh ? "bad" : "";
+  };
+  return el;
+}
+function openPool(ctx, dev) {
+  const hass = ctx.hass;
+  const s = poolSlots(hass, dev, ctx.settings?.s?.poolPick);
+  const d = hass.devices?.[dev];
+  const area = ctx.model.areaById.get(d?.area_id)?.name;
+  const lights = s.light ? [s.light] : Object.keys(hass.states).filter((id) => domainOf(id) === "light" && /pool/i.test(id) && hass.states[id].state !== "unavailable");
+  const temp = h("b");
+  const tempSub = h("small");
+  const water = h(
+    "div",
+    { class: "hp-pool-water" },
+    h("i", { class: "w1" }),
+    h("i", { class: "w2" }),
+    h("i", { class: "w3" }),
+    h("div", { class: "hp-pool-temp" }, temp, tempSub)
+  );
+  const ph = scale("pH", "mdi:ph", { lo: 6.4, hi: 8.4, goodLo: 7, goodHi: 7.4, digits: 1 });
+  const redox = scale(t("pool_redox"), "mdi:flask-outline", { lo: 400, hi: 900, goodLo: 650, goodHi: 800, digits: 0, unit: " mV" });
+  const sSalt = stat("mdi:shaker-outline", t("pool_salt"));
+  const sPump = stat("mdi:pump", t("pool_pump"));
+  const sHeat = stat("mdi:radiator", t("pool_heater"));
+  if (s.heater) {
+    sHeat.setAttribute("role", "button");
+    sHeat.style.cursor = "pointer";
+    sHeat.addEventListener("click", () => Promise.resolve().then(() => (init_climate(), climate_exports)).then((m) => m.openThermostat(ctx, s.heater)));
+  }
+  const pumpSw = s.pump && domainOf(s.pump) === "switch";
+  if (pumpSw) {
+    sPump.setAttribute("role", "button");
+    sPump.style.cursor = "pointer";
+    sPump.addEventListener("click", () => ctx.hass.callService("switch", "toggle", { entity_id: s.pump }));
+  }
+  const stats = h("div", { class: "hp-app-stats" }, sSalt, sPump, ...s.heater ? [sHeat] : []);
+  const hints = h("div", { class: "hp-app-hints" });
+  const lightBox = h("div", { class: "hp-modes hp-pk-chips" });
+  const lightBtns = lights.map((id) => {
+    const b = h("button", { class: "hp-chip" }, icon("mdi:lightbulb-outline"), (hass.states[id].attributes.friendly_name || id).replace(/garten|pool|light bulb|licht/gi, "").trim() || t("pool_light"));
+    b.addEventListener("click", () => ctx.hass.callService(domainOf(id), "toggle", { entity_id: id }));
+    lightBox.append(b);
+    return [id, b];
+  });
+  const sheet = openSheet(ctx, { title: t("pool_title"), subtitle: area, cls: "appliance pool" });
+  const more = btn("mdi:home-assistant", t("more_short"));
+  more.addEventListener("click", () => {
+    sheet.close();
+    openMoreInfo(ctx.root, s.ph);
+  });
+  sheet.body.append(
+    water,
+    h("div", { class: "hp-pool-scales" }, ph, redox),
+    stats,
+    ...lights.length ? [h("div", { class: "hp-label" }, t("pool_lights")), lightBox] : [],
+    hints,
+    h("div", { class: "hp-sheet-actions hp-app-foot" }, more)
+  );
+  const update = (hs) => {
+    const offline = s.online && hs.states[s.online]?.state === "off";
+    const tv = num(hs, s.temp);
+    const okT = tv != null && tv > -5 && tv < 45;
+    temp.textContent = okT ? `${fmt(hs, tv, 1)}\xB0` : "\u2013";
+    tempSub.textContent = t("pool_water");
+    water.classList.toggle("warm", okT && tv >= 24);
+    water.classList.toggle("cold", okT && tv < 18);
+    water.classList.toggle("still", !!offline);
+    const pt2 = num(hs, s.phTarget);
+    ph.set(hs, num(hs, s.ph), pt2, num(hs, s.phMin) != null && pt2 != null ? pt2 - 0.2 : 7, pt2 != null ? pt2 + 0.2 : 7.4);
+    const rt = num(hs, s.redoxTarget);
+    redox.set(hs, num(hs, s.redox), rt);
+    const salt = num(hs, s.salt);
+    sSalt.set(salt != null ? `${fmt(hs, salt, 1)} g/l` : "\u2013");
+    const pump = hs.states[s.pump]?.state;
+    sPump.set(live2(hs, s.pump) ? /off|aus/i.test(pump) ? t("off") : t("on") : "\u2013");
+    if (s.heater) {
+      const ha = hs.states[s.heater]?.attributes || {};
+      const parts = [ha.current_temperature != null ? `${fmt(hs, ha.current_temperature, 1)}\xB0` : null, ha.temperature != null ? `\u2192 ${fmt(hs, ha.temperature, 1)}\xB0` : null].filter(Boolean);
+      sHeat.set(hs.states[s.heater]?.state === "off" ? t("off") : parts.join(" ") || "\u2013");
+    }
+    const list = [];
+    if (offline) list.push(hint("mdi:wifi-off", t("pool_offline", { when: live2(hs, s.lastMsg) ? ago(hs, hs.states[s.lastMsg].state) : "?" }), true));
+    const add = num(hs, s.saltAdd);
+    if (add > 0) list.push(hint("mdi:shaker", t("pool_salt_add", { n: fmt(hs, add) })));
+    if (/missing|leer|empty|low/i.test(hs.states[s.canister]?.state || "")) list.push(hint("mdi:bottle-tonic-outline", t("pool_canister")));
+    const msg = hs.states[s.message]?.state;
+    if (msg && live2(hs, s.message) && !/^(none|ok|keine)/i.test(msg)) list.push(hint("mdi:message-alert-outline", msg));
+    hints.replaceChildren(...list);
+    hints.hidden = !list.length;
+    for (const [id, b] of lightBtns) b.classList.toggle("active", hs.states[id]?.state === "on");
+  };
+  update(hass);
+  sheet.updaters.push(update);
+}
+
+// custom_components/hauspanel/frontend/lib/layouts.js
+init_energyflow();
 
 // custom_components/hauspanel/frontend/lib/door.js
 init_util();
@@ -25146,7 +25335,7 @@ function camModes(ids, chosen = {}) {
 function nightDue({ on, night, layout, idleSec, sheets = 0, editing = false, hidden = false }) {
   return !!on && night && saverLayout(layout) && !editing && !sheets && !hidden && idleSec >= NIGHT_PEEK_SEC;
 }
-var ALARM_MODES = [["armed_home", "mdi:home-outline", "ov_mode_home"], ["armed_away", "mdi:home-export-outline", "ov_mode_away"], ["armed_night", "mdi:weather-night", "ov_mode_night"]];
+var ALARM_MODES2 = [["armed_home", "mdi:home-outline", "ov_mode_home"], ["armed_away", "mdi:home-export-outline", "ov_mode_away"], ["armed_night", "mdi:weather-night", "ov_mode_night"]];
 function nightView(ctx, root) {
   let idle = 0;
   let el = null;
@@ -25239,7 +25428,7 @@ function nightView(ctx, root) {
         return tile;
       }));
       if (alarmBox) {
-        alarmBox.replaceChildren(...ALARM_MODES.map(([mode, ic, label]) => {
+        alarmBox.replaceChildren(...ALARM_MODES2.map(([mode, ic, label]) => {
           const b = h("button", { class: `hp-nv-mode ${alarmSt === mode ? "on" : ""}` }, icon(ic), h("span", {}, t(label)));
           b.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -26719,6 +26908,7 @@ function openSettings(ctx) {
         for (const [k, ic, label] of [
           ["weather", "mdi:weather-partly-cloudy", t("weather")],
           ["agenda", "mdi:calendar-blank-outline", t("upcoming")],
+          ["alarm", "mdi:shield-home-outline", "Alarmanlage"],
           ["status", "mdi:home-outline", t("home_status")],
           ["scenes", "mdi:palette-outline", t("scenes")],
           ["onnow", "mdi:lightbulb-on-outline", t("on_now")],
@@ -32638,6 +32828,44 @@ a.hp-parcel-row { color: inherit; text-decoration: none; }
 .hp-ph-lit[hidden] { display: none; }
 .hp-ph-lit ha-icon { --mdc-icon-size: 18px; color: var(--hp-warm, #f0b429); }
 
+/* DiniPanel: the alarm system in the sidebar, and the full-screen alarm overlay */
+.hp-side-alarm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 20px; background: var(--hp-glass); border: 1px solid var(--hp-border); --al: var(--hp-green); }
+.hp-side-alarm[data-state="armed_night"] { --al: #7aa2ff; }
+.hp-side-alarm[data-state="armed_away"], .hp-side-alarm[data-state="armed_home"], .hp-side-alarm[data-state="armed_vacation"], .hp-side-alarm[data-state="armed_custom_bypass"], .hp-side-alarm[data-state="arming"] { --al: #f5a524; }
+.hp-side-alarm[data-state="pending"], .hp-side-alarm[data-state="triggered"] { --al: var(--hp-red); animation: hp-alarm-pulse 1s ease-in-out infinite alternate; }
+.hp-side-alarm-head { display: flex; align-items: center; gap: 12px; }
+.hp-side-alarm-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--al) 22%, transparent); color: var(--al); --mdc-icon-size: 26px; }
+.hp-side-alarm-head .txt { display: flex; flex-direction: column; min-width: 0; }
+.hp-side-alarm-head b { font-size: 19px; font-weight: 600; color: var(--al); }
+.hp-side-alarm-head small { font-size: 12.5px; color: var(--hp-sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hp-side-alarm-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.hp-side-alarm-mode { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: var(--hp-glass-2, rgba(255,255,255,.06)); border: 1px solid var(--hp-border); color: var(--hp-text); font-size: 12.5px; cursor: pointer; --mdc-icon-size: 22px; }
+.hp-side-alarm-mode.active { background: color-mix(in srgb, var(--al) 26%, transparent); border-color: var(--al); color: var(--hp-text); font-weight: 600; }
+@keyframes hp-alarm-pulse { from { box-shadow: 0 0 0 0 rgba(239,95,103,0); } to { box-shadow: 0 0 0 4px rgba(239,95,103,.45); } }
+.hp-alarm-ov { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(60, 8, 12, .82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.hp-alarm-ov[hidden] { display: none; }
+.hp-alarm-ov[data-state="pending"] { background: rgba(70, 38, 6, .84); }
+.hp-alarm-ov[data-state="triggered"] { animation: hp-alarm-flash 1s steps(2, jump-none) infinite; }
+@keyframes hp-alarm-flash { 0% { background: rgba(60, 8, 12, .86); } 100% { background: rgba(150, 16, 26, .9); } }
+.hp-alarm-ov-box { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 26px 22px; border-radius: 28px; background: var(--hp-sheet); border: 1px solid var(--hp-border); color: var(--hp-text); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.hp-alarm-ov-box.shake { animation: hp-ov-shake .4s; }
+.hp-alarm-ov-ic { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: rgba(239,95,103,.2); color: var(--hp-red); --mdc-icon-size: 42px; }
+.hp-alarm-ov[data-state="pending"] .hp-alarm-ov-ic { background: rgba(245,165,36,.2); color: #f5a524; }
+.hp-alarm-ov-title { font-size: 32px; font-weight: 700; letter-spacing: .04em; }
+.hp-alarm-ov-sub { font-size: 15px; color: var(--hp-sub); }
+.hp-alarm-ov-count { font-size: 64px; font-weight: 700; line-height: 1.1; color: #f5a524; font-variant-numeric: tabular-nums; }
+.hp-alarm-ov-count:empty { display: none; }
+.hp-alarm-ov-pad { width: 100%; margin-top: 6px; }
+.hp-alarm-ov-pad[hidden], .hp-alarm-ov-plain[hidden] { display: none; }
+.hp-alarm-ov-keys .hp-ov-key { height: 66px; font-size: 26px; }
+.hp-alarm-ov-plain { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; padding: 20px; border-radius: 20px; border: 0; background: var(--hp-green); color: #10251a; font-size: 19px; font-weight: 700; cursor: pointer; --mdc-icon-size: 26px; }
+.hp-alarm-ov-ic ha-icon { --mdc-icon-size: 42px; }
+.hp-side-alarm-ic ha-icon { --mdc-icon-size: 26px; }
+.hp-side-alarm-mode ha-icon { --mdc-icon-size: 22px; }
+.hp-alarm-ov-plain ha-icon { --mdc-icon-size: 26px; }
+.hp-alarm-ov-keys .hp-ov-key ha-icon { --mdc-icon-size: 26px; }
+.hp-alarm-ov-msg { min-height: 20px; font-size: 14px; color: var(--hp-red); font-weight: 600; }
+
 `;
 function loadFont(baseUrl) {
   if (document.getElementById("hauspanel-font")) return;
@@ -33287,10 +33515,11 @@ var HausPanelElement = class extends HTMLElement {
     this._main = h("main", { class: "hp-main" });
     this._dock = h("nav", { class: "hp-dock" });
     this._mini = miniPlayer(this);
+    this._alarmOv = alarmOverlay(this);
     this._fab = h("button", { class: "hp-fab" });
     this._fab.addEventListener("click", () => this.toggleEdit());
     this.layer = h("div", { class: "hp-layer" });
-    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer);
+    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer, this._alarmOv);
     this._rootEl.append(h("div", { class: "hp-loading" }, icon("mdi:view-dashboard-variant"), t("loading")));
     this.shadowRoot.append(style, this._rootEl);
     this._saProbe = h("div", { class: "hp-sa-probe", "aria-hidden": "true" });
@@ -33385,6 +33614,7 @@ var HausPanelElement = class extends HTMLElement {
     if (this.settings.device.hideSidebar) fireHass(this, "hass-dock-sidebar", { dock: this._prevDock || "docked" });
   }
   _onHass() {
+    this._alarmOv?.update(this._hass);
     loadPlugLinks(this._hass, () => this._rerenderSoon());
     loadRegisters(this._hass, () => this._rerenderSoon());
     const sig = registrySignature(this._hass);

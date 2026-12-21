@@ -4007,6 +4007,44 @@ a.hp-parcel-row { color: inherit; text-decoration: none; }
 .hp-ph-lit[hidden] { display: none; }
 .hp-ph-lit ha-icon { --mdc-icon-size: 18px; color: var(--hp-warm, #f0b429); }
 
+/* DiniPanel: the alarm system in the sidebar, and the full-screen alarm overlay */
+.hp-side-alarm { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 20px; background: var(--hp-glass); border: 1px solid var(--hp-border); --al: var(--hp-green); }
+.hp-side-alarm[data-state="armed_night"] { --al: #7aa2ff; }
+.hp-side-alarm[data-state="armed_away"], .hp-side-alarm[data-state="armed_home"], .hp-side-alarm[data-state="armed_vacation"], .hp-side-alarm[data-state="armed_custom_bypass"], .hp-side-alarm[data-state="arming"] { --al: #f5a524; }
+.hp-side-alarm[data-state="pending"], .hp-side-alarm[data-state="triggered"] { --al: var(--hp-red); animation: hp-alarm-pulse 1s ease-in-out infinite alternate; }
+.hp-side-alarm-head { display: flex; align-items: center; gap: 12px; }
+.hp-side-alarm-ic { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--al) 22%, transparent); color: var(--al); --mdc-icon-size: 26px; }
+.hp-side-alarm-head .txt { display: flex; flex-direction: column; min-width: 0; }
+.hp-side-alarm-head b { font-size: 19px; font-weight: 600; color: var(--al); }
+.hp-side-alarm-head small { font-size: 12.5px; color: var(--hp-sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hp-side-alarm-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.hp-side-alarm-mode { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: var(--hp-glass-2, rgba(255,255,255,.06)); border: 1px solid var(--hp-border); color: var(--hp-text); font-size: 12.5px; cursor: pointer; --mdc-icon-size: 22px; }
+.hp-side-alarm-mode.active { background: color-mix(in srgb, var(--al) 26%, transparent); border-color: var(--al); color: var(--hp-text); font-weight: 600; }
+@keyframes hp-alarm-pulse { from { box-shadow: 0 0 0 0 rgba(239,95,103,0); } to { box-shadow: 0 0 0 4px rgba(239,95,103,.45); } }
+.hp-alarm-ov { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(60, 8, 12, .82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.hp-alarm-ov[hidden] { display: none; }
+.hp-alarm-ov[data-state="pending"] { background: rgba(70, 38, 6, .84); }
+.hp-alarm-ov[data-state="triggered"] { animation: hp-alarm-flash 1s steps(2, jump-none) infinite; }
+@keyframes hp-alarm-flash { 0% { background: rgba(60, 8, 12, .86); } 100% { background: rgba(150, 16, 26, .9); } }
+.hp-alarm-ov-box { width: min(420px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 26px 22px; border-radius: 28px; background: var(--hp-sheet); border: 1px solid var(--hp-border); color: var(--hp-text); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.hp-alarm-ov-box.shake { animation: hp-ov-shake .4s; }
+.hp-alarm-ov-ic { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: rgba(239,95,103,.2); color: var(--hp-red); --mdc-icon-size: 42px; }
+.hp-alarm-ov[data-state="pending"] .hp-alarm-ov-ic { background: rgba(245,165,36,.2); color: #f5a524; }
+.hp-alarm-ov-title { font-size: 32px; font-weight: 700; letter-spacing: .04em; }
+.hp-alarm-ov-sub { font-size: 15px; color: var(--hp-sub); }
+.hp-alarm-ov-count { font-size: 64px; font-weight: 700; line-height: 1.1; color: #f5a524; font-variant-numeric: tabular-nums; }
+.hp-alarm-ov-count:empty { display: none; }
+.hp-alarm-ov-pad { width: 100%; margin-top: 6px; }
+.hp-alarm-ov-pad[hidden], .hp-alarm-ov-plain[hidden] { display: none; }
+.hp-alarm-ov-keys .hp-ov-key { height: 66px; font-size: 26px; }
+.hp-alarm-ov-plain { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; padding: 20px; border-radius: 20px; border: 0; background: var(--hp-green); color: #10251a; font-size: 19px; font-weight: 700; cursor: pointer; --mdc-icon-size: 26px; }
+.hp-alarm-ov-ic ha-icon { --mdc-icon-size: 42px; }
+.hp-side-alarm-ic ha-icon { --mdc-icon-size: 26px; }
+.hp-side-alarm-mode ha-icon { --mdc-icon-size: 22px; }
+.hp-alarm-ov-plain ha-icon { --mdc-icon-size: 26px; }
+.hp-alarm-ov-keys .hp-ov-key ha-icon { --mdc-icon-size: 26px; }
+.hp-alarm-ov-msg { min-height: 20px; font-size: 14px; color: var(--hp-red); font-weight: 600; }
+
 `;
 
 /** The font has to be declared on the page itself; shadow roots ignore @font-face. */
