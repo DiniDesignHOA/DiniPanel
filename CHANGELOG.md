@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.49.0 (DiniPanel)
+
+- **Alarm system in the sidebar**: a large card under the calendar shows the alarm's state in colour, the front door's last change, and big buttons for Disarmed / Night / Away (with the code pad when the alarm has a code). Can be switched off in Settings → Layout → Sidebar.
+- **Full-screen alarm**: while the alarm counts down or goes off, the whole panel turns orange or red with a countdown and a code pad (or one big "It's me" button without a code).
+
 ## 1.48.0 (DiniPanel)
 
 - **Ventilate hint**: the humidity sensor of a weather service (OpenWeatherMap ...) no longer asks the room it sits in to be aired.

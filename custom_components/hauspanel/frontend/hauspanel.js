@@ -56,6 +56,7 @@ import { watchRestart, LIVE } from "./lib/restart.js";
 import { vacuumPage, vacuumIds } from "./lib/vacuumpage.js";
 import { climateView } from "./lib/climateview.js";
 import { miniPlayer } from "./lib/miniplayer.js";
+import { alarmOverlay } from "./lib/alarm.js";
 import { musicPage } from "./lib/musicpage.js";
 
 const BUILT_IN_TABS = {
@@ -222,10 +223,11 @@ class HausPanelElement extends HTMLElement {
     this._main = h("main", { class: "hp-main" });
     this._dock = h("nav", { class: "hp-dock" });
     this._mini = miniPlayer(this);
+    this._alarmOv = alarmOverlay(this);
     this._fab = h("button", { class: "hp-fab" });
     this._fab.addEventListener("click", () => this.toggleEdit());
     this.layer = h("div", { class: "hp-layer" });
-    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer);
+    this._rootEl = h("div", { class: "hp-root" }, this._bgBase, this._bgGlow, this._wfx, this._header, this._main, this._dock, this._mini, this._fab, this.layer, this._alarmOv);
     this._rootEl.append(h("div", { class: "hp-loading" }, icon("mdi:view-dashboard-variant"), t("loading")));
     this.shadowRoot.append(style, this._rootEl);
     // Safe-area insets, measured through the --hp-sa-* variables (A198), so the side status bar of an iPhone Duo is known.
@@ -332,6 +334,7 @@ class HausPanelElement extends HTMLElement {
   }
 
   _onHass() {
+    this._alarmOv?.update(this._hass);
     loadPlugLinks(this._hass, () => this._rerenderSoon());
     loadRegisters(this._hass, () => this._rerenderSoon());
     const sig = registrySignature(this._hass);

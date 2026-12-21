@@ -743,7 +743,7 @@ export function openSettings(ctx) {
         const setSide = (patch) => { S.update((x) => { x.side = { ...side, ...patch }; }); draw(); };
         const rows = [];
         for (const [k, ic, label] of [["weather", "mdi:weather-partly-cloudy", t("weather")], ["agenda", "mdi:calendar-blank-outline", t("upcoming")],
-          ["status", "mdi:home-outline", t("home_status")], ["scenes", "mdi:palette-outline", t("scenes")], ["onnow", "mdi:lightbulb-on-outline", t("on_now")],
+          ["alarm", "mdi:shield-home-outline", "Alarmanlage"], ["status", "mdi:home-outline", t("home_status")], ["scenes", "mdi:palette-outline", t("scenes")], ["onnow", "mdi:lightbulb-on-outline", t("on_now")],
           ["rooms", "mdi:format-list-bulleted", t("side_rooms")], ["camera", "mdi:cctv", t("cameras")]]) {
           rows.push(row(h("span", {}, icon(ic), " ", label), toggleSwitch(!!side[k], () => setSide({ [k]: !side[k] }))));
           // Scenes: two small buttons per row, or one large one with the whole name.
