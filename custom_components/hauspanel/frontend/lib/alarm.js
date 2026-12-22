@@ -19,7 +19,7 @@ const LABELS = {
 };
 
 /** Seconds of entry delay, by the mode the alarm was in (HA doesn't tell); the countdown is an estimate. */
-const DELAY = { armed_night: 30, armed_home: 30 };
+const DELAY = { armed_night: 30, armed_home: 30, armed_away: 120 };
 export const entryDelay = (prev) => DELAY[prev] ?? 60;
 
 /** The alarm panel this panel shows: the one in the security list, else the first one in HA. */

@@ -14,7 +14,8 @@ test("a code is asked for disarming whenever the alarm has one, for arming only 
 
 test("the countdown follows the mode the alarm was in", () => {
   assert.equal(entryDelay("armed_night"), 30);
-  assert.equal(entryDelay("armed_away"), 60);
+  assert.equal(entryDelay("armed_away"), 120);
+  assert.equal(entryDelay("armed_vacation"), 60);
   assert.equal(alarmLabel("triggered"), "ALARM");
   assert.equal(alarmLabel("armed_night"), "Nacht");
 });

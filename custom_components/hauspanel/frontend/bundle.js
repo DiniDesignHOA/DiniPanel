@@ -18326,7 +18326,7 @@ var LABELS = {
   triggered: "ALARM",
   disarming: "Wird entsch\xE4rft \u2026"
 };
-var DELAY = { armed_night: 30, armed_home: 30 };
+var DELAY = { armed_night: 30, armed_home: 30, armed_away: 120 };
 var entryDelay = (prev) => DELAY[prev] ?? 60;
 function alarmIdOf(ctx, hass = ctx.hass) {
   return statusItems(ctx, hass).alarm[0] || Object.keys(hass?.states || {}).find((id) => id.startsWith("alarm_control_panel.")) || null;
