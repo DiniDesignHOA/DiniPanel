@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.51.0 (DiniPanel)
+
+- **Alarm countdown**: the full-screen countdown counts 120 s in Away mode (30 s at night), matching the longer entry delay.
+
 ## 1.50.0 (DiniPanel)
 
 - **Vacuum parts are no doors**: binary sensors of a vacuum's device (brush cover, bin lid ...) no longer count as doors or windows in the security list, the warnings or the alarm card.
