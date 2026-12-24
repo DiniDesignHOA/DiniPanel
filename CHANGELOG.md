@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.52.0 (DiniPanel)
+
+- **ControlRoom page**: server (Proxmox VE integration), Home Assistant with updates, disk space and SSD wear where a sensor tells it, UniFi gear, Zigbee2MQTT and the state of the automatic backups.
+- **Zigbee network on the floor plan** (ControlRoom page): measured by Zigbee2MQTT on a tap. Shows which device hangs on which and where the link is weak, on the robot vacuum's map, a picture of your own or plain rooms. Devices can be dragged to their place in edit mode.
+- **Greeting on Home**: the day in whole sentences (windows, lights, appointments, waste, robot, weather). Names, whose calendar it is and what is said are set with the pencil in edit mode.
+- **Motion chip**: in how many rooms someone is right now; a tap lists them (taken over from HausPanel 1.42).
+- **Holiday mode and "forgotten on leaving"** (*Urlaub* chip): Home Assistant switches chosen lamps at random in the evening while nobody is home, and sends a push when everybody has left and a window is open or something is still on. Both work with the tablet off and need no automation.
+- **Own cards** on Light, Climate, Shades, Music, Media, Security, Cameras, Energy, Planner and ControlRoom, above or below the page's own content.
+- **Robot vacuum page can be edited**: every box can be moved, put in the other column or full width, hidden, renamed, given a height and other rows; boxes of your own can be added.
+- **Robot vacuum care**: hours left, a warning at 10 % and a reset button for every part, German names, and tanks, dust bag and detergent in one line.
+
 ## 1.51.0 (DiniPanel)
 
 - **Alarm countdown**: the full-screen countdown counts 120 s in Away mode (30 s at night), matching the longer entry delay.

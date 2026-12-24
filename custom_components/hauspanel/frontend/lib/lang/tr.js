@@ -1,5 +1,6 @@
 // Turkish texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Hareket", motion_quiet: "Sakin", motion_quiet_for: "{d} süredir sakin", motion_hint: "Şu anda kaç odada biri var.", one_room: "1 oda", n_rooms: "{n} oda",
   vacuum_tab: "Süpürge",
   cal_month: "Ay",
   cal_week: "Hafta",

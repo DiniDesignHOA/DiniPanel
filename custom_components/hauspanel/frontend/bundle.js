@@ -57,8 +57,8 @@ function devIndex(hass) {
   const out = /* @__PURE__ */ new Map();
   for (const e of Object.values(hass.entities || {})) {
     if (!e.device_id) continue;
-    const list = out.get(e.device_id);
-    if (list) list.push(e);
+    const list2 = out.get(e.device_id);
+    if (list2) list2.push(e);
     else out.set(e.device_id, [e]);
   }
   return out;
@@ -194,21 +194,21 @@ function bindTapHold(el, { tap, hold, canStart }) {
   });
   el.addEventListener("contextmenu", (e) => e.preventDefault());
 }
-function slider({ value, min = 0, max = 100, step = 1, vertical = false, cls = "", fill, onInput, onChange, label }) {
-  const track2 = h("div", { class: `hp-slider ${vertical ? "vertical" : ""} ${cls}`, role: "slider", "aria-label": label || "" });
-  const bar = h("div", { class: "hp-slider-fill" });
-  if (fill) bar.style.background = fill;
+function slider({ value, min = 0, max = 100, step = 1, vertical = false, cls = "", fill, onInput, onChange, label: label2 }) {
+  const track2 = h("div", { class: `hp-slider ${vertical ? "vertical" : ""} ${cls}`, role: "slider", "aria-label": label2 || "" });
+  const bar2 = h("div", { class: "hp-slider-fill" });
+  if (fill) bar2.style.background = fill;
   const knob = h("div", { class: "hp-slider-knob" });
-  track2.append(bar, knob);
+  track2.append(bar2, knob);
   let cur = value;
   const set = (v) => {
     cur = clamp(Math.round(v / step) * step, min, max);
     const pct = max === min ? 0 : (cur - min) / (max - min) * 100;
     if (vertical) {
-      bar.style.height = `${pct}%`;
+      bar2.style.height = `${pct}%`;
       knob.style.bottom = `calc(${pct}% - 2px)`;
     } else {
-      bar.style.width = `${pct}%`;
+      bar2.style.width = `${pct}%`;
       knob.style.left = `calc(${pct}% - 2px)`;
     }
     track2.setAttribute("aria-valuenow", cur);
@@ -2077,6 +2077,12 @@ var init_i18n = __esm({
       rp_doors_closed: "Doors closed",
       app_show_running: "While something runs",
       app_show_hint: "Always: the chip stays on Home and says when nothing runs. It only stands out while a machine runs or is done.",
+      motion: "Motion",
+      motion_quiet: "Quiet",
+      motion_quiet_for: "Quiet for {d}",
+      motion_hint: "In how many rooms someone is right now.",
+      one_room: "1 room",
+      n_rooms: "{n} rooms",
       home_blocks: "Order on Home",
       home_blocks_hint: "Put the parts of Home in your own order, or hide one with the eye.",
       hb_chips: "Status chips",
@@ -3175,6 +3181,12 @@ var init_i18n = __esm({
       rp_doors_closed: "T\xFCren zu",
       app_show_running: "Wenn etwas l\xE4uft",
       app_show_hint: "Immer: der Chip bleibt auf der Startseite und sagt auch, wenn nichts l\xE4uft. Hervorgehoben wird er nur, wenn eine Maschine l\xE4uft oder fertig ist.",
+      motion: "Bewegung",
+      motion_quiet: "Ruhig",
+      motion_quiet_for: "Ruhig seit {d}",
+      motion_hint: "In wie vielen R\xE4umen gerade jemand ist.",
+      one_room: "1 Raum",
+      n_rooms: "{n} R\xE4ume",
       home_blocks: "Reihenfolge auf der Startseite",
       home_blocks_hint: "Die Teile der Startseite in eigene Reihenfolge bringen oder mit dem Auge ausblenden.",
       hb_chips: "Status-Chips",
@@ -3582,9 +3594,9 @@ function linkTile(ctx, key, { container, variant = "tile" } = {}) {
   const row3 = variant === "row";
   const el = h("div", { class: `hp-tile hp-${variant} hp-devtile hp-linktile`, dataset: { key, domain: "link" }, tabindex: "0", role: "button" });
   const iconBox = h("div", { class: "hp-tile-icon" }, icon(l?.icon || "mdi:link-variant"));
-  const text = h("div", { class: "hp-tile-text" }, h("div", { class: "hp-tile-name" }, l?.name || t("link")), h("div", { class: "hp-tile-state" }, linkSub(l?.url)));
-  if (row3) el.append(iconBox, text);
-  else el.append(h("div", { class: "hp-tile-top" }, iconBox), text);
+  const text2 = h("div", { class: "hp-tile-text" }, h("div", { class: "hp-tile-name" }, l?.name || t("link")), h("div", { class: "hp-tile-state" }, linkSub(l?.url)));
+  if (row3) el.append(iconBox, text2);
+  else el.append(h("div", { class: "hp-tile-top" }, iconBox), text2);
   const minus = h("button", { class: "hp-edit-minus", "aria-label": t("hide"), title: t("hide") }, icon("mdi:minus"));
   minus.addEventListener("pointerdown", (e) => e.stopPropagation());
   minus.addEventListener("click", (e) => {
@@ -3830,14 +3842,14 @@ function roomTemperature(hass, area, ids, meters) {
   const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const own = area.name ? new RegExp([.../* @__PURE__ */ new Set([area.name, slug2(area.name)])].filter(Boolean).map(esc).join("|"), "gi") : null;
   const full = (id) => `${hass.states[id]?.attributes.friendly_name || ""} ${id}`;
-  const label = (id) => own ? full(id).replace(own, " ") : full(id);
+  const label2 = (id) => own ? full(id).replace(own, " ") : full(id);
   const plausible = (id) => {
     const v = sensorCelsius(hass, id);
     return v == null || v > -35 && v < 50;
   };
-  const ok = ids.filter((id) => !NOT_AIR.test(label(id)) && plausible(id) && (outdoor ? OUTSIDE.test(full(id)) : !OUTSIDE.test(label(id))));
-  const score = (id) => (PREFERRED.test(label(id)) ? 0 : 1) + (/\bac\b|klimaanlage/i.test(label(id)) ? 1 : 0);
-  const best = (list) => list.sort((a, b) => score(a) - score(b))[0] || null;
+  const ok = ids.filter((id) => !NOT_AIR.test(label2(id)) && plausible(id) && (outdoor ? OUTSIDE.test(full(id)) : !OUTSIDE.test(label2(id))));
+  const score = (id) => (PREFERRED.test(label2(id)) ? 0 : 1) + (/\bac\b|klimaanlage/i.test(label2(id)) ? 1 : 0);
+  const best = (list2) => list2.sort((a, b) => score(a) - score(b))[0] || null;
   const room = ok.filter((id) => !isDeviceTemp(hass, id, meters));
   if (room.length) return best(room);
   if ((area.tiles || []).some((id) => domainOf(id) === "climate")) return null;
@@ -4064,9 +4076,9 @@ function linkMusicAssistant(hass, model, areas) {
   const players = model.all.filter((id) => id.startsWith("media_player."));
   const ma = players.filter((id) => reg(id)?.platform === "music_assistant");
   const move = (id, from, to) => {
-    for (const list of ["tiles", "all"]) {
-      from[list] = from[list].filter((x) => x !== id);
-      if (!to[list].includes(id)) to[list].push(id);
+    for (const list2 of ["tiles", "all"]) {
+      from[list2] = from[list2].filter((x) => x !== id);
+      if (!to[list2].includes(id)) to[list2].push(id);
     }
     model.areaOf[id] = to.id;
   };
@@ -4218,7 +4230,7 @@ function load(ctx, done) {
   const from = /* @__PURE__ */ new Date();
   from.setHours(0, 0, 0, 0);
   const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7);
-  Promise.all(cals.map((cal) => ctx.hass.callApi("GET", `calendars/${cal.id}?start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(to.toISOString())}`).then((list) => (list || []).map((e) => ({ kind: cal.kind, summary: e.summary, start: e.start }))).catch(() => []))).then((lists) => {
+  Promise.all(cals.map((cal) => ctx.hass.callApi("GET", `calendars/${cal.id}?start=${encodeURIComponent(from.toISOString())}&end=${encodeURIComponent(to.toISOString())}`).then((list2) => (list2 || []).map((e) => ({ kind: cal.kind, summary: e.summary, start: e.start }))).catch(() => []))).then((lists) => {
     c.events = lists.flat();
     c.at = Date.now();
   }).finally(() => {
@@ -4228,8 +4240,8 @@ function load(ctx, done) {
 }
 function mealsCard(ctx, { container, minus } = {}) {
   const el = h("div", { class: "hp-card hp-sumcard hp-todocard hp-mealcard", dataset: { key: MEALS_KEY } });
-  const list = h("div", { class: "hp-meal-list" });
-  el.append(h("div", { class: "hp-label hp-todo-head" }, icon("mdi:silverware-fork-knife"), h("span", {}, t("meal_plan"))), list);
+  const list2 = h("div", { class: "hp-meal-list" });
+  el.append(h("div", { class: "hp-label hp-todo-head" }, icon("mdi:silverware-fork-knife"), h("span", {}, t("meal_plan"))), list2);
   if (minus) el.append(minus);
   let shown = false;
   const draw = () => {
@@ -4240,15 +4252,15 @@ function mealsCard(ctx, { container, minus } = {}) {
     }
     const events = ctx._meals?.events;
     if (!events) {
-      list.replaceChildren(h("div", { class: "hp-muted small" }, t("loading")));
+      list2.replaceChildren(h("div", { class: "hp-muted small" }, t("loading")));
       return;
     }
     const week = mealWeek(events);
     if (!week.some((d) => d.meals.length)) {
-      list.replaceChildren(h("div", { class: "hp-muted small" }, t("meal_none")));
+      list2.replaceChildren(h("div", { class: "hp-muted small" }, t("meal_none")));
       return;
     }
-    list.replaceChildren(...week.map((d) => h(
+    list2.replaceChildren(...week.map((d) => h(
       "div",
       { class: `hp-meal-day ${d.today ? "today" : ""} ${d.meals.length ? "" : "empty"}` },
       h("b", {}, d.today ? t("today") : formatDate(ctx.hass, d.date, { weekday: "short", day: "numeric" })),
@@ -4295,7 +4307,7 @@ function lightBody(body) {
 function lightSelector(sel) {
   const scope = ':where(.hp-root[data-theme="light"] .hp-layer)';
   const sheet = ':where(.hp-root[data-theme="light"] .hp-layer .hp-sheet:not(.keep-dark))';
-  return sel.split(",").map((part) => part.trim()).filter(Boolean).map((p) => {
+  return sel.split(",").map((part2) => part2.trim()).filter(Boolean).map((p) => {
     if (/^\.hp-sheet(?![\w-])/.test(p)) return `${scope} ${p.replace(/^\.hp-sheet/, ".hp-sheet:where(:not(.keep-dark))")}`;
     if (/^\.hp-(backdrop|toast)(?![\w-])/.test(p)) return `${scope} ${p}`;
     if (/^\.hp-layer(?![\w-])/.test(p)) return `:where(.hp-root[data-theme="light"]) ${p}`;
@@ -4304,10 +4316,10 @@ function lightSelector(sel) {
 }
 function lightSheetCss(css) {
   const out = [];
-  const walk = (text, wrap) => {
+  const walk = (text2, wrap) => {
     const re = /([^{}]+)\{([^{}]*)\}|(@(?:media|container|supports)[^{]+)\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g;
     let m;
-    while (m = re.exec(text)) {
+    while (m = re.exec(text2)) {
       if (m[3]) {
         walk(m[4], m[3].trim());
         continue;
@@ -4472,8 +4484,8 @@ function stateLabel(st) {
 }
 function positionChips(onPick) {
   const row3 = h("div", { class: "hp-modes hp-pos-chips" });
-  for (const [v, label] of [[0, t("shades_closed")], [25, "25 %"], [50, "50 %"], [75, "75 %"], [100, t("shades_open")]]) {
-    const b = h("button", { class: "hp-chip", dataset: { v: String(v) } }, label);
+  for (const [v, label2] of [[0, t("shades_closed")], [25, "25 %"], [50, "50 %"], [75, "75 %"], [100, t("shades_open")]]) {
+    const b = h("button", { class: "hp-chip", dataset: { v: String(v) } }, label2);
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       onPick(v);
@@ -4526,13 +4538,13 @@ function openShades(ctx, { title, ids }) {
     allBtns,
     positional().length ? allChips : null
   ));
-  const list = h("div", { class: "hp-shades-list" });
+  const list2 = h("div", { class: "hp-shades-list" });
   const rows = ids.map((id) => {
     const st = hass.states[id];
     const stateEl = h("small", {});
     const sl = supports2(st, SET_POSITION) ? slider({ value: posOf(st), cls: "shade", label: t("position"), onChange: (v) => call("set_cover_position", id, { position: v }) }) : null;
-    const btn2 = (ic, svc, label) => {
-      const b = h("button", { class: "hp-round ghost", "aria-label": label, title: label }, icon(ic));
+    const btn2 = (ic, svc, label2) => {
+      const b = h("button", { class: "hp-round ghost", "aria-label": label2, title: label2 }, icon(ic));
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         call(svc, id);
@@ -4554,17 +4566,17 @@ function openShades(ctx, { title, ids }) {
     );
     return { id, r, sl, stateEl };
   });
-  for (const x of rows) list.append(x.r);
+  for (const x of rows) list2.append(x.r);
   if (ids.length > 1) {
-    list.hidden = true;
+    list2.hidden = true;
     const more = h("button", { class: "hp-chip hp-shades-more" }, icon("mdi:chevron-down"), t("each_shade_show", { n: ids.length }));
     more.addEventListener("click", () => {
-      list.hidden = !list.hidden;
-      more.firstChild.icon = list.hidden ? "mdi:chevron-down" : "mdi:chevron-up";
-      more.lastChild.textContent = list.hidden ? t("each_shade_show", { n: ids.length }) : t("each_shade_hide");
+      list2.hidden = !list2.hidden;
+      more.firstChild.icon = list2.hidden ? "mdi:chevron-down" : "mdi:chevron-up";
+      more.lastChild.textContent = list2.hidden ? t("each_shade_show", { n: ids.length }) : t("each_shade_hide");
     });
-    sheet.body.append(h("div", { class: "hp-shades-more-row" }, more), list);
-  } else sheet.body.append(list);
+    sheet.body.append(h("div", { class: "hp-shades-more-row" }, more), list2);
+  } else sheet.body.append(list2);
   const update = (hs) => {
     const avg = avgOf(hs);
     const moving = ids.some((id) => ["opening", "closing"].includes(hs.states[id]?.state));
@@ -4591,13 +4603,13 @@ function createShadeGroupTile(ctx, { ids, areaName: areaName2, container, varian
   });
   const ic = icon("mdi:blinds-horizontal");
   const iconBox = h("div", { class: "hp-tile-icon" }, ic);
-  const count = h("span", { class: "hp-shadegroup-n" }, String(ids.length));
+  const count2 = h("span", { class: "hp-shadegroup-n" }, String(ids.length));
   const nameEl = h("div", { class: "hp-tile-name" }, t("shades"));
   const stateEl = h("div", { class: "hp-tile-state" });
-  const text = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
+  const text2 = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
   const fill = h("i", {});
-  if (row3) el.append(iconBox, text, h("div", { class: "hp-row-end" }, count));
-  else el.append(h("div", { class: "hp-tile-top" }, iconBox, count), text, h("div", { class: "hp-cover-bar" }, fill));
+  if (row3) el.append(iconBox, text2, h("div", { class: "hp-row-end" }, count2));
+  else el.append(h("div", { class: "hp-tile-top" }, iconBox, count2), text2, h("div", { class: "hp-cover-bar" }, fill));
   const minus = h("button", { class: "hp-edit-minus", "aria-label": t("hide"), title: t("hide") }, icon("mdi:minus"));
   minus.addEventListener("pointerdown", (e) => e.stopPropagation());
   minus.addEventListener("click", (e) => {
@@ -4930,8 +4942,8 @@ function buildControls(ctx, entityId, mode = "card") {
   root.addEventListener("pointerdown", (e) => e.stopPropagation());
   root.addEventListener("click", (e) => e.stopPropagation());
   if (mode === "sheet" && SHEET_POWER.has(d)) {
-    const label = h("span", {});
-    const pw = h("button", { class: "hp-power-big", role: "switch" }, icon("mdi:power"), label);
+    const label2 = h("span", {});
+    const pw = h("button", { class: "hp-power-big", role: "switch" }, icon("mdi:power"), label2);
     pw.addEventListener("click", () => {
       if (confirmFirst(ctx, entityId)) call(d, "toggle");
     });
@@ -4942,7 +4954,7 @@ function buildControls(ctx, entityId, mode = "card") {
       const on = st.state === "on";
       pw.classList.toggle("on", on);
       pw.setAttribute("aria-checked", String(on));
-      label.textContent = on ? t("turn_off") : t("turn_on");
+      label2.textContent = on ? t("turn_off") : t("turn_on");
       readings.replaceChildren(...siblings.map((id) => {
         const s2 = ctx.hass.states[id];
         if (!s2 || isNaN(Number(s2.state))) return "";
@@ -5007,8 +5019,8 @@ function buildControls(ctx, entityId, mode = "card") {
     }
     if (tune !== root && tune.childElementCount) root.append(tune);
   } else if (d === "lock" && mode === "sheet") {
-    const big = (ic, label, svc, cls) => {
-      const b = h("button", { class: `hp-gate-btn ${cls}` }, icon(ic), h("span", {}, label));
+    const big = (ic, label2, svc, cls) => {
+      const b = h("button", { class: `hp-gate-btn ${cls}` }, icon(ic), h("span", {}, label2));
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         call("lock", svc);
@@ -5029,8 +5041,8 @@ function buildControls(ctx, entityId, mode = "card") {
     });
     updaters[updaters.length - 1](st0);
   } else if (d === "cover" && mode === "sheet" && GATE_COVER.has(st0.attributes.device_class) && !supports(st0, COVER.SET_POSITION)) {
-    const big = (ic, label, svc, cls) => {
-      const b = h("button", { class: `hp-gate-btn ${cls}` }, icon(ic), h("span", {}, label));
+    const big = (ic, label2, svc, cls) => {
+      const b = h("button", { class: `hp-gate-btn ${cls}` }, icon(ic), h("span", {}, label2));
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         call("cover", svc);
@@ -5149,8 +5161,8 @@ function buildControls(ctx, entityId, mode = "card") {
   root.update(st0);
   return root;
 }
-function roundBtn(ic, label, onClick, cls = "") {
-  const b = h("button", { class: `hp-round ${cls}`, "aria-label": label, title: label }, icon(ic));
+function roundBtn(ic, label2, onClick, cls = "") {
+  const b = h("button", { class: `hp-round ${cls}`, "aria-label": label2, title: label2 }, icon(ic));
   b.addEventListener("pointerdown", (e) => e.stopPropagation());
   b.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -5183,7 +5195,7 @@ function climateRing(ctx, entityId, mode, updaters) {
     return c;
   };
   mk("track");
-  const val = mk("value");
+  const val2 = mk("value");
   const knob = document.createElementNS(ns, "circle");
   knob.setAttribute("r", "7");
   knob.setAttribute("class", "knob");
@@ -5196,7 +5208,7 @@ function climateRing(ctx, entityId, mode, updaters) {
   const hasTarget = (st) => supports(st, CLIMATE_TARGET) && st.attributes.temperature != null;
   const draw = (st) => {
     const f = clamp((target - min) / (max - min), 0, 1);
-    val.style.strokeDasharray = `${C * ARC * f} ${C}`;
+    val2.style.strokeDasharray = `${C * ARC * f} ${C}`;
     const ang = (135 + 270 * f) * Math.PI / 180;
     knob.setAttribute("cx", String(64 + R2 * Math.cos(ang)));
     knob.setAttribute("cy", String(64 + R2 * Math.sin(ang)));
@@ -5261,12 +5273,12 @@ function climateRing(ctx, entityId, mode, updaters) {
     modes.append(b);
   }
   wrap.append(modes);
-  const chipRow = (list, attr, service, icons) => {
-    if (mode !== "sheet" || !list?.length || list.length < 2) return null;
+  const chipRow = (list2, attr, service, icons) => {
+    if (mode !== "sheet" || !list2?.length || list2.length < 2) return null;
     const row3 = h("div", { class: "hp-modes hp-modes-extra" });
-    for (const v of list) {
-      const label = ctx.hass.formatEntityAttributeValue?.(st0, attr, v) || v;
-      const b = h("button", { class: "hp-chip", dataset: { value: v }, title: label }, icon(icons[v] || icons._ || "mdi:tune"), label);
+    for (const v of list2) {
+      const label2 = ctx.hass.formatEntityAttributeValue?.(st0, attr, v) || v;
+      const b = h("button", { class: "hp-chip", dataset: { value: v }, title: label2 }, icon(icons[v] || icons._ || "mdi:tune"), label2);
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         ctx.hass.callService("climate", service, { entity_id: entityId, [attr]: v });
@@ -5617,16 +5629,16 @@ function runningAppliances(hass, idx, hidden) {
   const out = [];
   for (const [area, devs] of applianceDevs(hass, void 0, hidden)) {
     for (const a of applianceList(hass, area, devs, idx)) {
-      const text = applianceText(hass, a);
-      if (!text) continue;
+      const text2 = applianceText(hass, a);
+      if (!text2) continue;
       const d = hass.devices?.[a.dev];
       const name = d?.name_by_user || d?.name || a.state;
       const twin = out.findIndex((o) => o.area === area && o.name.toLowerCase() === name.toLowerCase());
       if (twin >= 0) {
-        if (text.length > out[twin].text.length) out[twin] = { ...a, name, area, text };
+        if (text2.length > out[twin].text.length) out[twin] = { ...a, name, area, text: text2 };
         continue;
       }
-      out.push({ ...a, name, area, text });
+      out.push({ ...a, name, area, text: text2 });
     }
   }
   return out;
@@ -5635,15 +5647,15 @@ function applianceFor(hass, entityId, powerId) {
   const known = remembered2()[entityId];
   const area = areaOf(hass, entityId);
   if (!area) return null;
-  const list = appliancesIn(hass, area);
+  const list2 = appliancesIn(hass, area);
   if (known) {
-    const k = list.find((a) => a.dev === known);
+    const k = list2.find((a) => a.dev === known);
     if (k) return k;
   }
-  if (list.length === 1) return list[0];
+  if (list2.length === 1) return list2[0];
   const w = watts(hass, powerId);
   if (!w || w < 20) return null;
-  const scored = list.map((a) => ({ a, d: Math.abs((watts(hass, a.power) ?? -1e6) - w) })).sort((x, y) => x.d - y.d);
+  const scored = list2.map((a) => ({ a, d: Math.abs((watts(hass, a.power) ?? -1e6) - w) })).sort((x, y) => x.d - y.d);
   if (scored[0] && scored[0].d < 25 && (!scored[1] || scored[1].d > 100)) {
     remembered2()[entityId] = scored[0].a.dev;
     try {
@@ -5724,10 +5736,10 @@ function usageBlock(ctx, entityId) {
     const partial = hours.some((x) => x.start >= hourTop) ? 0 : recent.reduce((a, x) => a + x.v, 0);
     if (partial) hours.push({ start: hourTop, v: partial });
     const sumFrom = (d) => days.filter((x) => x.start >= d).reduce((a, x) => a + x.v, 0) + (hourTop >= d ? partial : 0);
-    const card2 = (label2, kwh2) => h(
+    const card2 = (label3, kwh2) => h(
       "div",
       { class: "hp-usage-card" },
-      h("small", {}, label2),
+      h("small", {}, label3),
       h("b", {}, `${formatNumber(hass, kwh2, kwh2 < 10 ? 2 : 1)} kWh`),
       price2 != null ? h("span", {}, money(ctx, kwh2 * price2)) : null
     );
@@ -5740,11 +5752,11 @@ function usageBlock(ctx, entityId) {
     }
     const max = Math.max(1e-4, ...vals);
     const svg2 = h("div", { class: "hp-usage-bars" }, vals.map((v) => h("i", { style: { height: `${Math.max(v / max * 100, 1)}%` } })));
-    const label = (d) => `${String(d.getHours()).padStart(2, "0")}:00`;
+    const label2 = (d) => `${String(d.getHours()).padStart(2, "0")}:00`;
     chart2.replaceChildren(
       h("div", { class: "hp-usage-chart-head" }, h("small", {}, t("last_24_hours")), h("small", {}, `max ${formatNumber(hass, max, 2)} kWh/h`)),
       svg2,
-      h("div", { class: "hp-usage-axis" }, h("small", {}, label(hourStart)), h("small", {}, t("now")))
+      h("div", { class: "hp-usage-axis" }, h("small", {}, label2(hourStart)), h("small", {}, t("now")))
     );
   })().catch(() => cards.replaceChildren(h("div", { class: "hp-muted small" }, t("no_data"))));
   return root;
@@ -5927,17 +5939,17 @@ function leftText(n) {
   const m = n % 60;
   return m ? t("timer_h_min", { h: hr, m }) : t("timer_h", { h: hr });
 }
-function withSince(ctx, entityId, text, st, since2) {
-  if (ctx.timers?.at(entityId)) return withTimer(ctx, entityId, text);
-  if (!st?.last_changed || ["unavailable", "unknown"].includes(st.state)) return text;
+function withSince(ctx, entityId, text2, st, since2) {
+  if (ctx.timers?.at(entityId)) return withTimer(ctx, entityId, text2);
+  if (!st?.last_changed || ["unavailable", "unknown"].includes(st.state)) return text2;
   const s = since2(st.last_changed);
-  return s ? `${text} \xB7 ${s}` : text;
+  return s ? `${text2} \xB7 ${s}` : text2;
 }
-function withTimer(ctx, entityId, text) {
+function withTimer(ctx, entityId, text2) {
   const at = ctx.timers?.at(entityId);
-  if (!at) return text;
+  if (!at) return text2;
   const key = domainOf(entityId) === "cover" ? "timer_close_in" : "timer_off_in";
-  return `${text} \xB7 ${t(key, { left: leftText(minutesLeft(at)) })}`;
+  return `${text2} \xB7 ${t(key, { left: leftText(minutesLeft(at)) })}`;
 }
 function groupTimerText(ctx, ids) {
   const ats = ids.map((id) => ctx.timers?.at(id)).filter(Boolean).map((at) => new Date(at).getTime());
@@ -5955,12 +5967,12 @@ function timerBlock(ctx, entityId) {
     el.hidden = !at && !on;
     el.classList.toggle("run", !!at);
     if (el.hidden) return el.replaceChildren();
-    const running = window2 ? "timer_close_running" : "timer_running";
-    const label = h(
+    const running2 = window2 ? "timer_close_running" : "timer_running";
+    const label2 = h(
       "div",
       { class: "hp-timer-label" },
       icon("mdi:timer-outline"),
-      h("span", {}, at ? t(running, { time: formatTime(hass, new Date(at)), left: leftText(minutesLeft(at)) }) : t(window2 ? "timer_close_label" : "timer_label"))
+      h("span", {}, at ? t(running2, { time: formatTime(hass, new Date(at)), left: leftText(minutesLeft(at)) }) : t(window2 ? "timer_close_label" : "timer_label"))
     );
     const btns = h("div", { class: "hp-timer-btns" });
     let row3 = null;
@@ -6000,7 +6012,7 @@ function timerBlock(ctx, entityId) {
         row3 = h("div", { class: "hp-timer-custom" }, less, h("b", { class: "hp-timer-value", "aria-live": "polite" }, leftText(custom)), more, go);
       }
     }
-    el.replaceChildren(label, btns, ...row3 ? [row3] : []);
+    el.replaceChildren(label2, btns, ...row3 ? [row3] : []);
     return el;
   };
   el.update = (hass) => draw(hass);
@@ -6134,16 +6146,16 @@ function slotsOf(hass, dev, slots) {
 function ring(cls = "hp-app-ring") {
   const svg2 = svgEl("svg", { viewBox: "0 0 120 120", class: cls });
   svg2.append(svgEl("circle", { cx: 60, cy: 60, r: 55, pathLength: 100, class: "track" }));
-  const bar = svgEl("circle", { cx: 60, cy: 60, r: 55, pathLength: 100, class: "bar" });
-  svg2.append(bar);
+  const bar2 = svgEl("circle", { cx: 60, cy: 60, r: 55, pathLength: 100, class: "bar" });
+  svg2.append(bar2);
   return { svg: svg2, set(p) {
     svg2.classList.toggle("spin", p == null);
-    bar.style.strokeDasharray = `${p == null ? 18 : Math.max(0.5, Math.min(100, p))} 100`;
+    bar2.style.strokeDasharray = `${p == null ? 18 : Math.max(0.5, Math.min(100, p))} 100`;
   } };
 }
-function stat(ic, label) {
+function stat(ic, label2) {
   const v = h("b");
-  const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label)));
+  const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label2)));
   el.v = v;
   el.set = (txt) => {
     v.textContent = txt ?? "\u2013";
@@ -6153,20 +6165,20 @@ function stat(ic, label) {
 function hint(ic, txt, bad = false, cls = "") {
   return h("div", { class: `hp-app-hint ${bad ? "bad" : ""} ${cls}` }, icon(ic), h("span", {}, txt));
 }
-function level(label, ic) {
+function level(label2, ic) {
   const fill = h("i");
-  const val = h("b");
-  const el = h("div", { class: "hp-pk-level" }, h("div", { class: "hp-pk-level-head" }, h("span", {}, icon(ic), label), val), h("div", { class: "hp-pk-level-bar" }, fill));
-  el.set = (pct, text, tone = "") => {
+  const val2 = h("b");
+  const el = h("div", { class: "hp-pk-level" }, h("div", { class: "hp-pk-level-head" }, h("span", {}, icon(ic), label2), val2), h("div", { class: "hp-pk-level-bar" }, fill));
+  el.set = (pct, text2, tone = "") => {
     fill.style.width = `${Math.max(0, Math.min(100, pct ?? 0))}%`;
-    val.textContent = text;
+    val2.textContent = text2;
     el.dataset.tone = tone;
   };
   return el;
 }
 function twoTap(btn2, run, armedText = t("pk_tap_again"), needed = () => true) {
   let timer = null;
-  const label = () => btn2.querySelector("span") || btn2;
+  const label2 = () => btn2.querySelector("span") || btn2;
   btn2.addEventListener("click", (e) => {
     e.stopPropagation();
     if (!btn2.classList.contains("armed")) {
@@ -6174,28 +6186,28 @@ function twoTap(btn2, run, armedText = t("pk_tap_again"), needed = () => true) {
         run();
         return;
       }
-      btn2.dataset.text = label().textContent;
+      btn2.dataset.text = label2().textContent;
       btn2.classList.add("armed");
-      label().textContent = armedText;
+      label2().textContent = armedText;
       clearTimeout(timer);
       timer = setTimeout(() => {
         btn2.classList.remove("armed");
-        label().textContent = btn2.dataset.text;
+        label2().textContent = btn2.dataset.text;
       }, 4e3);
       return;
     }
     clearTimeout(timer);
     btn2.classList.remove("armed");
-    label().textContent = btn2.dataset.text;
+    label2().textContent = btn2.dataset.text;
     run();
   });
   return btn2;
 }
-function historyChart(ctx, { label, hours = 24, series: series2, unit = "", digits = 1, minSpan = 1 }) {
+function historyChart(ctx, { label: label2, hours = 24, series: series2, unit = "", digits = 1, minSpan = 1 }) {
   const box = h("div", { class: "hp-app-chart hp-pk-chart" });
   const range = h("small", { class: "max" });
   const plot = h("div", { class: "hp-app-plot" });
-  box.append(h("div", { class: "hp-app-chart-head" }, h("small", {}, label), range), plot);
+  box.append(h("div", { class: "hp-app-chart-head" }, h("small", {}, label2), range), plot);
   let flight = null;
   let kept = null;
   box.load = async (hass) => {
@@ -6278,13 +6290,13 @@ var init_popkit = __esm({
     live2 = (hass, id) => !!id && !!hass.states[id] && !["unavailable", "unknown"].includes(hass.states[id].state);
     clock = (hass, d) => formatTime(hass, d);
     fmt = (hass, v, digits = 0) => v == null ? "\u2013" : Number(v).toLocaleString(hass.locale?.language || "de", { maximumFractionDigits: digits, minimumFractionDigits: digits });
-    btn = (ic, text, cls = "ghost") => h("button", { class: `hp-btn ${cls}` }, icon(ic), h("span", {}, text));
+    btn = (ic, text2, cls = "ghost") => h("button", { class: `hp-btn ${cls}` }, icon(ic), h("span", {}, text2));
   }
 });
 
 // custom_components/hauspanel/frontend/lib/appliance.js
-function applianceKind(text) {
-  return /dry|trock/i.test(text) ? "dryer" : /dish|spül|spul|geschirr/i.test(text) ? "dish" : "washer";
+function applianceKind(text2) {
+  return /dry|trock/i.test(text2) ? "dryer" : /dish|spül|spul|geschirr/i.test(text2) ? "dish" : "washer";
 }
 function sensorsOf(hass, dev) {
   const d = hass.devices?.[dev];
@@ -6331,8 +6343,8 @@ function stateLabel2(r) {
   if (r.phase === "later") return t("starts_later");
   return r.raw === "ready" || r.raw === "idle" ? t("app_ready") : t("off");
 }
-function applianceChip(list, always = false) {
-  const all = Array.isArray(list) ? list : [];
+function applianceChip(list2, always = false) {
+  const all = Array.isArray(list2) ? list2 : [];
   const done = all.filter((a) => a.phase === "done");
   const run = all.filter((a) => a.phase === "run" || a.phase === "pause");
   if (done.length === 1) return { text: t("app_chip_done", { name: done[0].name }), show: true, alert: true };
@@ -6423,10 +6435,10 @@ function ring2() {
     return c;
   };
   mk("track");
-  const bar = mk("bar");
+  const bar2 = mk("bar");
   return { svg: svg2, set(p) {
     svg2.classList.toggle("spin", p == null);
-    bar.style.strokeDasharray = `${p == null ? 18 : Math.max(0.5, p)} 100`;
+    bar2.style.strokeDasharray = `${p == null ? 18 : Math.max(0.5, p)} 100`;
   } };
 }
 function powerChart(ctx, s) {
@@ -6455,10 +6467,10 @@ function powerChart(ctx, s) {
     const area = document.createElementNS(SVGNS2, "path");
     area.setAttribute("d", `${d} V72 H0 Z`);
     area.setAttribute("class", "area");
-    const line = document.createElementNS(SVGNS2, "path");
-    line.setAttribute("d", d);
-    line.setAttribute("class", "line");
-    svg2.append(area, line);
+    const line2 = document.createElementNS(SVGNS2, "path");
+    line2.setAttribute("d", d);
+    line2.setAttribute("class", "line");
+    svg2.append(area, line2);
     plot.replaceChildren(svg2);
     head.querySelector(".max").textContent = `max ${formatWatts(ctx.hass, max)}`;
   };
@@ -6490,8 +6502,8 @@ async function lastRuns(ctx, dev) {
   for (const entry of d?.config_entries || []) {
     try {
       const r = await ctx.hass.connection.sendMessagePromise({ type: "ha_washdata/get_device_cycles", entry_id: entry, limit: 6, offset: 0, imported_offset: 0 });
-      const list = (r.cycles || []).filter((c) => c.status === "completed" || c.status === "interrupted").slice(0, 4);
-      if (list.length) return list;
+      const list2 = (r.cycles || []).filter((c) => c.status === "completed" || c.status === "interrupted").slice(0, 4);
+      if (list2.length) return list2;
     } catch {
     }
   }
@@ -6514,9 +6526,9 @@ function openAppliance(ctx, dev, { plug } = {}) {
   const prog = h("div", { class: "hp-app-prog" });
   const eta = h("div", { class: "hp-app-eta" });
   const hero2 = h("div", { class: `hp-app-hero ${kind}` }, dial, h("div", { class: "hp-app-info" }, status, prog, eta));
-  const stat2 = (ic, label) => {
+  const stat2 = (ic, label2) => {
     const v = h("b");
-    const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label)));
+    const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label2)));
     el.v = v;
     return el;
   };
@@ -6643,15 +6655,15 @@ function openAppliance(ctx, dev, { plug } = {}) {
     sCount.v.textContent = r.count != null ? String(Math.round(r.count)) : "\u2013";
     sCount.hidden = !s.count;
     stats.hidden = ![sPow, sTime, sCount].some((x) => !x.hidden);
-    const list = [];
+    const list2 = [];
     const due = hs.states[s.state]?.attributes.maintenance_due;
-    for (const m of Array.isArray(due) ? due : []) list.push(["mdi:wrench-outline", MAINT[m] ? t(MAINT[m]) : pretty(m)]);
+    for (const m of Array.isArray(due) ? due : []) list2.push(["mdi:wrench-outline", MAINT[m] ? t(MAINT[m]) : pretty(m)]);
     const low = (id) => id && !["off", "unavailable", "unknown", "false"].includes(String(hs.states[id]?.state).toLowerCase());
-    if (low(s.salt)) list.push(["mdi:shaker-outline", t("app_salt")]);
-    if (low(s.rinse)) list.push(["mdi:water-outline", t("app_rinse")]);
-    if (doorOpen(hs, s.door)) list.push(["mdi:door-open", t("app_door_open")]);
-    hints.replaceChildren(...list.map(([ic, txt]) => h("div", { class: "hp-app-hint" }, icon(ic), h("span", {}, txt))));
-    hints.hidden = !list.length;
+    if (low(s.salt)) list2.push(["mdi:shaker-outline", t("app_salt")]);
+    if (low(s.rinse)) list2.push(["mdi:water-outline", t("app_rinse")]);
+    if (doorOpen(hs, s.door)) list2.push(["mdi:door-open", t("app_door_open")]);
+    hints.replaceChildren(...list2.map(([ic, txt]) => h("div", { class: "hp-app-hint" }, icon(ic), h("span", {}, txt))));
+    hints.hidden = !list2.length;
     if (unloadBtn) unloadBtn.hidden = ["unavailable", "unknown"].includes(hs.states[s.unload]?.state) || r.active;
     if (wasActive !== r.active) {
       wasActive = r.active;
@@ -6660,11 +6672,11 @@ function openAppliance(ctx, dev, { plug } = {}) {
   };
   update(hass);
   sheet.updaters.push(update);
-  lastRuns(ctx, dev).then((list) => {
-    if (!list.length) return;
+  lastRuns(ctx, dev).then((list2) => {
+    if (!list2.length) return;
     runs.append(
       h("div", { class: "hp-label" }, t("app_last_runs")),
-      ...list.map((c) => {
+      ...list2.map((c) => {
         const st = new Date(c.start_time);
         const when2 = formatDate(hass, st, { weekday: "short" }) + " " + clock2(hass, st);
         return h(
@@ -6679,11 +6691,11 @@ function openAppliance(ctx, dev, { plug } = {}) {
   });
 }
 function openAppliances(ctx) {
-  const list = () => houseAppliances(ctx.hass, void 0, applianceHide(ctx));
-  const sheet = openSheet(ctx, { title: t("appliances"), subtitle: t("n_devices", { n: list().length }), cls: "spill-list" });
+  const list2 = () => houseAppliances(ctx.hass, void 0, applianceHide(ctx));
+  const sheet = openSheet(ctx, { title: t("appliances"), subtitle: t("n_devices", { n: list2().length }), cls: "spill-list" });
   const box = h("div", { class: "hp-sec-rows" });
   const draw = (hs) => {
-    const machines = list();
+    const machines = list2();
     const rank = (r) => r.phase === "done" ? 0 : r.active ? 1 : 2;
     const rows = machines.map((a) => ({ a, r: readAppliance(hs, sensorsOf(hs, a.dev)) })).sort((x, y) => rank(x.r) - rank(y.r) || x.a.name.localeCompare(y.a.name));
     box.replaceChildren(...rows.map(({ a, r }) => {
@@ -6861,9 +6873,9 @@ function runningPowerDevices(hass, conf, again) {
   return out;
 }
 function thresholdRow(ctx, id, onChange) {
-  const val = h("b", {});
+  const val2 = h("b", {});
   const show = () => {
-    val.textContent = formatWatts(ctx.hass, powerThreshold(ctx.settings.s.powerDevices?.[id]));
+    val2.textContent = formatWatts(ctx.hass, powerThreshold(ctx.settings.s.powerDevices?.[id]));
   };
   const change2 = (up2) => {
     const cur = powerThreshold(ctx.settings.s.powerDevices?.[id]);
@@ -6877,7 +6889,7 @@ function thresholdRow(ctx, id, onChange) {
   minus.addEventListener("click", () => change2(false));
   plus.addEventListener("click", () => change2(true));
   show();
-  return h("div", { class: "hp-power-from" }, icon("mdi:flash-outline"), h("span", {}, t("power_on_from")), minus, val, plus);
+  return h("div", { class: "hp-power-from" }, icon("mdi:flash-outline"), h("span", {}, t("power_on_from")), minus, val2, plus);
 }
 function roomPowerIds(hass, roomPower, areaId) {
   const v = roomPower?.[areaId];
@@ -7564,10 +7576,10 @@ function openSheet(ctx, { title, subtitle, cls = "", content, onClose, actions, 
   requestAnimationFrame(() => backdrop.classList.add("open"));
   return api;
 }
-function confirmDialog(ctx, { title, text, ok, danger, onOk }) {
+function confirmDialog(ctx, { title, text: text2, ok, danger, onOk }) {
   const sheet = openSheet(ctx, { title, cls: "small" });
   sheet.body.append(
-    h("p", { class: "hp-confirm-text" }, text),
+    h("p", { class: "hp-confirm-text" }, text2),
     h(
       "div",
       { class: "hp-sheet-actions" },
@@ -7692,7 +7704,7 @@ function powerDeviceDialog(ctx, entityId) {
 function addDialog(ctx, { container, autoItems, onPick, domains, title, entitiesOnly = false }) {
   const hass = ctx.hass;
   const search = h("input", { class: "hp-input", type: "search", placeholder: t("search") });
-  const list = h("div", { class: "hp-add-list" });
+  const list2 = h("div", { class: "hp-add-list" });
   const SPECIAL = /^(app|prn|car|pol|bel|hpu|net|bby|wbx|lnk|todo):/;
   const current = new Set(ctx.settings.arrange(container, autoItems, (k) => !!hass.states[k] || k.startsWith("sep:") || SPECIAL.test(k)).items);
   const withLinks = !domains && !entitiesOnly;
@@ -7739,7 +7751,7 @@ function addDialog(ctx, { container, autoItems, onPick, domains, title, entities
     return row3;
   };
   const render = () => {
-    list.replaceChildren();
+    list2.replaceChildren();
     const q = search.value.trim().toLowerCase();
     if (q) {
       let shown = 0;
@@ -7749,12 +7761,12 @@ function addDialog(ctx, { container, autoItems, onPick, domains, title, entities
         const hits = items.filter((x) => x.key.includes(q));
         total += hits.length;
         if (!hits.length || shown >= LIMIT) continue;
-        list.append(h("div", { class: "hp-add-group" }, g.name || t("no_room")));
-        for (const x of hits.slice(0, LIMIT - shown)) list.append(rowFor(x.id, x.special));
+        list2.append(h("div", { class: "hp-add-group" }, g.name || t("no_room")));
+        for (const x of hits.slice(0, LIMIT - shown)) list2.append(rowFor(x.id, x.special));
         shown += Math.min(hits.length, LIMIT - shown);
       }
-      if (!total) list.append(h("div", { class: "hp-empty" }, t("nothing_found")));
-      else if (total > shown) list.append(h("div", { class: "hp-muted small center" }, t("more_results", { n: total - shown })));
+      if (!total) list2.append(h("div", { class: "hp-empty" }, t("nothing_found")));
+      else if (total > shown) list2.append(h("div", { class: "hp-muted small center" }, t("more_results", { n: total - shown })));
       return;
     }
     for (const { g, items } of groups) {
@@ -7772,10 +7784,10 @@ function addDialog(ctx, { container, autoItems, onPick, domains, title, entities
         else open.add(g.id);
         render();
       });
-      list.append(head);
+      list2.append(head);
       if (isOpen2) {
-        for (const x of items.slice(0, LIMIT * 2)) list.append(rowFor(x.id, x.special));
-        if (items.length > LIMIT * 2) list.append(h("div", { class: "hp-muted small center" }, t("more_results", { n: items.length - LIMIT * 2 })));
+        for (const x of items.slice(0, LIMIT * 2)) list2.append(rowFor(x.id, x.special));
+        if (items.length > LIMIT * 2) list2.append(h("div", { class: "hp-muted small center" }, t("more_results", { n: items.length - LIMIT * 2 })));
       }
     }
   };
@@ -7797,7 +7809,7 @@ function addDialog(ctx, { container, autoItems, onPick, domains, title, entities
       ctx.toast?.(t("link_added"));
     });
   }
-  sheet.body.append(search, ...newLink ? [newLink] : [], list);
+  sheet.body.append(search, ...newLink ? [newLink] : [], list2);
   setTimeout(() => search.focus(), 80);
   return sheet;
 }
@@ -7817,10 +7829,10 @@ function plugPickDialog(ctx, dev, current, done) {
   });
   return sheet;
 }
-function hiddenDialog(ctx, container, hidden, label, after) {
+function hiddenDialog(ctx, container, hidden, label2, after) {
   const hass = ctx.hass;
-  const sheet = openSheet(ctx, { title: t("hidden_items"), subtitle: label, cls: "small" });
-  const list = h("div", { class: "hp-add-list" });
+  const sheet = openSheet(ctx, { title: t("hidden_items"), subtitle: label2, cls: "small" });
+  const list2 = h("div", { class: "hp-add-list" });
   const CARDS = {
     "card:today": ["card_today", "mdi:calendar-today"],
     "card:security": ["security", "mdi:shield-outline"],
@@ -7828,7 +7840,7 @@ function hiddenDialog(ctx, container, hidden, label, after) {
     "card:media": ["tab_media", "mdi:music"]
   };
   const draw = (keys) => {
-    list.replaceChildren();
+    list2.replaceChildren();
     const hz = hazardInfo(hass, Object.keys(hass.states).filter((e) => domainOf(e) === "binary_sensor" && HAZARD.includes(hass.states[e].attributes.device_class)));
     for (const id of keys) {
       const st = hass.states[id];
@@ -7842,15 +7854,15 @@ function hiddenDialog(ctx, container, hidden, label, after) {
         if (!keys.length) sheet.close();
         else draw(keys);
       });
-      list.append(row3);
+      list2.append(row3);
     }
   };
   draw(hidden);
-  sheet.body.append(h("p", { class: "hp-muted" }, t("hidden_hint")), list);
+  sheet.body.append(h("p", { class: "hp-muted" }, t("hidden_hint")), list2);
 }
-function toast(ctx, text, { action, onAction, ms } = {}) {
+function toast(ctx, text2, { action, onAction, ms } = {}) {
   if (!ctx.layer) return;
-  const el = h("div", { class: `hp-toast${action ? " act" : ""}` }, h("span", {}, text));
+  const el = h("div", { class: `hp-toast${action ? " act" : ""}` }, h("span", {}, text2));
   const close = once(() => {
     el.classList.remove("show");
     el.classList.add("closing");
@@ -8095,15 +8107,15 @@ function openCar(ctx, dev) {
     const skm = num(hs, s.inspKm);
     sService.set(days != null ? t("car_in_days", { n: fmt(hs, days) }) : skm != null ? `${fmt(hs, skm)} km` : "\u2013");
     sService.querySelector("small").textContent = days != null && skm != null ? `${t("car_service")} \xB7 ${fmt(hs, skm)} km` : t("car_service");
-    const tk = num(hs, s.tripKm);
+    const tk2 = num(hs, s.tripKm);
     const dToday = num(hs, s.distToday);
     const dMonth = num(hs, s.distMonth);
-    trip.replaceChildren(...tk != null ? [
+    trip.replaceChildren(...tk2 != null ? [
       h("div", { class: "hp-label" }, t("car_last_trip")),
       h(
         "div",
         { class: "row" },
-        h("span", {}, icon("mdi:map-marker-distance"), `${fmt(hs, tk)} km`),
+        h("span", {}, icon("mdi:map-marker-distance"), `${fmt(hs, tk2)} km`),
         h("span", {}, icon("mdi:timer-outline"), `${fmt(hs, num(hs, s.tripMin))} min`),
         ...num(hs, s.tripFuel) != null ? [h("span", {}, icon("mdi:gas-station-outline"), `${fmt(hs, num(hs, s.tripFuel), 1)} l/100`)] : []
       )
@@ -8116,13 +8128,13 @@ function openCar(ctx, dev) {
         ...dMonth != null ? [h("span", {}, icon("mdi:calendar-month-outline"), `${t("car_this_month")} ${fmt(hs, dMonth)} km`)] : []
       )
     ] : []);
-    const list = [];
-    if (opens.length) list.push(hint("mdi:car-door", t("car_open_hint", { what: opens.join(", ") }), true));
-    if (hasLock && !locked) list.push(hint("mdi:lock-open-variant-outline", t("car_unlocked_hint")));
-    if (days != null && days < 30) list.push(hint("mdi:wrench-outline", t("car_service_soon", { n: fmt(hs, days) })));
+    const list2 = [];
+    if (opens.length) list2.push(hint("mdi:car-door", t("car_open_hint", { what: opens.join(", ") }), true));
+    if (hasLock && !locked) list2.push(hint("mdi:lock-open-variant-outline", t("car_unlocked_hint")));
+    if (days != null && days < 30) list2.push(hint("mdi:wrench-outline", t("car_service_soon", { n: fmt(hs, days) })));
     const upd = hs.states[s.updated]?.state;
-    if (upd && live2(hs, s.updated)) list.push(h("div", { class: "hp-car-updated" }, icon("mdi:update"), t("car_updated", { when: ago(hs, upd) }), num(hs, s.outside) != null ? ` \xB7 ${fmt(hs, num(hs, s.outside), 0)}\xB0 ${t("car_outside")}` : ""));
-    hints.replaceChildren(...list);
+    if (upd && live2(hs, s.updated)) list2.push(h("div", { class: "hp-car-updated" }, icon("mdi:update"), t("car_updated", { when: ago(hs, upd) }), num(hs, s.outside) != null ? ` \xB7 ${fmt(hs, num(hs, s.outside), 0)}\xB0 ${t("car_outside")}` : ""));
+    hints.replaceChildren(...list2);
     if (clim) {
       const on = hs.states[s.climate]?.state && hs.states[s.climate].state !== "off";
       clim.classList.toggle("lit", !!on);
@@ -8449,16 +8461,16 @@ function readingText(hass, r) {
   return fmtState(hass, st) || [st.state, r.unit].filter(Boolean).join(" ");
 }
 function readingLabel(readings, r) {
-  const label = t(KINDS[r.kind]);
+  const label2 = t(KINDS[r.kind]);
   const several = readings.filter((x) => x.kind === r.kind).length > 1;
-  return several && r.name && r.name !== label ? `${label} \xB7 ${r.name}` : label;
+  return several && r.name && r.name !== label2 ? `${label2} \xB7 ${r.name}` : label2;
 }
 function openMeters(ctx, readings) {
   const sheet = openSheet(ctx, { title: t("meter_readings"), subtitle: "", cls: "appliance meters" });
   const rows = readings.map((r) => {
-    const val = h("b", {}, "\u2013");
+    const val2 = h("b", {}, "\u2013");
     const when2 = h("span", {}, "");
-    return { r, val, when: when2, el: h("div", { class: "hp-water-row" }, h("span", {}, readingLabel(readings, r)), val, when2) };
+    return { r, val: val2, when: when2, el: h("div", { class: "hp-water-row" }, h("span", {}, readingLabel(readings, r)), val2, when2) };
   });
   sheet.body.append(h("div", { class: "hp-water-rows" }, ...rows.map((x) => x.el)));
   const upd = (hs) => {
@@ -8586,10 +8598,10 @@ function openSolar(ctx) {
   svg2.append(defs, svgEl("path", { d: "M10 140 Q170 -10 330 140", class: "arc" }));
   const yest = svgEl("path", { class: "yest" });
   const area = svgEl("path", { class: "area", fill: "url(#hpSolFill)" });
-  const line = svgEl("path", { class: "line" });
+  const line2 = svgEl("path", { class: "line" });
   const sunDot = svgEl("circle", { r: 9, class: "sun" });
   const peak = svgEl("circle", { r: 4, class: "peak" });
-  svg2.append(yest, area, line, peak, sunDot);
+  svg2.append(yest, area, line2, peak, sunDot);
   const axis = h("div", { class: "hp-sol-axis" });
   const stage = h("div", { class: "hp-sol-stage" }, svg2, h("div", { class: "hp-sol-now" }, big, sub), axis);
   const sDay = stat("mdi:white-balance-sunny", t("sol_today"));
@@ -8601,9 +8613,9 @@ function openSolar(ctx) {
   const stats = h("div", { class: "hp-app-stats hp-pr-stats" }, sDay, sSave, sPeak, sYest, sMonth, sYear);
   const sheet = openSheet(ctx, { title: srcs.length === 1 ? srcs[0].name || t("solar") : t("solar"), subtitle: "", cls: "appliance solar" });
   const invRows = srcs.length > 1 ? srcs.map((s) => {
-    const val = h("b", {}, "\u2013");
-    const share = h("span", {}, "");
-    return { s, val, share, el: h("div", { class: "hp-water-row" }, h("span", {}, nameOf2(s)), val, share) };
+    const val2 = h("b", {}, "\u2013");
+    const share2 = h("span", {}, "");
+    return { s, val: val2, share: share2, el: h("div", { class: "hp-water-row" }, h("span", {}, nameOf2(s)), val2, share2) };
   }) : [];
   sheet.body.append(stage, stats, ...invRows.length ? [h("div", { class: "hp-water-rows" }, ...invRows.map((x) => x.el))] : []);
   let today2 = [];
@@ -8619,7 +8631,7 @@ function openSolar(ctx) {
     const Y = (v) => 140 - v / max * 110;
     const path = (pts, base) => pts.length > 1 ? pts.map((p, i) => `${i ? "L" : "M"}${X(p.t, base).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(" ") : "";
     const dt = path(today2, day0.getTime());
-    line.setAttribute("d", dt);
+    line2.setAttribute("d", dt);
     area.setAttribute("d", dt ? `${dt} L${X(today2[today2.length - 1].t, day0.getTime()).toFixed(1)} 140 L${X(today2[0].t, day0.getTime()).toFixed(1)} 140 Z` : "");
     yest.setAttribute("d", path(yesterday, day0.getTime() - 864e5));
     const best = today2.reduce((a, p) => p.v > (a?.v ?? -1) ? p : a, null);
@@ -8753,13 +8765,13 @@ function flowGraphic(ctx, rate) {
   if (hasSun) mkLine("solar", "solar", "home");
   mkLine("grid", "grid", "home");
   if (battRates.length) mkLine("battery", "battery", "home");
-  const node = (k, ic, label) => {
+  const node = (k, ic, label2) => {
     const [x, y] = NODES[k];
     const g = svgEl("g", { class: `node ${k}`, transform: `translate(${x} ${y})` });
     g.append(svgEl("circle", { r: k === "home" ? 32 : 26 }));
     const txt = svgEl("text", { y: k === "home" ? 50 : 42, class: "val" });
     const lab = svgEl("text", { y: k === "home" ? -40 : -33, class: "lab" });
-    lab.textContent = label;
+    lab.textContent = label2;
     g.append(txt, lab);
     svg2.append(g);
     const ic2 = h("div", { class: `hp-ef-ic ${k}` }, icon(ic));
@@ -8820,7 +8832,7 @@ function openEnergyFlow(ctx, rate) {
     name: d.name || deviceName(hass, d.stat_consumption),
     power: d.stat_rate || meterSensors2(hass, d.stat_consumption).power
   })).filter((d) => d.power);
-  const list = h("div", { class: "hp-ef-list" });
+  const list2 = h("div", { class: "hp-ef-list" });
   const links3 = [
     hasSun ? ["mdi:solar-power-variant", t("solar"), () => openSolar(ctx)] : null,
     ...wallboxes(hass).map((k) => ["mdi:ev-station", wallboxLabel(hass, k), () => openWallbox(ctx, k)]),
@@ -8829,16 +8841,16 @@ function openEnergyFlow(ctx, rate) {
       ctx.goTab("energy");
     }]
   ].filter(Boolean);
-  const footBtns = links3.map(([ic, label, go]) => h("button", { class: "hp-btn ghost", onclick: go }, icon(ic), h("span", {}, label)));
-  const headBtns = links3.map(([ic, label, go]) => h("button", { class: "hp-round ghost rail-only", "aria-label": label, title: label, onclick: go }, icon(ic)));
+  const footBtns = links3.map(([ic, label2, go]) => h("button", { class: "hp-btn ghost", onclick: go }, icon(ic), h("span", {}, label2)));
+  const headBtns = links3.map(([ic, label2, go]) => h("button", { class: "hp-round ghost rail-only", "aria-label": label2, title: label2, onclick: go }, icon(ic)));
   const sheet = openSheet(ctx, { title: t("energy"), cls: "appliance energyflow", actions: headBtns });
   nSolar?.ic.addEventListener("click", () => openSolar(ctx));
-  sheet.body.append(stage, stats, h("div", { class: "hp-label hp-ef-label" }, t("using_now")), list, h("div", { class: "hp-sheet-actions hp-app-foot" }, footBtns));
+  sheet.body.append(stage, stats, h("div", { class: "hp-label hp-ef-label" }, t("using_now")), list2, h("div", { class: "hp-sheet-actions hp-app-foot" }, footBtns));
   const update = (hs) => {
     flow.update(hs);
     const now = devices.map((d) => ({ ...d, w: watts(hs, d.power) })).filter((d) => d.w > 1).sort((a, b) => b.w - a.w).slice(0, 8);
     const top = now[0]?.w || 1;
-    list.replaceChildren(...now.map((d) => {
+    list2.replaceChildren(...now.map((d) => {
       const el = h(
         "div",
         { class: "hp-ef-row", role: "button", tabindex: "0" },
@@ -8849,7 +8861,7 @@ function openEnergyFlow(ctx, rate) {
       el.addEventListener("click", () => ctx.openDetails(d.power));
       return el;
     }));
-    if (!now.length) list.append(h("div", { class: "hp-qempty" }, devices.length ? t("nothing_running") : t("no_energy_devices")));
+    if (!now.length) list2.append(h("div", { class: "hp-qempty" }, devices.length ? t("nothing_running") : t("no_energy_devices")));
   };
   update(hass);
   sheet.updaters.push(update);
@@ -9196,11 +9208,11 @@ function shrinkToFit(els) {
     }
   }
 }
-function card(cls, ic, label, big, sub) {
+function card(cls, ic, label2, big, sub) {
   return h(
     "div",
     { class: `hp-card hp-en-card ${cls}` },
-    h("div", { class: "hp-card-label" }, h("div", { class: "hp-tile-icon" }, icon(ic)), label),
+    h("div", { class: "hp-card-label" }, h("div", { class: "hp-tile-icon" }, icon(ic)), label2),
     h("div", { class: "hp-en-big" }, big),
     sub ? h("div", { class: "hp-sub" }, sub) : null
   );
@@ -9228,14 +9240,14 @@ function chart(ctx, data, range) {
   const fc = range === "day" ? data.forecast : null;
   const max = Math.max(1e-3, ...stacks.map(sum), ...fc || []);
   const info = h("div", { class: "hp-en-info" });
-  const label = (d) => range === "day" ? `${String(d.getHours()).padStart(2, "0")}:00` : range === "year" ? formatDate(ctx.hass, d, { month: "short" }) : formatDate(ctx.hass, d, { weekday: range === "week" ? "short" : void 0, day: "numeric", month: range === "month" ? "short" : void 0 });
+  const label2 = (d) => range === "day" ? `${String(d.getHours()).padStart(2, "0")}:00` : range === "year" ? formatDate(ctx.hass, d, { month: "short" }) : formatDate(ctx.hass, d, { weekday: range === "week" ? "short" : void 0, day: "numeric", month: range === "month" ? "short" : void 0 });
   const bars = h("div", { class: "hp-en-bars" });
   const cols = [];
   const showInfo = (i) => {
     cols.forEach((c, k) => c.classList.toggle("active", k === i));
     const parts = [...src.meters.map((m, k) => [m.name, gridUse(k, i)]), ...battOn ? [[t("battery"), cur.fromBatt[i]]] : [], [t("solar"), cur.self[i]]].filter(([, v]) => v > 5e-3);
     info.replaceChildren(
-      h("b", {}, label(sp.buckets[i])),
+      h("b", {}, label2(sp.buckets[i])),
       h("span", {}, kwh(ctx, sum(stacks[i]))),
       ...parts.map(([nm, v]) => h("small", {}, `${nm} ${formatNumber(ctx.hass, v, 2)}`)),
       ...fc && fc[i] > 5e-3 ? [h("small", {}, `${t("solar_forecast")} ${formatNumber(ctx.hass, fc[i], 2)}`)] : []
@@ -9257,9 +9269,9 @@ function chart(ctx, data, range) {
   if (fc) {
     const n = fc.length;
     const pts = fc.map((v, i) => `${i + 0.5},${100 - v / max * 100}`).join(" ");
-    const line = svgNode("svg", { class: "hp-en-forecast", viewBox: `0 0 ${n} 100`, preserveAspectRatio: "none", "aria-hidden": "true" });
-    line.append(svgNode("polyline", { points: pts }));
-    bars.append(line);
+    const line2 = svgNode("svg", { class: "hp-en-forecast", viewBox: `0 0 ${n} 100`, preserveAspectRatio: "none", "aria-hidden": "true" });
+    line2.append(svgNode("polyline", { points: pts }));
+    bars.append(line2);
   }
   const every = range === "day" ? 3 : range === "month" ? 5 : 1;
   const axis = h("div", { class: "hp-en-axis" }, sp.buckets.map((d, i) => h("span", {}, i % every ? "" : range === "day" ? String(d.getHours()) : range === "year" ? formatDate(ctx.hass, d, { month: "narrow" }) : range === "week" ? formatDate(ctx.hass, d, { weekday: "short" }) : String(d.getDate()))));
@@ -9283,7 +9295,7 @@ function chart(ctx, data, range) {
       h("small", {}, t("gas")),
       h("div", { class: "hp-en-gas-bars" }, gs.values.map((v, i) => h("i", {
         style: { height: `${v / gmax * 100}%` },
-        title: `${label(sp.buckets[i])} \xB7 ${gasAmount(ctx, v, gs.unit)}`
+        title: `${label2(sp.buckets[i])} \xB7 ${gasAmount(ctx, v, gs.unit)}`
       })))
     );
   }
@@ -9301,9 +9313,9 @@ function chart(ctx, data, range) {
   return h("div", { class: "hp-card hp-en-chart" }, h("div", { class: "hp-en-chart-head" }, legend, info), bars, gasRow, waterRow, axis);
 }
 function consumerRows(devices, all = false, limit = TOP_CONSUMERS) {
-  const list = devices || [];
-  const shown = all ? list : list.slice(0, limit);
-  return { shown, more: list.length - shown.length };
+  const list2 = devices || [];
+  const shown = all ? list2 : list2.slice(0, limit);
+  return { shown, more: list2.length - shown.length };
 }
 function consumers(ctx, data, mainPrice) {
   const { devices, cur } = data;
@@ -9382,10 +9394,10 @@ function liveRow(ctx, src) {
   if (!items.length) return null;
   const row3 = h("div", { class: "hp-en-now" });
   const els = items.map((it) => {
-    const val = h("b", {});
+    const val2 = h("b", {});
     const lab = h("small", {}, it.label);
-    const el = h("div", { class: `hp-en-now-item ${it.kind === "solar" ? "solar" : it.kind === "battery" ? "battery" : ""}` }, icon(it.ic), h("div", {}, lab, val));
-    el.val = val;
+    const el = h("div", { class: `hp-en-now-item ${it.kind === "solar" ? "solar" : it.kind === "battery" ? "battery" : ""}` }, icon(it.ic), h("div", {}, lab, val2));
+    el.val = val2;
     el.lab = lab;
     row3.append(el);
     return el;
@@ -9613,9 +9625,9 @@ function startStop(hass, s) {
 function useModes(hass, id) {
   const st = id ? hass.states[id] : null;
   if (!st || ["unavailable", "unknown"].includes(st.state)) return null;
-  const list = st.attributes?.options;
-  if (!Array.isArray(list) || !list.length) return null;
-  return list.map((value) => ({ value, label: fmtState(hass, { ...st, state: value }) || String(value), active: value === st.state }));
+  const list2 = st.attributes?.options;
+  if (!Array.isArray(list2) || !list2.length) return null;
+  return list2.map((value) => ({ value, label: fmtState(hass, { ...st, state: value }) || String(value), active: value === st.state }));
 }
 function limitStep(hass, id, dir, from = null) {
   const st = id ? hass.states[id] : null;
@@ -9689,8 +9701,8 @@ function wbSlots(hass, key) {
     const out2 = {};
     for (const e of Object.values(hass.entities || {})) {
       if (e.device_id !== key) continue;
-      const list = EXTRA_SLOTS[e.platform];
-      for (const [slot, re] of list ? list.concat(SLOTS2) : SLOTS2) if (!out2[slot] && re.test(e.entity_id)) out2[slot] = e.entity_id;
+      const list2 = EXTRA_SLOTS[e.platform];
+      for (const [slot, re] of list2 ? list2.concat(SLOTS2) : SLOTS2) if (!out2[slot] && re.test(e.entity_id)) out2[slot] = e.entity_id;
     }
     return out2;
   }
@@ -9728,14 +9740,14 @@ function openWallbox(ctx, dev) {
   const ringC = 2 * Math.PI * 34;
   const ringSvg = svgEl("svg", { viewBox: "0 0 80 80", class: "hp-wb-ring" });
   ringSvg.append(svgEl("circle", { cx: 40, cy: 40, r: 34, class: "track" }));
-  const bar = svgEl("circle", { cx: 40, cy: 40, r: 34, class: "bar", "stroke-dasharray": `0 ${ringC}` });
-  ringSvg.append(bar);
+  const bar2 = svgEl("circle", { cx: 40, cy: 40, r: 34, class: "bar", "stroke-dasharray": `0 ${ringC}` });
+  ringSvg.append(bar2);
   const pct = h("b");
   const carLbl = h("small", {}, c.name || t("car_battery"));
   const carBox = h("div", { class: "hp-wb-car" }, ringSvg, h("div", { class: "mid" }, pct, carLbl));
   const stage = h("div", { class: "hp-wb-stage" }, svg2, box, carBox);
   const status = h("span", { class: "hp-app-status" });
-  const line = h("div", { class: "hp-wb-line" });
+  const line2 = h("div", { class: "hp-wb-line" });
   const sPow = stat("mdi:flash", t("power_now"));
   const sSess = stat("mdi:battery-charging-medium", t("wb_session"));
   const sRange = stat("mdi:map-marker-distance", t("wb_range"));
@@ -9746,20 +9758,20 @@ function openWallbox(ctx, dev) {
   const modeBox = h("div", { class: "hp-modes hp-pk-chips hp-wb-modes" });
   let modeSig = null;
   const paintModes = (hs) => {
-    const list = useModes(hs, s.usemode);
-    if (list) {
-      const sig = list.map((o) => o.value).join("|");
+    const list2 = useModes(hs, s.usemode);
+    if (list2) {
+      const sig = list2.map((o) => o.value).join("|");
       if (sig !== modeSig) {
         modeSig = sig;
-        modeBox.replaceChildren(...list.map((o) => twoTap(
+        modeBox.replaceChildren(...list2.map((o) => twoTap(
           h("button", { class: "hp-chip", dataset: { mode: o.value }, title: o.label }, h("span", {}, o.label)),
           () => ctx.hass.callService("select", "select_option", { entity_id: s.usemode, option: o.value })
         )));
       }
-      const on = new Set(list.filter((o) => o.active).map((o) => o.value));
+      const on = new Set(list2.filter((o) => o.active).map((o) => o.value));
       for (const b of modeBox.children) b.classList.toggle("active", on.has(b.dataset.mode));
     }
-    for (const b of modeBox.children) b.disabled = !list;
+    for (const b of modeBox.children) b.disabled = !list2;
     modeBox.hidden = !modeBox.children.length;
     modeLabel2.hidden = modeBox.hidden;
   };
@@ -9780,7 +9792,7 @@ function openWallbox(ctx, dev) {
   });
   sheet.body.append(
     stage,
-    h("div", { class: "hp-wb-head" }, status, line),
+    h("div", { class: "hp-wb-head" }, status, line2),
     stats,
     hints,
     ...s.usemode ? [modeLabel2, modeBox] : [],
@@ -9801,11 +9813,11 @@ function openWallbox(ctx, dev) {
     const noCar = c.evcc && !plugged && !charging;
     carLbl.textContent = (c.evcc ? evccVehicle(hs, s.vname) : c.name) || t("car_battery");
     const b = noCar ? null : num(hs, c.battery);
-    bar.setAttribute("stroke-dasharray", `${(b ?? 0) / 100 * ringC} ${ringC}`);
+    bar2.setAttribute("stroke-dasharray", `${(b ?? 0) / 100 * ringC} ${ringC}`);
     pct.textContent = b != null ? `${Math.round(b)}%` : "\u2013";
     status.textContent = offline ? t("wb_no_data") : charging ? t("car_charging") : plugged ? t("car_plugged") : t("wb_ready");
     status.dataset.phase = charging ? "run" : offline ? "fail" : "";
-    line.textContent = charging ? green ? t("wb_with_sun") : t("wb_from_grid") : plugged ? t("wb_waiting") : t("car_not_plugged");
+    line2.textContent = charging ? green ? t("wb_with_sun") : t("wb_from_grid") : plugged ? t("wb_waiting") : t("car_not_plugged");
     sPow.set(p != null ? `${fmt(hs, p, 1)} kW` : "\u2013");
     const e = kwhOf(hs, s.session);
     const price2 = Number(hs.states[priceId]?.state);
@@ -9817,10 +9829,10 @@ function openWallbox(ctx, dev) {
     const left = chargeMinutes(hs, c.left);
     const lim = num(hs, c.limit);
     sFull.set(charging && left ? formatTime(hs, new Date(Date.now() + left * 6e4)) : lim != null ? t("wb_to", { n: lim }) : "\u2013");
-    const list = [];
-    if (offline) list.push(hint("mdi:lan-disconnect", t("wb_offline_hint"), true));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    const list2 = [];
+    if (offline) list2.push(hint("mdi:lan-disconnect", t("wb_offline_hint"), true));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     if (s.usemode) paintModes(hs);
     limit?.paint(hs);
     amps?.paint(hs);
@@ -9834,9 +9846,9 @@ function openWallbox(ctx, dev) {
   update(hass);
   sheet.updaters.push(update);
 }
-function stepRow(ctx, id, text, unit) {
-  const label = h("div", { class: "hp-group-label" }, text);
-  const val = h("b");
+function stepRow(ctx, id, text2, unit) {
+  const label2 = h("div", { class: "hp-group-label" }, text2);
+  const val2 = h("b");
   let want = null;
   let sendTimer = null;
   let letGo = null;
@@ -9849,7 +9861,7 @@ function stepRow(ctx, id, text, unit) {
       clearTimeout(letGo);
     }
     const v = want ?? real;
-    val.textContent = v == null ? "\u2013" : `${fmt(hs, v)} ${st?.attributes?.unit_of_measurement || unit}`;
+    val2.textContent = v == null ? "\u2013" : `${fmt(hs, v)} ${st?.attributes?.unit_of_measurement || unit}`;
     for (const b of [minusB, plusB]) b.disabled = dead;
   };
   const bump = (dir) => {
@@ -9870,8 +9882,8 @@ function stepRow(ctx, id, text, unit) {
   };
   const minusB = roundBtn("mdi:minus", "\u2212", () => bump(-1));
   const plusB = roundBtn("mdi:plus", "+", () => bump(1));
-  const row3 = h("div", { class: "hp-wb-limit" }, minusB, val, plusB);
-  return { label, row: row3, paint };
+  const row3 = h("div", { class: "hp-wb-limit" }, minusB, val2, plusB);
+  return { label: label2, row: row3, paint };
 }
 var SLOTS2, SOLAX, SOLAX_SLOTS, PLUGGED_MODES, EVCC, EVCC_SLOTS, WATTPILOT, WATTPILOT_SLOTS, EXTRA_SLOTS, POWER_RE, chargeMinutes, CAR, slug, sameCar, carRing, wallboxIcon, wallboxOf, wallboxName, wallboxLabel, kw, kwhOf;
 var init_wallbox = __esm({
@@ -10056,8 +10068,8 @@ function openThermostat(ctx, entityId) {
     return b;
   });
   const presetBtns = thermostatPresets(a0).map((p) => {
-    const label = ctx.hass.formatEntityAttributeValue?.(st0, "preset_mode", p) || (p === "boost" ? t("th_boost") : p);
-    const b = h("button", { class: "hp-chip" }, icon(PRESET_IC[p] || "mdi:tune-variant"), label);
+    const label2 = ctx.hass.formatEntityAttributeValue?.(st0, "preset_mode", p) || (p === "boost" ? t("th_boost") : p);
+    const b = h("button", { class: "hp-chip" }, icon(PRESET_IC[p] || "mdi:tune-variant"), label2);
     b.dataset.preset = p;
     b.addEventListener("click", () => {
       const cur2 = ctx.hass.states[entityId].attributes.preset_mode;
@@ -10176,10 +10188,10 @@ function openThermostat(ctx, entityId) {
     const open = windows.filter((id) => windowAjar(windowState(hs, id)));
     sWin.set(open.length ? t("th_n_open", { n: open.length }) : t("th_closed"));
     sWin.classList.toggle("warn", open.length > 0);
-    const list = [];
-    if (open.length && !off) list.push(hint("mdi:window-open-variant", t("th_window_hint"), false));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    const list2 = [];
+    if (open.length && !off) list2.push(hint("mdi:window-open-variant", t("th_window_hint"), false));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     modeBtns.forEach((b) => b.classList.toggle("active", b.dataset.mode === st.state));
     presetBtns.forEach((b) => b.classList.toggle("active", b.dataset.preset === a.preset_mode));
   };
@@ -10737,15 +10749,15 @@ var Settings = class {
   /** A socket or player that goes off when leaving home, like a TV or a coffee machine. */
   toggleLeaveAdd(id) {
     this.update((s) => {
-      const list = [...s.leaveAdd || []];
-      s.leaveAdd = list.includes(id) ? list.filter((k) => k !== id) : [...list, id];
+      const list2 = [...s.leaveAdd || []];
+      s.leaveAdd = list2.includes(id) ? list2.filter((k) => k !== id) : [...list2, id];
     });
   }
   /** A device left alone when leaving home, like a motion light outside. */
   toggleLeaveSkip(id) {
     this.update((s) => {
-      const list = [...s.leaveSkip || []];
-      s.leaveSkip = list.includes(id) ? list.filter((k) => k !== id) : [...list, id];
+      const list2 = [...s.leaveSkip || []];
+      s.leaveSkip = list2.includes(id) ? list2.filter((k) => k !== id) : [...list2, id];
     });
   }
   // ---- own pages ----
@@ -10782,9 +10794,9 @@ var todoOfKey = (k) => isTodoKey(k) ? k.slice(TODO_PREFIX.length) : null;
 var canAdd = (st) => !!((st?.attributes?.supported_features || 0) & 1);
 var canTick = (st) => !!((st?.attributes?.supported_features || 0) & 4);
 function todoShown(items, showDone) {
-  const list = items || [];
-  const open = list.filter((i) => i.status !== "completed");
-  return showDone ? [...open, ...list.filter((i) => i.status === "completed")] : open;
+  const list2 = items || [];
+  const open = list2.filter((i) => i.status !== "completed");
+  return showDone ? [...open, ...list2.filter((i) => i.status === "completed")] : open;
 }
 function feed(ctx, entityId) {
   const subs = ctx._todoFeeds ||= /* @__PURE__ */ new Map();
@@ -10808,11 +10820,11 @@ function feed(ctx, entityId) {
 function todoCard(ctx, key, { container, minus } = {}) {
   const id = todoOfKey(key);
   const el = h("div", { class: "hp-card hp-sumcard hp-todocard", dataset: { key } });
-  const list = h("div", { class: "hp-todo-list" });
+  const list2 = h("div", { class: "hp-todo-list" });
   const name = h("span", {});
   const add = h("button", { class: "hp-round small hp-todo-add", "aria-label": t("new_reminder") }, icon("mdi:plus"));
   const input = h("input", { class: "hp-input hp-todo-input", placeholder: t("new_reminder"), hidden: true });
-  el.append(h("div", { class: "hp-label hp-todo-head" }, icon("mdi:format-list-checks"), name, add), input, list);
+  el.append(h("div", { class: "hp-label hp-todo-head" }, icon("mdi:format-list-checks"), name, add), input, list2);
   if (minus) el.append(minus);
   const done = () => (ctx.settings.s.todoDone || []).includes(id);
   if (ctx.editing) {
@@ -10856,11 +10868,11 @@ function todoCard(ctx, key, { container, minus } = {}) {
     name.textContent = st?.attributes.friendly_name || id;
     add.hidden = !canAdd(st) || ctx.editing;
     if (f.items == null) {
-      list.replaceChildren(h("div", { class: "hp-muted small" }, t("loading")));
+      list2.replaceChildren(h("div", { class: "hp-muted small" }, t("loading")));
       return;
     }
     const items = todoShown(f.items, done());
-    list.replaceChildren(...items.length ? items.map((it) => {
+    list2.replaceChildren(...items.length ? items.map((it) => {
       const finished = it.status === "completed";
       const row3 = h(
         "div",
@@ -10901,9 +10913,9 @@ var MODES = {
 var modeLabel = (o) => MODES[o] || o;
 function roomList(attrs, cfg = {}, all = false) {
   const maps = attrs?.rooms && typeof attrs.rooms === "object" ? attrs.rooms : {};
-  const list = maps[attrs?.selected_map] || Object.values(maps)[0] || [];
+  const list2 = maps[attrs?.selected_map] || Object.values(maps)[0] || [];
   const hidden = new Set(cfg.hidden || []);
-  return list.filter((r) => r && r.id != null && (all || !hidden.has(r.id))).map((r) => ({ id: r.id, name: (cfg.names || {})[r.id] || r.name || `Raum ${r.id}`, original: r.name, icon: r.icon || "mdi:home-outline", hidden: hidden.has(r.id) }));
+  return list2.filter((r) => r && r.id != null && (all || !hidden.has(r.id))).map((r) => ({ id: r.id, name: (cfg.names || {})[r.id] || r.name || `Raum ${r.id}`, original: r.name, icon: r.icon || "mdi:home-outline", hidden: hidden.has(r.id) }));
 }
 function roomState(attrs, id) {
   const has = (v) => Array.isArray(v) && v.includes(id);
@@ -11080,6 +11092,403 @@ function roomsBox(ctx, vac) {
 
 // custom_components/hauspanel/frontend/lib/vacuumpage.js
 init_util();
+
+// custom_components/hauspanel/frontend/lib/pagebox.js
+init_util();
+init_dialogs();
+
+// custom_components/hauspanel/frontend/lib/drag.js
+function sortable(box, { onDrop, handle, axis } = {}) {
+  let drag = null;
+  box.addEventListener("pointerdown", (e) => {
+    if (!box.closest(".editing")) return;
+    if (e.button !== 0) return;
+    const item = e.target.closest("[data-key]");
+    const inner = e.target.closest("button, input, select, .hp-slider");
+    if (inner && inner !== item) return;
+    if (!item || item.parentElement !== box) return;
+    if (handle && !e.target.closest(handle)) return;
+    drag = { item, startX: e.clientX, startY: e.clientY, active: false, id: e.pointerId };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  });
+  const move = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.hypot(dx, dy) < 6) return;
+      drag.active = true;
+      drag.item.classList.add("dragging");
+      box.classList.add("sorting");
+      try {
+        drag.item.setPointerCapture(e.pointerId);
+      } catch {
+      }
+    }
+    e.preventDefault();
+    drag.item.style.transform = `translate(${axis === "y" ? 0 : dx}px, ${axis === "x" ? 0 : dy}px)`;
+    drag.item.style.pointerEvents = "none";
+    const under = (box.getRootNode().elementFromPoint ? box.getRootNode() : document).elementFromPoint(e.clientX, e.clientY);
+    drag.item.style.pointerEvents = "";
+    const target = under?.closest?.("[data-key]");
+    let over = target;
+    while (over && over.parentElement !== box) over = over.parentElement?.closest?.("[data-key]");
+    if (!over || over === drag.item) return;
+    const before = drag.item.getBoundingClientRect();
+    const items = [...box.children];
+    const after = items.indexOf(over) > items.indexOf(drag.item);
+    box.insertBefore(drag.item, after ? over.nextSibling : over);
+    const now = drag.item.getBoundingClientRect();
+    drag.startX += now.left - before.left;
+    drag.startY += now.top - before.top;
+    drag.item.style.transform = `translate(${axis === "y" ? 0 : e.clientX - drag.startX}px, ${axis === "x" ? 0 : e.clientY - drag.startY}px)`;
+  };
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    const was = drag.active;
+    drag.item.classList.remove("dragging");
+    drag.item.style.transform = "";
+    box.classList.remove("sorting");
+    drag = null;
+    if (was) {
+      const keys = [...box.children].map((c) => c.dataset.key).filter(Boolean);
+      onDrop?.(keys);
+    }
+  };
+}
+
+// custom_components/hauspanel/frontend/lib/pagebox.js
+var COLS = ["left", "right", "wide"];
+var OWN = "own:";
+var NAMES = { left: "Links", right: "Rechts", wide: "Ganze Breite" };
+function boxLayout(saved, defs) {
+  const s = saved || {};
+  const own = Object.keys(s).filter((k) => k.startsWith(OWN) && s[k]).map((id) => ({ id, col: "right" }));
+  const all = new Map([...defs, ...own].map((d) => [d.id, d]));
+  const order = (Array.isArray(s.order) ? s.order : []).filter((id) => all.has(id));
+  let last = -1;
+  for (const id of all.keys()) {
+    const at = order.indexOf(id);
+    if (at >= 0) {
+      last = at;
+      continue;
+    }
+    if (order.length && last < 0 && !id.startsWith(OWN)) {
+      order.unshift(id);
+      last = 0;
+      continue;
+    }
+    if (id.startsWith(OWN) || last < 0) order.push(id);
+    else order.splice(++last, 0, id);
+    last = order.indexOf(id);
+  }
+  const out = { left: [], right: [], wide: [], hidden: [] };
+  for (const id of new Set(order)) {
+    const c = s[id] || {};
+    if (c.hidden) {
+      out.hidden.push(id);
+      continue;
+    }
+    out[COLS.includes(c.col) ? c.col : all.get(id).col].push(id);
+  }
+  return out;
+}
+var keyOf = (hass, id) => {
+  const e = hass.entities?.[id];
+  return e?.translation_key || id.split(".")[1];
+};
+function wearParts(hass, id) {
+  const dev = hass.entities?.[id]?.device_id;
+  if (!dev) return { time: null, reset: null };
+  const mates = Object.values(hass.entities).filter((e) => e.device_id === dev && hass.states[e.entity_id]).map((e) => e.entity_id);
+  const key = keyOf(hass, id).replace(/_left$/, "");
+  const stems = [.../* @__PURE__ */ new Set([key, key.replace(/_dirty$/, ""), key.replace(/_cleaning$/, "")])];
+  const find2 = (domain, names) => {
+    for (const n of names) {
+      const hit = mates.find((m) => domainOf(m) === domain && keyOf(hass, m) === n) || mates.find((m) => domainOf(m) === domain && m.endsWith(`_${n}`));
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return { time: find2("sensor", stems.map((k) => `${k}_time_left`)), reset: find2("button", stems.map((k) => `reset_${k}`)) };
+}
+var label = (hass, row3) => row3.l || entityName(hass, row3.e) || row3.e;
+var text = (hass, st) => hass.formatEntityState ? hass.formatEntityState(st) : [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
+function rowEl(ctx, row3, bar2 = false) {
+  const id = row3.e;
+  const d = domainOf(id);
+  const st0 = ctx.hass.states[id];
+  if (!st0) return null;
+  const call = (domain, service, data = {}) => ctx.hass.callService(domain, service, { entity_id: id, ...data });
+  if (bar2 && st0.attributes.unit_of_measurement === "%") {
+    const parts = wearParts(ctx.hass, id);
+    const val2 = h("b", {});
+    const fill = h("u", {});
+    const sub = h("small", { class: "hp-muted" });
+    const name = label(ctx.hass, row3);
+    const reset = parts.reset ? h("button", { class: "hp-round ghost small", "aria-label": `${name} zur\xFCcksetzen`, title: "Zur\xFCcksetzen" }, icon("mdi:restore")) : null;
+    reset?.addEventListener("click", () => ctx.confirm({
+      title: `${name} zur\xFCcksetzen?`,
+      text: "Nur best\xE4tigen, wenn du das Teil gerade gereinigt oder getauscht hast. Der Z\xE4hler beginnt dann wieder bei 100 %.",
+      ok: "Zur\xFCcksetzen",
+      onOk: () => ctx.hass.callService("button", "press", { entity_id: parts.reset })
+    }));
+    const el2 = h("div", { class: "hp-vacpage-bar" }, h("div", {}, h("span", {}, name), val2, reset), h("i", {}, fill), sub);
+    el2.update = (hass) => {
+      const st = hass.states[id];
+      const v = Number(st?.state);
+      const ok = st && st.state !== "" && Number.isFinite(v);
+      val2.textContent = ok ? `${Math.round(v)} %` : "\u2013";
+      fill.style.width = `${ok ? Math.max(0, Math.min(100, v)) : 0}%`;
+      el2.classList.toggle("low", ok && v <= 10);
+      const t2 = parts.time && hass.states[parts.time];
+      const left = t2 && Number.isFinite(Number(t2.state)) ? `noch ${text(hass, t2)}` : "";
+      sub.textContent = ok && v <= 10 ? ["Bitte reinigen oder tauschen", left].filter(Boolean).join(", ") : left;
+      sub.hidden = !sub.textContent;
+    };
+    el2.update(ctx.hass);
+    return el2;
+  }
+  let ctl;
+  if (d === "select" || d === "input_select") {
+    ctl = h("select", { "aria-label": label(ctx.hass, row3) });
+    ctl.addEventListener("change", () => call(d, "select_option", { option: ctl.value }));
+  } else if (d === "number" || d === "input_number") {
+    ctl = h("input", { type: "number", "aria-label": label(ctx.hass, row3), min: st0.attributes.min, max: st0.attributes.max, step: st0.attributes.step });
+    ctl.addEventListener("change", () => call(d, "set_value", { value: Number(ctl.value) }));
+  } else if (["button", "input_button", "scene", "script"].includes(d)) {
+    ctl = h("button", { class: "hp-chip small" }, icon("mdi:play"), "Ausf\xFChren");
+    ctl.addEventListener("click", () => call(d, d.endsWith("button") ? "press" : "turn_on"));
+  } else if (["switch", "light", "input_boolean", "fan"].includes(d)) {
+    ctl = h("button", { class: "hp-switch", role: "switch", "aria-label": label(ctx.hass, row3) }, h("span"));
+    ctl.addEventListener("click", () => call("homeassistant", "toggle"));
+  } else {
+    ctl = h("b", { role: "button", tabindex: "0" });
+    ctl.addEventListener("click", () => !ctx.editing && ctx.openDetailsPlain?.(id));
+  }
+  const el = h(["select", "input"].includes(ctl.localName) ? "label" : "div", { class: "hp-vacpage-row" }, h("span", {}, label(ctx.hass, row3)), ctl);
+  el.update = (hass) => {
+    const st = hass.states[id];
+    if (!st) return;
+    if (ctl.localName === "select") {
+      const opts = [.../* @__PURE__ */ new Set([...st.attributes.options || [], st.state])];
+      if (ctl.dataset.opts !== opts.join("|")) {
+        ctl.dataset.opts = opts.join("|");
+        ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(st, o) : o)));
+      }
+      ctl.value = st.state;
+      ctl.disabled = st.state === "unavailable";
+    } else if (ctl.localName === "input") {
+      if (ctl.getRootNode().activeElement !== ctl) ctl.value = st.state;
+    } else if (ctl.localName === "b") ctl.textContent = text(hass, st);
+    else if (ctl.classList.contains("hp-switch")) {
+      ctl.classList.toggle("on", st.state === "on");
+      ctl.setAttribute("aria-checked", String(st.state === "on"));
+    } else ctl.disabled = st.state === "unavailable";
+  };
+  el.update(ctx.hass);
+  return el;
+}
+function moved(list2, i, d) {
+  const out = [...list2];
+  const j = i + d;
+  if (j < 0 || j >= out.length) return out;
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+function boxPage(ctx, { store, defs, candidates = () => [], cls = "" }) {
+  const saved = () => ctx.settings.s[store] || {};
+  const cfgOf = (id) => saved()[id] || {};
+  const set = (id, change2) => ctx.settings.update((x) => {
+    const all = { ...x[store] || {} };
+    all[id] = { ...all[id] || {}, ...change2 };
+    for (const [k, v] of Object.entries(all[id])) if (v === void 0 || v === null || v === "") delete all[id][k];
+    x[store] = all;
+  });
+  const drop = (id) => ctx.settings.update((x) => {
+    const all = { ...x[store] || {} };
+    delete all[id];
+    x[store] = all;
+  });
+  const byId = new Map(defs.map((d) => [d.id, d]));
+  const defOf = (id) => byId.get(id) || { id, title: "Eigene Karte", col: "right", rows: [] };
+  const titleOf = (id) => cfgOf(id).title || defOf(id).title;
+  const rowsOf = (id) => (Array.isArray(cfgOf(id).rows) ? cfgOf(id).rows : defOf(id).rows || []).filter((r) => r?.e);
+  const lay = boxLayout(saved(), defs);
+  const build = (id) => {
+    const def = defOf(id);
+    const cfg = cfgOf(id);
+    const rows = def.fixed ? [] : rowsOf(id).map((r) => rowEl(ctx, r, !!def.bar)).filter(Boolean);
+    const lead = [def.lead].flat().filter(Boolean);
+    if (!lead.length && !rows.length && !ctx.editing) return null;
+    const parts = [...lead, ...rows];
+    const inner = def.bare ? h("div", { class: "hp-pbox-bare" }, ...parts) : h(
+      "div",
+      { class: "hp-card hp-vacpage-box" },
+      h("div", { class: "hp-label" }, titleOf(id)),
+      ...parts,
+      !parts.length ? h("small", { class: "hp-muted" }, "Noch leer. Mit dem Stift Zeilen hinzuf\xFCgen.") : null
+    );
+    if (cfg.height) {
+      inner.style.height = `${cfg.height}px`;
+      inner.classList.add("sized");
+    }
+    const el = h("div", { class: "hp-pbox", dataset: { key: id } }, inner);
+    if (ctx.editing) {
+      const b = (ic, name, fn) => h("button", { class: "hp-round", "aria-label": `${titleOf(id)}: ${name}`, title: name, onclick: fn }, icon(ic));
+      el.append(h(
+        "div",
+        { class: "hp-owncard-edit" },
+        h("span", { class: "hp-round hp-handle", title: "Ziehen" }, icon("mdi:drag")),
+        b("mdi:pencil-outline", "Bearbeiten", () => editBox(id)),
+        b("mdi:arrow-left-right", "Andere Spalte", () => {
+          const now = COLS.find((c) => lay[c].includes(id));
+          set(id, { col: COLS[(COLS.indexOf(now) + 1) % COLS.length] });
+        }),
+        b(id.startsWith(OWN) ? "mdi:delete-outline" : "mdi:minus", id.startsWith(OWN) ? "L\xF6schen" : "Ausblenden", () => id.startsWith(OWN) ? ctx.confirm({ title: `\u201E${titleOf(id)}\u201C l\xF6schen?`, text: "Die Karte und ihre Zeilen verschwinden von dieser Seite.", ok: "L\xF6schen", danger: true, onOk: () => drop(id) }) : set(id, { hidden: true }))
+      ));
+    }
+    el.update = (hass) => {
+      for (const p of parts) p.update?.(hass);
+    };
+    return el;
+  };
+  function editBox(id) {
+    const def = defOf(id);
+    const sheet = openSheet(ctx, { title: "Karte bearbeiten", subtitle: titleOf(id), cls: "tall" });
+    const draw = () => {
+      const cfg = cfgOf(id);
+      const title = h("input", { class: "hp-input", type: "text", value: cfg.title || "", placeholder: def.title, "aria-label": "Titel" });
+      title.addEventListener("change", () => set(id, { title: title.value.trim() }));
+      const col = COLS.find((c) => boxLayout(saved(), defs)[c].includes(id)) || def.col;
+      const cols = h("div", { class: "hp-seg" }, COLS.map((c) => h("button", { class: c === col ? "active" : "", onclick: () => {
+        set(id, { col: c });
+        draw();
+      } }, NAMES[c])));
+      const hv = h("b", {}, cfg.height ? `${cfg.height} px` : "Automatisch");
+      const range = h("input", { type: "range", min: "0", max: "1200", step: "20", value: String(cfg.height || 0), style: "width:100%", "aria-label": "H\xF6he" });
+      range.addEventListener("input", () => {
+        hv.textContent = Number(range.value) ? `${range.value} px` : "Automatisch";
+      });
+      range.addEventListener("change", () => set(id, { height: Number(range.value) || null }));
+      const parts = [
+        ...def.bare ? [] : [h("div", { class: "hp-label" }, "Titel"), title],
+        h("div", { class: "hp-label" }, "Platz"),
+        cols,
+        h("div", { class: "hp-label" }, "H\xF6he: ", hv),
+        range
+      ];
+      if (!def.fixed) {
+        const rows = rowsOf(id);
+        const save = (list2) => {
+          set(id, { rows: list2 });
+          draw();
+        };
+        const btn2 = (ic, name, fn, off) => h("button", { class: "hp-round small", "aria-label": name, title: name, disabled: !!off, onclick: fn }, icon(ic));
+        parts.push(h("div", { class: "hp-label" }, "Zeilen"), h("div", { class: "hp-qlist hp-pbox-rows" }, rows.map((r, i) => {
+          const name = h("input", { class: "hp-input", type: "text", value: r.l || "", placeholder: entityName(ctx.hass, r.e) || r.e, "aria-label": "Name der Zeile" });
+          name.addEventListener("change", () => {
+            const l = [...rows];
+            l[i] = { ...r, l: name.value.trim() };
+            save(l);
+          });
+          return h(
+            "div",
+            { class: "hp-qrow" },
+            h("div", { class: "hp-qrow-text" }, name, h("small", {}, ctx.hass.states[r.e] ? r.e : `${r.e} (nicht vorhanden)`)),
+            btn2("mdi:chevron-up", "Nach oben", () => save(moved(rows, i, -1)), i === 0),
+            btn2("mdi:chevron-down", "Nach unten", () => save(moved(rows, i, 1)), i === rows.length - 1),
+            btn2("mdi:minus", "Entfernen", () => save(rows.filter((_, j) => j !== i)))
+          );
+        })));
+        const add = (e) => {
+          const now = rowsOf(id);
+          if (!now.some((r) => r.e === e)) save([...now, { e }]);
+        };
+        const offer = candidates().filter((e) => !rows.some((r) => r.e === e));
+        const tools = h("div", { class: "hp-cardedit-btns" });
+        if (offer.length) tools.append(h("button", { class: "hp-chip", onclick: () => pickSheet(offer, add) }, icon("mdi:plus"), "Zeile von diesem Ger\xE4t"));
+        tools.append(h("button", { class: "hp-chip", onclick: () => addDialog(ctx, { container: `box:${store}`, autoItems: [], entitiesOnly: true, title: "Zeile hinzuf\xFCgen", onPick: add }) }, icon("mdi:magnify-plus-outline"), "Anderes Ger\xE4t"));
+        parts.push(tools);
+      }
+      if (saved()[id] && !id.startsWith(OWN)) {
+        parts.push(h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => {
+          drop(id);
+          draw();
+        } }, icon("mdi:restore"), "Karte auf Standard zur\xFCcksetzen")));
+      }
+      sheet.body.replaceChildren(...parts);
+    };
+    draw();
+  }
+  function pickSheet(ids, onPick) {
+    const sheet = openSheet(ctx, { title: "Zeile hinzuf\xFCgen", cls: "tall" });
+    const q = h("input", { class: "hp-input", type: "search", placeholder: "Suchen" });
+    const list2 = h("div", { class: "hp-add-list" });
+    const draw = () => {
+      const s = q.value.trim().toLowerCase();
+      list2.replaceChildren(...ids.filter((e) => !s || `${entityName(ctx.hass, e)} ${e}`.toLowerCase().includes(s)).map((e) => {
+        const row3 = h("button", { class: "hp-add-row" }, h("div", { class: "hp-add-text" }, h("div", {}, entityName(ctx.hass, e) || e), h("small", {}, text(ctx.hass, ctx.hass.states[e]))), icon("mdi:plus"));
+        row3.addEventListener("click", () => {
+          onPick(e);
+          row3.disabled = true;
+          row3.classList.add("there");
+        });
+        return row3;
+      }));
+    };
+    q.addEventListener("input", draw);
+    draw();
+    sheet.body.append(q, list2);
+  }
+  const live4 = [];
+  const column = (c) => {
+    const box = h("div", { class: `hp-pbox-col ${c}` });
+    for (const id of lay[c]) {
+      const el = build(id);
+      if (!el) continue;
+      live4.push(el);
+      box.append(el);
+    }
+    sortable(box, { handle: ".hp-handle", axis: "y", onDrop: (keys) => ctx.settings.update((x) => {
+      const next = { ...lay, [c]: keys };
+      x[store] = { ...x[store] || {}, order: [...next.left, ...next.right, ...next.wide, ...lay.hidden] };
+    }) });
+    return box;
+  };
+  const left = column("left"), right = column("right"), wide = column("wide");
+  const solo = !left.children.length || !right.children.length;
+  const root = h("div", { class: `hp-pboxes ${cls}` }, h("div", { class: `hp-vacpage ${solo ? "solo" : ""}` }, left, right), wide);
+  if (ctx.editing) {
+    root.append(h(
+      "div",
+      { class: "hp-edit-tools" },
+      h("button", { class: "hp-chip", onclick: async () => {
+        const title = await ctx.prompt("Titel der neuen Karte", "");
+        if (title === null) return;
+        const id = OWN + Math.random().toString(36).slice(2, 9);
+        set(id, { title: title || "Eigene Karte", rows: [] });
+        editBox(id);
+      } }, icon("mdi:playlist-plus"), "Werte-Karte hinzuf\xFCgen"),
+      ...lay.hidden.map((id) => h("button", { class: "hp-chip", onclick: () => set(id, { hidden: null }) }, icon("mdi:eye-outline"), `${titleOf(id)} einblenden`)),
+      Object.keys(saved()).length ? h("button", { class: "hp-chip", onclick: () => ctx.confirm({ title: "Alles auf Standard?", text: "Reihenfolge, Titel, Zeilen und eigene Werte-Karten dieser Seite gehen verloren.", ok: "Zur\xFCcksetzen", danger: true, onOk: () => ctx.settings.update((x) => {
+        delete x[store];
+      }) }) }, icon("mdi:restore"), "Seite zur\xFCcksetzen") : null
+    ));
+  }
+  root.update = (hass) => {
+    for (const el of live4) el.update(hass);
+  };
+  ctx.live.push(root);
+  return root;
+}
+
+// custom_components/hauspanel/frontend/lib/vacuumpage.js
 var vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
 function findVacuumCards(config) {
   const out = [];
@@ -11094,6 +11503,26 @@ function findVacuumCards(config) {
   return out;
 }
 var WEAR = /filter|brush|bürste|mop|wisch|scale_inhibitor|dirty_water_tank|sensor.*(left|dirty)|detergent/i;
+var PARTS = {
+  main_brush: "Hauptb\xFCrste",
+  side_brush: "Seitenb\xFCrste",
+  filter: "Filter",
+  sensor: "Sensoren",
+  tank_filter: "Tankfilter",
+  mop_pad: "Wischpad",
+  silver_ion: "Silberionen",
+  detergent: "Reinigungsmittel",
+  squeegee: "Abzieher",
+  onboard_dirty_water_tank: "Schmutzwassertank im Roboter",
+  dirty_water_channel: "Schmutzwasserkanal",
+  deodorizer: "Deodorant",
+  wheel: "R\xE4der",
+  scale_inhibitor: "Entkalker",
+  fluffing_roller: "Auflockerungswalze",
+  roller_mop_filter: "Filter der Wischwalze",
+  water_outlet_filter: "Wasserauslassfilter",
+  washboard: "Waschbrett"
+};
 function vacuumStats(hass, vac) {
   const dev = hass.entities?.[vac]?.device_id;
   const out = { battery: hass.states[vac]?.attributes.battery_level ?? null, wear: [] };
@@ -11106,10 +11535,12 @@ function vacuumStats(hass, vac) {
       out.battery ??= Number(st.state);
       continue;
     }
-    if (WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
+    const key = e.translation_key || "";
+    if (/drying/.test(key)) continue;
+    if (/_left$/.test(key) || WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: PARTS[key.replace(/_(dirty_|cleaning_)?left$/, "")] || e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
   }
   out.wear.sort((a, b) => a.value - b.value);
-  out.wear = out.wear.slice(0, 8);
+  out.wear = out.wear.slice(0, 12);
   return out;
 }
 var GROUPS = [
@@ -11127,46 +11558,24 @@ function findEntity(hass, vac, names) {
   }
   return null;
 }
-function groupBoxes(ctx, vac) {
-  const rows = [];
-  const show = (hass, id) => {
-    const st = hass.states[id];
-    if (hass.formatEntityState) return hass.formatEntityState(st);
-    return [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
+var groupRows = (hass, vac, g) => g.items.map(([l, ...names]) => ({ e: findEntity(hass, vac, names), l })).filter((r) => r.e);
+var TANKS = [["Frischwasser", "clean_water_tank_status"], ["Schmutzwasser", "dirty_water_tank_status"], ["Staubbeutel", "dust_bag_status"], ["Reinigungsmittel", "detergent_status"]];
+var TANK_OK = /* @__PURE__ */ new Set(["installed", "enabled", "available", "no_warning"]);
+function tanksLine(ctx, vac) {
+  const list2 = TANKS.map(([l, n]) => ({ l, e: findEntity(ctx.hass, vac, [n]) })).filter((x) => x.e);
+  if (!list2.length) return null;
+  const el = h("div", { class: "hp-vacpage-btns" });
+  el.update = (hass) => {
+    el.replaceChildren(...list2.map(({ l, e }) => {
+      const st = hass.states[e];
+      const off = !st || ["unavailable", "unknown"].includes(st.state);
+      const ok = TANK_OK.has(st?.state);
+      const word3 = off ? "\u2013" : ok ? "ok" : hass.formatEntityState ? hass.formatEntityState(st) : st.state;
+      return h("span", { class: `hp-clim-badge ${off || ok ? "" : "warn"}` }, icon(off || ok ? "mdi:check" : "mdi:alert-outline"), `${l}: ${word3}`);
+    }));
   };
-  const boxes2 = GROUPS.map((g) => {
-    const list = g.items.map(([label, ...names]) => {
-      const id = findEntity(ctx.hass, vac, names);
-      if (!id) return null;
-      const st = ctx.hass.states[id];
-      let ctl;
-      if (id.startsWith("select.")) {
-        ctl = h("select", { "aria-label": label });
-        ctl.addEventListener("change", () => ctx.hass.callService("select", "select_option", { entity_id: id, option: ctl.value }));
-      } else if (id.startsWith("number.")) {
-        ctl = h("input", { type: "number", "aria-label": label, min: st.attributes.min, max: st.attributes.max, step: st.attributes.step });
-        ctl.addEventListener("change", () => ctx.hass.callService("number", "set_value", { entity_id: id, value: Number(ctl.value) }));
-      } else ctl = h("b", {});
-      rows.push((hass) => {
-        const now = hass.states[id];
-        if (!now) return;
-        if (ctl.localName === "select") {
-          const opts = [.../* @__PURE__ */ new Set([...now.attributes.options || [], now.state])];
-          if (ctl.dataset.opts !== opts.join("|")) {
-            ctl.dataset.opts = opts.join("|");
-            ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(now, o) : o)));
-          }
-          ctl.value = now.state;
-          ctl.disabled = now.state === "unavailable";
-        } else if (ctl.localName === "input") {
-          if (ctl.getRootNode().activeElement !== ctl) ctl.value = now.state;
-        } else ctl.textContent = show(hass, id);
-      });
-      return h("label", { class: "hp-vacpage-row" }, h("span", {}, label), ctl);
-    }).filter(Boolean);
-    return list.length ? h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, g.title), ...list) : null;
-  }).filter(Boolean);
-  return { boxes: boxes2, update: (hass) => rows.forEach((f) => f(hass)) };
+  el.update(ctx.hass);
+  return el;
 }
 var STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "F\xE4hrt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
 var ready = null;
@@ -11229,7 +11638,6 @@ function vacuumPage(ctx, cards) {
   const ids = vacuumIds(ctx.hass);
   const saved = ctx.settings.s.vacuumCard || null;
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
-  const root = h("div", { class: "hp-vacpage" });
   const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
   const pct = Math.min(100, Math.max(30, Number(ctx.settings.s.vacuumMapSize) || 100));
   mapBox.style.width = `${pct}%`;
@@ -11246,25 +11654,37 @@ function vacuumPage(ctx, cards) {
   );
   const status = h("div", { class: "hp-vacpage-status" });
   const battery = h("div", { class: "hp-vacpage-battery" });
-  const wear = h("div", { class: "hp-vacpage-wear" });
   const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
-  const btn2 = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
-  const groups = groupBoxes(ctx, vac);
-  const info = h(
-    "div",
-    { class: "hp-vacpage-info" },
-    h(
-      "div",
-      { class: "hp-card hp-vacpage-box" },
-      h("div", { class: "hp-label" }, ctx.hass.states[vac]?.attributes.friendly_name || vac),
-      status,
-      battery,
-      h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
-    ),
-    ...groups.boxes,
-    h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear)
-  );
-  root.append(h("div", { class: "hp-vacpage-left" }, ctx.editing ? sizeBar : null, mapBox, roomsBox(ctx, vac), cards || null), info);
+  const btn2 = (ic, label2, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label2);
+  status.update = (hass) => {
+    const state = hass.states[vac]?.state;
+    status.textContent = STATES[state] || state || "\u2013";
+    const b = vacuumStats(hass, vac).battery;
+    battery.textContent = b != null ? `Akku ${b} %` : "";
+  };
+  status.update(ctx.hass);
+  const [functions, run, total] = GROUPS.map((g) => ({ title: g.title, rows: groupRows(ctx.hass, vac, g) }));
+  const root = boxPage(ctx, {
+    store: "vacuumBoxes",
+    candidates: () => {
+      const dev = ctx.hass.entities?.[vac]?.device_id;
+      return dev ? Object.values(ctx.hass.entities).filter((e) => e.device_id === dev && e.entity_id !== vac && !/^(camera|image|update)\./.test(e.entity_id) && ctx.hass.states[e.entity_id]).map((e) => e.entity_id).sort() : [];
+    },
+    defs: [
+      { id: "map", title: "Karte", col: "left", fixed: true, bare: true, lead: [ctx.editing ? sizeBar : null, mapBox] },
+      { id: "rooms", title: "Putzen", col: "left", fixed: true, bare: true, lead: roomsBox(ctx, vac) },
+      { id: "cards", title: "Eigene Karten", col: "left", fixed: true, bare: true, lead: cards || null },
+      { id: "status", title: ctx.hass.states[vac]?.attributes.friendly_name || vac, col: "right", rows: [], lead: [
+        status,
+        battery,
+        h("div", { class: "hp-vacpage-btns" }, btn2("mdi:play", "Start", "start"), btn2("mdi:pause", "Pause", "pause"), btn2("mdi:home-import-outline", "Zur Station", "return_to_base"))
+      ] },
+      { id: "functions", col: "right", ...functions },
+      { id: "run", col: "right", ...run },
+      { id: "total", col: "right", ...total },
+      { id: "care", title: "Station und Pflege", col: "right", bar: true, lead: tanksLine(ctx, vac), rows: vacuumStats(ctx.hass, vac).wear.map((w) => ({ e: w.id, l: w.name })) }
+    ]
+  });
   let card2 = null;
   const pick = async () => {
     mapBox.replaceChildren(h("p", { class: "hp-muted" }, "Suche deine Karten \u2026"));
@@ -11309,27 +11729,11 @@ function vacuumPage(ctx, cards) {
     if (ctx.editing) mapBox.append(h("button", { class: "hp-chip hp-vacpage-change", onclick: pick }, icon("mdi:swap-horizontal"), "Andere Karte"));
   };
   draw();
-  let sig = null;
+  const boxes2 = root.update;
   root.update = (hass) => {
     if (card2) card2.hass = hass;
-    groups.update(hass);
-    const s = vacuumStats(hass, vac);
-    const state = hass.states[vac]?.state;
-    const next = JSON.stringify([state, s]);
-    if (next === sig) return;
-    sig = next;
-    status.textContent = STATES[state] || state || "\u2013";
-    battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
-    wear.parentElement.hidden = !s.wear.length;
-    wear.replaceChildren(...s.wear.length ? s.wear.map((w) => h(
-      "div",
-      { class: "hp-vacpage-bar" },
-      h("div", {}, h("span", {}, w.name), h("b", {}, `${w.value} %`)),
-      h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, w.value))}%` }))
-    )) : [h("small", { class: "hp-muted" }, "Keine Werte gefunden")]);
+    boxes2(hass);
   };
-  root.update(ctx.hass);
-  ctx.live.push(root);
   return root;
 }
 
@@ -11346,14 +11750,14 @@ function cardSize(data, cols = 3) {
 var CONTAINERS = /* @__PURE__ */ new Set(["grid", "horizontal-stack", "vertical-stack"]);
 function findCards(config) {
   const out = [];
-  const list = (cards, path) => (Array.isArray(cards) ? cards : []).forEach((c, i) => {
+  const list2 = (cards, path) => (Array.isArray(cards) ? cards : []).forEach((c, i) => {
     if (!c || typeof c.type !== "string") return;
     out.push({ card: c, path: [...path, i] });
-    if (CONTAINERS.has(c.type)) list(c.cards, [...path, i, "cards"]);
+    if (CONTAINERS.has(c.type)) list2(c.cards, [...path, i, "cards"]);
   });
   (config?.views || []).forEach((v, vi) => {
-    list(v.cards, ["views", vi, "cards"]);
-    (v.sections || []).forEach((s, si) => list(s.cards, ["views", vi, "sections", si, "cards"]));
+    list2(v.cards, ["views", vi, "cards"]);
+    (v.sections || []).forEach((s, si) => list2(s.cards, ["views", vi, "sections", si, "cards"]));
   });
   return out;
 }
@@ -11367,7 +11771,7 @@ function patch(ctx, key, change2) {
 function create(ctx, container, data) {
   const id = Math.random().toString(36).slice(2, 10);
   ctx.settings.update((x) => {
-    x.ownCards = { ...x.ownCards || {}, [id]: { style: "panel", css: "", span: 1, ...data } };
+    x.ownCards = { ...x.ownCards || {}, [id]: { style: "panel", css: "", span: 1, ...container.startsWith("tab:") ? { width: 2 } : {}, ...data } };
   });
   ctx.settings.add(container, CARD_PREFIX + id, []);
 }
@@ -11496,12 +11900,12 @@ function sizeSheet(ctx, key, slot, body, getEl) {
   const sheet = openSheet(ctx, { title: "Gr\xF6\xDFe", subtitle: "Gilt nur f\xFCr diese Karte" });
   let width = Number.isFinite(data.width) ? data.width : data.span === 3 ? 0 : data.span || 1;
   let height = cur.height;
-  const label = (v) => v ? `${v} px` : "Automatisch";
-  const hv = h("b", {}, label(height));
+  const label2 = (v) => v ? `${v} px` : "Automatisch";
+  const hv = h("b", {}, label2(height));
   const slider2 = h("input", { type: "range", min: "0", max: "1400", step: "10", value: String(height), class: "hp-slider", style: "width:100%" });
   slider2.addEventListener("input", () => {
     height = Number(slider2.value);
-    hv.textContent = label(height);
+    hv.textContent = label2(height);
     applyHeight(getEl(), body, height);
   });
   slider2.addEventListener("change", () => patch(ctx, key, { height }));
@@ -11520,7 +11924,7 @@ function sizeSheet(ctx, key, slot, body, getEl) {
     h("div", { class: "hp-cardedit-btns" }, h("button", { class: "hp-chip", onclick: () => {
       height = 0;
       slider2.value = "0";
-      hv.textContent = label(0);
+      hv.textContent = label2(0);
       applyHeight(getEl(), body, 0);
       patch(ctx, key, { height: 0 });
     } }, icon("mdi:restore"), "H\xF6he automatisch"))
@@ -11598,8 +12002,8 @@ function cardTile(ctx, key, { container }) {
   const size = cardSize(data);
   if (size.height) applyHeight(null, body, size.height);
   if (ctx.editing) {
-    const b = (ic, label, fn) => {
-      const x = h("button", { class: "hp-round", "aria-label": label, title: label }, icon(ic));
+    const b = (ic, label2, fn) => {
+      const x = h("button", { class: "hp-round", "aria-label": label2, title: label2 }, icon(ic));
       x.addEventListener("pointerdown", (e) => e.stopPropagation());
       x.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -11693,14 +12097,14 @@ function fuelChipText(hass, prefs) {
 function openFuel(ctx) {
   const prefs = fuelPrefs(ctx.settings.s);
   const sheet = openSheet(ctx, { title: t("fuel"), subtitle: prefs.kinds.map((k) => FUEL_LABEL[k]).join(" \xB7 "), cls: "qsheet fuel" });
-  const list = h("div", { class: "hp-qlist" });
-  sheet.body.append(list);
+  const list2 = h("div", { class: "hp-qlist" });
+  sheet.body.append(list2);
   const draw = (hs) => {
     const stations = pickedStations(hs, prefs);
     const best = cheapestByKind(hs, stations, prefs.kinds);
     const key = (s) => [stationOpen(hs, s) ? 0 : 1, fuelPrice(hs, s.prices[prefs.kinds[0]]) ?? 99];
     const sorted = [...stations].sort((a, b) => key(a)[0] - key(b)[0] || key(a)[1] - key(b)[1]);
-    list.replaceChildren(...sorted.length ? sorted.map((s) => {
+    list2.replaceChildren(...sorted.length ? sorted.map((s) => {
       const open = stationOpen(hs, s);
       const prices = FUEL_KINDS.filter((k) => s.prices[k]).map((k) => {
         const mine = prefs.kinds.includes(k);
@@ -11798,7 +12202,7 @@ function attachZoom(box, target, { ignore = "button, .hp-cam-pad, .hp-camfull-ct
   let pinch = null;
   let drag = null;
   let lastTap = 0;
-  let moved = false;
+  let moved2 = false;
   let pinched = false;
   box.style.touchAction = "none";
   target.style.transformOrigin = "50% 50%";
@@ -11822,13 +12226,13 @@ function attachZoom(box, target, { ignore = "button, .hp-cam-pad, .hp-camfull-ct
   box.addEventListener("pointerdown", (e) => {
     if (e.target.closest?.(ignore)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
-    if (pts.size === 1) moved = pinched = false;
+    if (pts.size === 1) moved2 = pinched = false;
     if (pts.size === 2) {
       pinched = true;
       const m = mid();
       pinch = { d: dist(), s: st.s, x: st.x, y: st.y, ...m };
       drag = null;
-      moved = true;
+      moved2 = true;
     } else if (pts.size === 1 && st.s > 1) {
       drag = { x: e.clientX, y: e.clientY, ox: st.x, oy: st.y };
     }
@@ -11838,7 +12242,7 @@ function attachZoom(box, target, { ignore = "button, .hp-cam-pad, .hp-camfull-ct
     if (!p) return;
     p.x = e.clientX;
     p.y = e.clientY;
-    if (Math.hypot(p.x - p.sx, p.y - p.sy) > TAP_SLOP) moved = true;
+    if (Math.hypot(p.x - p.sx, p.y - p.sy) > TAP_SLOP) moved2 = true;
     if (pinch && pts.size >= 2) {
       const m = mid();
       const { px, py, w, h: h2 } = rel(pinch.cx, pinch.cy);
@@ -11868,7 +12272,7 @@ function attachZoom(box, target, { ignore = "button, .hp-cam-pad, .hp-camfull-ct
       st = { s: 1, x: 0, y: 0 };
       apply();
     }
-    if (e.type !== "pointerup" || moved) {
+    if (e.type !== "pointerup" || moved2) {
       lastTap = 0;
       return;
     }
@@ -12194,17 +12598,17 @@ function camControls(hass, camId, picks = {}) {
     if (e.device_id !== dev || e.disabled_by || !hass.states[e.entity_id]) continue;
     const id = e.entity_id;
     const d = id.split(".")[0];
-    const tk = e.translation_key;
+    const tk2 = e.translation_key;
     if (d === "button") {
-      if (tk === "ptz_stop") stop = id;
-      else if (tk === "guard_go_to") home = id;
-      else if (REOLINK_MOVE[tk]) {
-        if (!move[REOLINK_MOVE[tk]]) move[REOLINK_MOVE[tk]] = id;
+      if (tk2 === "ptz_stop") stop = id;
+      else if (tk2 === "guard_go_to") home = id;
+      else if (REOLINK_MOVE[tk2]) {
+        if (!move[REOLINK_MOVE[tk2]]) move[REOLINK_MOVE[tk2]] = id;
       } else {
-        const key = MOVE[tk] ? tk : id.match(MOVE_RX)?.[1];
+        const key = MOVE[tk2] ? tk2 : id.match(MOVE_RX)?.[1];
         if (key && !move[MOVE[key]]) move[MOVE[key]] = id;
       }
-    } else if (d === "select" && tk === "ptz_preset") presets = id;
+    } else if (d === "select" && tk2 === "ptz_preset") presets = id;
     else if (d === "light" && !e.entity_category) lights.push(id);
     else if (d === "siren") sirens.push(id);
   }
@@ -12248,8 +12652,8 @@ function camControlEls(ctx, camId) {
     chips.push(b);
   }
   for (const id of c.sirens) {
-    const label = h("span", {}, t("cam_siren"));
-    const b = h("button", { class: "hp-chip hp-cam-ctl siren" }, icon("mdi:alarm-light-outline"), label);
+    const label2 = h("span", {}, t("cam_siren"));
+    const b = h("button", { class: "hp-chip hp-cam-ctl siren" }, icon("mdi:alarm-light-outline"), label2);
     twoTap(
       b,
       () => ctx.hass.callService("siren", ctx.hass.states[id]?.state === "on" ? "turn_off" : "turn_on", { entity_id: id }),
@@ -12361,9 +12765,9 @@ function openCamera(ctx, entityId) {
   });
   show(entityId);
 }
-function openCameraFull(ctx, entityId, list = [entityId], { title: heading = "", subtitle = "", actions = [], limit = 10 * 60 * 1e3, cls = "", sound = false } = {}) {
+function openCameraFull(ctx, entityId, list2 = [entityId], { title: heading = "", subtitle = "", actions = [], limit = 10 * 60 * 1e3, cls = "", sound = false } = {}) {
   if (!ctx.hass.states[entityId]) return;
-  const cams = list.includes(entityId) ? list : [entityId, ...list];
+  const cams = list2.includes(entityId) ? list2 : [entityId, ...list2];
   let idx = cams.indexOf(entityId);
   const areaName2 = (id) => ctx.model.areaById.get(ctx.model.areaOf[id])?.name;
   const zin = h("div", { class: "hp-zoom-in" });
@@ -12525,10 +12929,10 @@ function editChip(ctx, key, kind, areaName2, after) {
   if (kind === "tap") return tapChip(ctx, key, areaName2, after);
   if (kind === "confirm") return confirmChip(ctx, key, areaName2, after);
   const on = kind === "count" ? isUncounted(ctx, key) : isMeter(ctx, key);
-  const text = kind === "count" ? on ? t("not_counted") : t("counts_short") : on ? t("meter_short") : t("switch_short");
+  const text2 = kind === "count" ? on ? t("not_counted") : t("counts_short") : on ? t("meter_short") : t("switch_short");
   const ic = kind === "count" ? on ? "mdi:minus-circle-outline" : "mdi:counter" : on ? "mdi:flash" : "mdi:power";
-  const label = kind === "count" ? t("not_counted") : t("meter_only");
-  const btn2 = h("button", { class: `hp-chip small ${on ? "active" : ""}`, "aria-label": label, title: label }, icon(ic), h("span", {}, text));
+  const label2 = kind === "count" ? t("not_counted") : t("meter_only");
+  const btn2 = h("button", { class: `hp-chip small ${on ? "active" : ""}`, "aria-label": label2, title: label2 }, icon(ic), h("span", {}, text2));
   btn2.addEventListener("click", (e) => {
     e.stopPropagation();
     if (kind === "count") ctx.settings.toggleUncounted(key);
@@ -12624,12 +13028,12 @@ function createTile(ctx, entityId, { size = 1, areaName: areaName2, variant = "t
   const iconBox = h("div", { class: "hp-tile-icon" }, ic);
   const nameEl = h("div", { class: "hp-tile-name" });
   const stateEl = h("div", { class: "hp-tile-state" });
-  const text = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
+  const text2 = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
   let art = null;
   let controls = null;
   let sw = null;
   if (variant === "row") {
-    el.append(iconBox, text);
+    el.append(iconBox, text2);
     if (TOGGLE_ROW.has(d) && !meter) {
       sw = toggleSwitch(isOn(st0), () => tapAction(ctx, entityId));
       el.append(h("div", { class: "hp-row-end" }, sw));
@@ -12653,7 +13057,7 @@ function createTile(ctx, entityId, { size = 1, areaName: areaName2, variant = "t
       keepSnapshot(el, art, () => ctx.hass.states[entityId]);
     }
     const act = d === "climate" || d === "water_heater" ? h("span", { class: "hp-act", hidden: true }, icon("mdi:fire")) : null;
-    el.append(h("div", { class: "hp-tile-top" }, iconBox, act), text);
+    el.append(h("div", { class: "hp-tile-top" }, iconBox, act), text2);
     if (act) el._act = act;
     if (QUICK_ICON.has(d) && !meter) {
       iconBox.classList.add("hp-quick");
@@ -12876,17 +13280,17 @@ function createSeparator(ctx, container, key, title) {
 function createScenePill(ctx, entityId, container) {
   const st = ctx.hass.states[entityId];
   const name = st?.attributes.friendly_name || entityId;
-  const label = h("span", {}, name);
+  const label2 = h("span", {}, name);
   const el = h(
     "div",
     { class: "hp-scene", dataset: { key: entityId }, role: "button", tabindex: "0", title: name },
     icon(entityIcon(ctx.hass, st)),
-    label
+    label2
   );
   const disarm = () => {
     clearTimeout(el._disarm);
     el.classList.remove("armed");
-    label.textContent = name;
+    label2.textContent = name;
   };
   const minus = h("button", { class: "hp-edit-minus", "aria-label": t("hide") }, icon("mdi:minus"));
   minus.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -12904,7 +13308,7 @@ function createScenePill(ctx, entityId, container) {
       }
       if (ctx.settings.s.sceneConfirm !== false && !el.classList.contains("armed")) {
         el.classList.add("armed");
-        label.textContent = t("scene_confirm");
+        label2.textContent = t("scene_confirm");
         clearTimeout(el._disarm);
         el._disarm = setTimeout(disarm, 4e3);
         return;
@@ -12925,73 +13329,6 @@ function createScenePill(ctx, entityId, container) {
 // custom_components/hauspanel/frontend/lib/layouts.js
 init_domains();
 init_fit();
-
-// custom_components/hauspanel/frontend/lib/drag.js
-function sortable(box, { onDrop, handle, axis } = {}) {
-  let drag = null;
-  box.addEventListener("pointerdown", (e) => {
-    if (!box.closest(".editing")) return;
-    if (e.button !== 0) return;
-    const item = e.target.closest("[data-key]");
-    const inner = e.target.closest("button, input, select, .hp-slider");
-    if (inner && inner !== item) return;
-    if (!item || item.parentElement !== box) return;
-    if (handle && !e.target.closest(handle)) return;
-    drag = { item, startX: e.clientX, startY: e.clientY, active: false, id: e.pointerId };
-    window.addEventListener("pointermove", move, { passive: false });
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  });
-  const move = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.startX;
-    const dy = e.clientY - drag.startY;
-    if (!drag.active) {
-      if (Math.hypot(dx, dy) < 6) return;
-      drag.active = true;
-      drag.item.classList.add("dragging");
-      box.classList.add("sorting");
-      try {
-        drag.item.setPointerCapture(e.pointerId);
-      } catch {
-      }
-    }
-    e.preventDefault();
-    drag.item.style.transform = `translate(${axis === "y" ? 0 : dx}px, ${axis === "x" ? 0 : dy}px)`;
-    drag.item.style.pointerEvents = "none";
-    const under = (box.getRootNode().elementFromPoint ? box.getRootNode() : document).elementFromPoint(e.clientX, e.clientY);
-    drag.item.style.pointerEvents = "";
-    const target = under?.closest?.("[data-key]");
-    let over = target;
-    while (over && over.parentElement !== box) over = over.parentElement?.closest?.("[data-key]");
-    if (!over || over === drag.item) return;
-    const before = drag.item.getBoundingClientRect();
-    const items = [...box.children];
-    const after = items.indexOf(over) > items.indexOf(drag.item);
-    box.insertBefore(drag.item, after ? over.nextSibling : over);
-    const now = drag.item.getBoundingClientRect();
-    drag.startX += now.left - before.left;
-    drag.startY += now.top - before.top;
-    drag.item.style.transform = `translate(${axis === "y" ? 0 : e.clientX - drag.startX}px, ${axis === "x" ? 0 : e.clientY - drag.startY}px)`;
-  };
-  const end = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
-    const was = drag.active;
-    drag.item.classList.remove("dragging");
-    drag.item.style.transform = "";
-    box.classList.remove("sorting");
-    drag = null;
-    if (was) {
-      const keys = [...box.children].map((c) => c.dataset.key).filter(Boolean);
-      onDrop?.(keys);
-    }
-  };
-}
-
-// custom_components/hauspanel/frontend/lib/layouts.js
 init_i18n();
 
 // custom_components/hauspanel/frontend/lib/sidepanel.js
@@ -13188,8 +13525,8 @@ function moonPhase(hass) {
   const p = MOON_PHASES[phase];
   return p ? { id, phase, icon: p[0], share: p[1] } : null;
 }
-function moonPath(share, r = 20) {
-  const s = (share % 1 + 1) % 1;
+function moonPath(share2, r = 20) {
+  const s = (share2 % 1 + 1) % 1;
   if (Math.abs(s) < 0.01 || Math.abs(s - 1) < 0.01) return "";
   const c = r;
   if (Math.abs(s - 0.5) < 0.01) return `M${c} 0A${r} ${r} 0 1 1 ${c} ${2 * r}A${r} ${r} 0 1 1 ${c} 0Z`;
@@ -13570,16 +13907,16 @@ var Agenda = class {
     const hass = this.ctx.hass;
     const out = [];
     await Promise.all(
-      this.todoLists().map(async (list) => {
+      this.todoLists().map(async (list2) => {
         try {
-          const res = await hass.callWS({ type: "todo/item/list", entity_id: list });
+          const res = await hass.callWS({ type: "todo/item/list", entity_id: list2 });
           for (const it of res.items || []) {
             if (it.status !== "needs_action") continue;
             const due = parseDue(it.due);
-            out.push({ list, uid: it.uid, summary: it.summary, due: due?.date || null, allDay: due?.allDay ?? true });
+            out.push({ list: list2, uid: it.uid, summary: it.summary, due: due?.date || null, allDay: due?.allDay ?? true });
           }
         } catch (err) {
-          console.warn("HausPanel: todo", list, err);
+          console.warn("HausPanel: todo", list2, err);
         }
       })
     );
@@ -13607,8 +13944,8 @@ var Agenda = class {
     this.items = this.items.filter((i) => i !== item);
     this.onChange();
   }
-  async addItem(list, summary) {
-    await this.ctx.hass.callService("todo", "add_item", { entity_id: list, item: summary });
+  async addItem(list2, summary) {
+    await this.ctx.hass.callService("todo", "add_item", { entity_id: list2, item: summary });
     this._refreshSoon();
   }
 };
@@ -13705,15 +14042,15 @@ function openEventEditor(ctx, { ev = null, day: day3 = /* @__PURE__ */ new Date(
     return new Date(y, m - 1, d);
   })() : new Date(v);
   const fields = () => ({ summary: title.value, allDay, start: parse(from.value), last: parse(to.value), location: loc.value, description: desc.value });
-  const label = (txt, el) => h("label", { class: "hp-ev-field" }, h("small", {}, txt), el);
+  const label2 = (txt, el) => h("label", { class: "hp-ev-field" }, h("small", {}, txt), el);
   const form = h(
     "div",
     { class: "hp-ev-form" },
     title,
-    ...ev ? [] : [label(t("calendar"), calSel)],
+    ...ev ? [] : [label2(t("calendar"), calSel)],
     h("div", { class: "hp-ev-allday" }, allBtn),
-    label(t("cal_from"), from),
-    label(t("cal_to"), to),
+    label2(t("cal_from"), from),
+    label2(t("cal_to"), to),
     loc,
     desc,
     err
@@ -13852,9 +14189,9 @@ function calendarParts(ctx) {
     dayList.replaceChildren(
       h("div", { class: "hp-day-head" }, h("span", {}, formatDate(hass, selected, { weekday: "long", day: "numeric", month: "long" })), ...canAdd2() ? [plusBtn(selected)] : [])
     );
-    const list = events.filter((e) => sameDay(e.start, selected) || e.start < selected && e.end > selected);
-    if (!list.length) dayList.append(h("div", { class: "hp-empty" }, t("no_events")));
-    list.forEach((e) => dayList.append(eventRow(ctx, e, canTouch(e) ? tapEvent : null)));
+    const list2 = events.filter((e) => sameDay(e.start, selected) || e.start < selected && e.end > selected);
+    if (!list2.length) dayList.append(h("div", { class: "hp-empty" }, t("no_events")));
+    list2.forEach((e) => dayList.append(eventRow(ctx, e, canTouch(e) ? tapEvent : null)));
   };
   const draw = () => {
     for (const b of [...views.children, ...viewsBody.children]) b.classList.toggle("active", b.dataset.v === view);
@@ -13979,9 +14316,9 @@ function openReminders(ctx) {
     const over = ctx.agenda.overdue();
     const today2 = ctx.agenda.dueToday();
     const rest = ctx.agenda.items.filter((i) => !over.includes(i) && !today2.includes(i));
-    const section2 = (label, items, cls) => {
+    const section2 = (label2, items, cls) => {
       if (!items.length) return;
-      sheet.body.append(h("div", { class: `hp-group-label ${cls || ""}` }, label));
+      sheet.body.append(h("div", { class: `hp-group-label ${cls || ""}` }, label2));
       items.forEach((i) => sheet.body.append(itemRow(ctx, i, draw)));
     };
     section2(t("overdue"), over, "red");
@@ -14001,7 +14338,7 @@ function openReminders(ctx) {
 var TODAY_MAX = [3, 5, 8, 0];
 function todayShown(evs, items, max) {
   const n = TODAY_MAX.includes(Number(max)) ? Number(max) : 3;
-  const cut = (list) => n ? list.slice(0, n) : [...list];
+  const cut = (list2) => n ? list2.slice(0, n) : [...list2];
   const e = cut(evs || []);
   const i = cut(items || []);
   return { evs: e, items: i, more: (evs || []).length + (items || []).length - e.length - i.length };
@@ -14205,11 +14542,11 @@ function statusPill(ctx, id, { byRoom = false } = {}) {
   ctx.live.push(el);
   return el;
 }
-function openGroupSheet(ctx, ids, label) {
-  const sheet = openSheet(ctx, { title: label, subtitle: t("n_devices", { n: ids.length }), cls: "spill-list" });
-  const list = h("div", { class: "hp-spill-grid" }, [...ids].sort((a, b) => roomLabel(ctx, a).localeCompare(roomLabel(ctx, b))).map((id) => statusPill(ctx, id, { byRoom: true })));
-  sheet.body.append(list);
-  sheet.updaters.push((hs) => list.childNodes.forEach((p) => p.update(hs)));
+function openGroupSheet(ctx, ids, label2) {
+  const sheet = openSheet(ctx, { title: label2, subtitle: t("n_devices", { n: ids.length }), cls: "spill-list" });
+  const list2 = h("div", { class: "hp-spill-grid" }, [...ids].sort((a, b) => roomLabel(ctx, a).localeCompare(roomLabel(ctx, b))).map((id) => statusPill(ctx, id, { byRoom: true })));
+  sheet.body.append(list2);
+  sheet.updaters.push((hs) => list2.childNodes.forEach((p) => p.update(hs)));
 }
 function closeAction(hass, id) {
   const target = domainOf(id) === "binary_sensor" ? linkedCover(hass, id) : id;
@@ -14305,8 +14642,8 @@ var hazardPill = (ctx, ids) => {
   const hz = hazardInfo(ctx.hass, ids);
   return groupPill(ctx, ids, { iconName: hz.icon, label: hz.label });
 };
-function groupPill(ctx, ids, { iconName, label }) {
-  const name = h("b", {}, label);
+function groupPill(ctx, ids, { iconName, label: label2 }) {
+  const name = h("b", {}, label2);
   const state = h("small", {});
   const el = h(
     "div",
@@ -14315,7 +14652,7 @@ function groupPill(ctx, ids, { iconName, label }) {
     h("div", { class: "hp-spill-text" }, name, state)
   );
   el.addEventListener("click", () => {
-    if (!ctx.editing) openGroupSheet(ctx, ids, label);
+    if (!ctx.editing) openGroupSheet(ctx, ids, label2);
   });
   el.update = (hass) => {
     const bad = ids.filter((id) => isAlert(hass, id));
@@ -14384,9 +14721,9 @@ function openSecuritySheet(ctx) {
       const openIds2 = ids.filter(alert);
       const restIds = ids.filter((k) => !alert(k));
       pills = [];
-      const part = (title, list, cls) => {
-        if (!list.length) return null;
-        const rows = list.map(rowFor);
+      const part2 = (title, list2, cls) => {
+        if (!list2.length) return null;
+        const rows = list2.map(rowFor);
         pills.push(...rows);
         return h("section", { class: `hp-sec-part ${cls}` }, h("div", { class: "hp-group-label" }, title), h("div", { class: "hp-sec-list" }, rows));
       };
@@ -14394,8 +14731,8 @@ function openSecuritySheet(ctx) {
       body.replaceChildren(...[
         hero2,
         ids.length ? null : h("div", { class: "hp-empty small" }, t("sec_sheet_empty")),
-        part(t("sec_open_now"), openIds2, "open"),
-        part(t("sec_all_good"), restIds, "rest")
+        part2(t("sec_open_now"), openIds2, "open"),
+        part2(t("sec_all_good"), restIds, "rest")
       ].filter(Boolean));
       updHero(ctx.hass);
       return;
@@ -14766,11 +15103,11 @@ function listRow(ctx, id, right) {
   el.ic = ic;
   return el;
 }
-var empty = (text) => h("div", { class: "hp-qempty" }, text);
+var empty = (text2) => h("div", { class: "hp-qempty" }, text2);
 function openLightSheet(ctx, lights) {
   const sheet = openSheet(ctx, { title: t("cat_light"), cls: "qsheet" });
   const shown = new Set(lights().filter((id) => isOn(ctx.hass.states[id])));
-  const list = h("div", { class: "hp-qlist" });
+  const list2 = h("div", { class: "hp-qlist" });
   const offAll = h("button", { class: "hp-btn solid" }, icon("mdi:power"), t("all_lights_off_btn"));
   offAll.addEventListener("click", () => switchLights(ctx, lights(), false));
   const draw = (hass) => {
@@ -14778,7 +15115,7 @@ function openLightSheet(ctx, lights) {
     const ids = [...shown].sort((a, b) => roomOf(ctx, a).localeCompare(roomOf(ctx, b)) || a.localeCompare(b));
     const on = ids.filter((id) => isOn(hass.states[id])).length;
     sheet.el.querySelector(".hp-sheet-sub")?.replaceChildren(on ? t("n_on", { n: on }) : t("all_off"));
-    list.replaceChildren(...ids.map((id) => {
+    list2.replaceChildren(...ids.map((id) => {
       const st = hass.states[id];
       const sw = toggleSwitch(isOn(st), () => {
         if (confirmFirst(ctx, id)) hass.callService("light", "toggle", { entity_id: id });
@@ -14789,11 +15126,11 @@ function openLightSheet(ctx, lights) {
       row3.classList.toggle("on", isOn(st));
       return row3;
     }));
-    if (!ids.length) list.append(empty(t("no_lights_on")));
+    if (!ids.length) list2.append(empty(t("no_lights_on")));
     offAll.hidden = !on;
   };
   if (!sheet.el.querySelector(".hp-sheet-sub")) sheet.el.querySelector(".hp-sheet-titles").append(h("div", { class: "hp-sheet-sub" }));
-  sheet.body.append(list, h("div", { class: "hp-sheet-actions" }, offAll));
+  sheet.body.append(list2, h("div", { class: "hp-sheet-actions" }, offAll));
   draw(ctx.hass);
   sheet.updaters.push(draw);
 }
@@ -14810,7 +15147,7 @@ function openClimateSheet(ctx, climates, { title = null } = {}) {
     row3.temp = temp;
     return row3;
   });
-  const list = h("div", { class: "hp-qlist" }, rows);
+  const list2 = h("div", { class: "hp-qlist" }, rows);
   const num6 = (v) => Number.isFinite(Number(v)) && v !== null ? formatNumber(ctx.hass, Number(v), 1) : null;
   const draw = (hass) => {
     rows.forEach((row3, i) => {
@@ -14826,7 +15163,7 @@ function openClimateSheet(ctx, climates, { title = null } = {}) {
     const n = ids.filter((id) => heats(hass, id)).length;
     sub.textContent = n ? t("n_heating", { n }) : t("n_devices", { n: ids.length });
   };
-  sheet.body.append(list);
+  sheet.body.append(list2);
   draw(ctx.hass);
   sheet.updaters.push(draw);
 }
@@ -15040,7 +15377,7 @@ function activityState(state) {
   if (/\b(hot water|warm water|dhw|ww)\b/.test(v)) return "hot_water";
   return /\bdefrost(ing)?\b/.test(v) ? "defrost" : "running";
 }
-var stateText2 = (act, running, hot) => act && ACT_TEXT[act] ? t(ACT_TEXT[act]) : running ? hot ? t("hp_hot_water") : t("hp_heating") : t("hp_idle");
+var stateText2 = (act, running2, hot) => act && ACT_TEXT[act] ? t(ACT_TEXT[act]) : running2 ? hot ? t("hp_hot_water") : t("hp_heating") : t("hp_idle");
 function hpSlots(hass, dev) {
   const out = {};
   for (const e of Object.values(hass.entities || {})) {
@@ -15112,21 +15449,21 @@ function partOn(hass, s, k) {
 function hpState(hass, s, pumpIds) {
   const act = activityState(hass.states[s.activity]?.state);
   const prio = s.prio ? prioOf(hass, s) : null;
-  const running = act ? RUNNING2.has(act) : s.prio ? !!prio && prio !== "off" : pumpIds.some((id) => hass.states[id]?.state === "on");
-  return { act, running, hot: act ? act === "hot_water" : partOn(hass, s, "valve3") };
+  const running2 = act ? RUNNING2.has(act) : s.prio ? !!prio && prio !== "off" : pumpIds.some((id) => hass.states[id]?.state === "on");
+  return { act, running: running2, hot: act ? act === "hot_water" : partOn(hass, s, "valve3") };
 }
 var pumps = (hass, dev) => Object.values(hass.entities).filter((e) => e.device_id === dev && /^binary_sensor\..*_(wasserpumpe|water_pump)_\d+$/.test(e.entity_id)).map((e) => e.entity_id);
-function runningParts(hass, s, pumpIds, running) {
+function runningParts(hass, s, pumpIds, running2) {
   const on = (id) => !!id && hass.states[id]?.state === "on";
   const demand = s.demand ? Number(hass.states[s.demand]?.state) : NaN;
   const parts = [];
-  if (s.activity && (running || demand > 0)) parts.push(["mdi:air-conditioner", t("hp_compressor"), "comp"]);
+  if (s.activity && (running2 || demand > 0)) parts.push(["mdi:air-conditioner", t("hp_compressor"), "comp"]);
   if (on(s.pc1)) parts.push(["mdi:pump", t("hp_circuit_pump"), "pc1"]);
   if (on(s.circ)) parts.push(["mdi:water-sync", t("hp_circ"), "circ"]);
   pumpIds.forEach((id, i) => {
     if (on(id)) parts.push(["mdi:pump", t("hp_pump_n", { n: i + 1 }), ""]);
   });
-  if (s.prio && running) parts.push(["mdi:pump", t("hp_pump_n", { n: 1 }), ""]);
+  if (s.prio && running2) parts.push(["mdi:pump", t("hp_pump_n", { n: 1 }), ""]);
   for (const [k, ic, l] of [["valve3", "mdi:valve", "hp_valve"], ["rod", "mdi:heating-coil", "hp_rod"], ["boost1", "mdi:fire", "hp_backup"]]) {
     if (partOn(hass, s, k)) parts.push([ic, t(l), k]);
   }
@@ -15149,9 +15486,9 @@ function boostCall(hass, p, chargeId) {
 }
 function heatPumpText(hass, p) {
   const s = hpSlots(hass, p.dev);
-  const { act, running, hot } = hpState(hass, s, pumps(hass, p.dev));
+  const { act, running: running2, hot } = hpState(hass, s, pumps(hass, p.dev));
   const tank = num(hass, s.tank);
-  return [stateText2(act, running, hot), tank != null ? `${fmt(hass, tank, 0)}\xB0 ${t("hp_tank_short")}` : null].filter(Boolean).join(" \xB7 ");
+  return [stateText2(act, running2, hot), tank != null ? `${fmt(hass, tank, 0)}\xB0 ${t("hp_tank_short")}` : null].filter(Boolean).join(" \xB7 ");
 }
 function openHeatPump(ctx, p) {
   const hass = ctx.hass;
@@ -15211,8 +15548,8 @@ function openHeatPump(ctx, p) {
   });
   sheet.body.append(scene, stats, parts, hints, chart2, h("div", { class: "hp-sheet-actions hp-app-foot" }, ...canBoost ? [boost] : [], ...moreId ? [more] : []));
   const update = (hs) => {
-    const { act, running, hot } = hpState(hs, s, pumpIds);
-    scene.classList.toggle("run", running);
+    const { act, running: running2, hot } = hpState(hs, s, pumpIds);
+    scene.classList.toggle("run", running2);
     scene.classList.toggle("dhw", hot);
     const fq = num(hs, s.fan);
     const demand = num(hs, s.demand);
@@ -15226,11 +15563,11 @@ function openHeatPump(ctx, p) {
     tankT.textContent = tv != null ? `${fmt(hs, tv, 0)}\xB0` : "\u2013";
     hcFlowT.textContent = live2(hs, s.hcFlow) ? `${fmt(hs, num(hs, s.hcFlow), 1)}\xB0` : "";
     hcRetT.textContent = live2(hs, s.hcReturn) ? `${fmt(hs, num(hs, s.hcReturn), 1)}\xB0` : "";
-    const spread = circuitSpread(hs, s);
-    sSpread.set(spread != null ? `${fmt(hs, spread, 1)} K` : "\u2013");
+    const spread2 = circuitSpread(hs, s);
+    sSpread.set(spread2 != null ? `${fmt(hs, spread2, 1)} K` : "\u2013");
     tankFill.style.height = `${tv != null ? Math.max(8, Math.min(100, (tv - 20) / 40 * 100)) : 0}%`;
-    mode.textContent = stateText2(act, running, hot);
-    mode.dataset.phase = running ? "run" : "";
+    mode.textContent = stateText2(act, running2, hot);
+    mode.dataset.phase = running2 ? "run" : "";
     const w = watts(hs, powerId);
     sPow.set(w != null ? formatWatts(hs, w) : "\u2013");
     sPow.hidden = !powerId;
@@ -15240,16 +15577,16 @@ function openHeatPump(ctx, p) {
     const dem = num(hs, s.demand);
     sDemand.set(dem != null ? `${Math.round(dem)} %` : "\u2013");
     sDemand.hidden = !s.demand;
-    const onParts = runningParts(hs, s, pumpIds, running);
+    const onParts = runningParts(hs, s, pumpIds, running2);
     parts.replaceChildren(
       h("small", { class: "lbl" }, t("hp_running_now")),
       ...onParts.length ? onParts.map(([ic, l, k]) => h("span", { class: `hp-hp-part on ${k}` }, icon(ic), l)) : [h("span", { class: "hp-hp-part" }, icon("mdi:sleep"), t("hp_all_quiet"))]
     );
-    const list = [];
-    if (act === "alarm") list.push(hint("mdi:alert", t("hp_alarm"), true));
-    if (["rod", "boost1", "boost2"].some((k) => partOn(hs, s, k))) list.push(hint("mdi:heating-coil", t("hp_rod_on"), true));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    const list2 = [];
+    if (act === "alarm") list2.push(hint("mdi:alert", t("hp_alarm"), true));
+    if (["rod", "boost1", "boost2"].some((k) => partOn(hs, s, k))) list2.push(hint("mdi:heating-coil", t("hp_rod_on"), true));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     if (canBoost) {
       const on = chargeId ? hs.states[chargeId]?.state === "on" : hs.states[p.wh]?.attributes.operation_mode === "force_hot_water";
       boost.classList.toggle("lit", on);
@@ -15349,9 +15686,9 @@ function frigateOutdoor(hass, { only = null } = {}) {
   const keys = outdoor.flatMap((id) => {
     const a = hass.states[id].attributes;
     const key = id.split(".")[1].replace(/_frigate$/, "");
-    const label = a.friendly_name || a.camera_name || key;
-    names[key] = label;
-    names[a.camera_name] = label;
+    const label2 = a.friendly_name || a.camera_name || key;
+    names[key] = label2;
+    names[a.camera_name] = label2;
     return [.../* @__PURE__ */ new Set([key, a.camera_name])];
   });
   return { instance: hass.states[outdoor[0]].attributes.client_id, cameras: keys, names };
@@ -15363,8 +15700,8 @@ async function loadVisits(hass, { hours = 24, labels = ["person", "car", "dog", 
     const q = { type: "frigate/events/get", instance_id: f.instance, cameras: f.cameras, limit, has_snapshot: true, after: Math.floor(Date.now() / 1e3 - hours * 3600) };
     if (labels) q.labels = labels;
     const r = await hass.callWS(q);
-    const list = typeof r === "string" ? JSON.parse(r) : r;
-    return (list || []).map((e) => ({ ...e, camName: f.names[e.camera] || e.camera, instance: f.instance }));
+    const list2 = typeof r === "string" ? JSON.parse(r) : r;
+    return (list2 || []).map((e) => ({ ...e, camName: f.names[e.camera] || e.camera, instance: f.instance }));
   } catch {
     return [];
   }
@@ -15436,12 +15773,12 @@ function openVisitors(ctx) {
   };
   const draw = () => {
     chipEls.forEach(([k, b]) => b.classList.toggle("active", k === filter));
-    const list = events.filter((e) => filter === "all" || (filter === "animal" ? ["dog", "cat"].includes(e.label) : e.label === filter));
-    if (!list.length) {
+    const list2 = events.filter((e) => filter === "all" || (filter === "animal" ? ["dog", "cat"].includes(e.label) : e.label === filter));
+    if (!list2.length) {
       grid.replaceChildren(h("div", { class: "hp-qempty" }, t("vis_none")));
       return;
     }
-    grid.replaceChildren(...list.map((e) => {
+    grid.replaceChildren(...list2.map((e) => {
       const name = subLabel(e);
       const el = h(
         "button",
@@ -15455,8 +15792,8 @@ function openVisitors(ctx) {
     }));
   };
   chipEls.forEach(([k, b]) => b.classList.toggle("active", k === filter));
-  loadVisits(hass, { hours: 48 }).then((list) => {
-    events = list;
+  loadVisits(hass, { hours: 48 }).then((list2) => {
+    events = list2;
     draw();
   });
 }
@@ -15486,8 +15823,8 @@ async function openMotionCams(ctx, defaults, onDone = () => {
     setMotionCamPref(hass, [...chosen]).catch(() => {
     });
   };
-  const list = h("div", { class: "hp-qlist" });
-  const draw = () => list.replaceChildren(...all.map((id) => {
+  const list2 = h("div", { class: "hp-qlist" });
+  const draw = () => list2.replaceChildren(...all.map((id) => {
     const sw = toggleSwitch(chosen.has(id), () => {
       if (chosen.has(id)) chosen.delete(id);
       else chosen.add(id);
@@ -15517,7 +15854,7 @@ async function openMotionCams(ctx, defaults, onDone = () => {
   });
   sheet.body.append(
     h("p", { class: "hp-muted small" }, t("sec_recent_cams_hint")),
-    all.length ? list : h("div", { class: "hp-qempty" }, t("sec_recent_no_cams")),
+    all.length ? list2 : h("div", { class: "hp-qempty" }, t("sec_recent_no_cams")),
     h("div", { class: "hp-sheet-actions hp-app-foot" }, reset)
   );
 }
@@ -15532,7 +15869,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
     const d = new Date(ts * 1e3);
     return (/* @__PURE__ */ new Date()).toDateString() === d.toDateString() ? clock(hass, d) : `${formatDate(hass, d, { weekday: "short" })} ${clock(hass, d)}`;
   };
-  const label = (e) => subLabel(e) || t(`vis_l_${e.label}`) || e.label;
+  const label2 = (e) => subLabel(e) || t(`vis_l_${e.label}`) || e.label;
   pick.addEventListener("click", () => openMotionCams(ctx, camIds, () => load3()));
   const clipItem = (c) => {
     const camName = hass.states[c.camera]?.attributes?.friendly_name || c.camera;
@@ -15584,11 +15921,11 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
     const only = own ?? camIds;
     big.hidden = true;
     big.replaceChildren();
-    const [list, clips] = await Promise.all([
+    const [list2, clips] = await Promise.all([
       hasFrigate && only.length ? loadVisits(hass, { hours: 72, labels: null, limit, only }) : [],
       hasClips ? cameraClips(hass, ctx.settings.s, { limit }).catch(() => []) : []
     ]);
-    const merged = [...list.map((e) => ({ ts: e.start_time, e })), ...clips.map((c) => ({ ts: c.at ? c.at.getTime() / 1e3 : 0, c }))].sort((a, b) => b.ts - a.ts).slice(0, limit);
+    const merged = [...list2.map((e) => ({ ts: e.start_time, e })), ...clips.map((c) => ({ ts: c.at ? c.at.getTime() / 1e3 : 0, c }))].sort((a, b) => b.ts - a.ts).slice(0, limit);
     if (!merged.length) {
       grid.replaceChildren(h("div", { class: "hp-qempty" }, t(hasClips || only.length ? "sec_recent_none" : "sec_recent_no_pick")));
       return;
@@ -15614,7 +15951,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
         { class: `hp-vis-item ${e.label} ${subLabel(e) ? "known" : ""} ${e.has_clip ? "clip" : ""}` },
         img,
         h("span", { class: "tag" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor")),
-        h("div", { class: "cap" }, h("b", {}, label(e)), h("small", {}, `${when2(e.start_time)} \xB7 ${e.camName}`))
+        h("div", { class: "cap" }, h("b", {}, label2(e)), h("small", {}, `${when2(e.start_time)} \xB7 ${e.camName}`))
       );
       el.addEventListener("click", () => {
         const close = h("button", { class: "hp-round ghost small", "aria-label": t("close") }, icon("mdi:close"));
@@ -15672,7 +16009,7 @@ function recentMotions(ctx, camIds, { limit = 6 } = {}) {
         big.replaceChildren(
           media,
           ...wait ? [wait] : [],
-          h("div", { class: "cap" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor"), h("b", {}, label(e)), h("small", {}, `${e.camName} \xB7 ${when2(e.start_time)}`)),
+          h("div", { class: "cap" }, icon(LABEL_IC[e.label] || "mdi:motion-sensor"), h("b", {}, label2(e)), h("small", {}, `${e.camName} \xB7 ${when2(e.start_time)}`)),
           full,
           close
         );
@@ -15727,11 +16064,11 @@ function dwdWarnings(st) {
   for (let i = 1; i <= MAX_DWD; i++) {
     const w = a[`warning_${i}`] || {};
     const headline = str(a[`warning_${i}_headline`] ?? w.headline) || str(a[`warning_${i}_name`] ?? w.event);
-    const text = str(a[`warning_${i}_description`] ?? w.description);
-    if (!headline && !text) break;
+    const text2 = str(a[`warning_${i}_description`] ?? w.description);
+    if (!headline && !text2) break;
     out.push({
-      headline: headline || text,
-      text: headline ? text : "",
+      headline: headline || text2,
+      text: headline ? text2 : "",
       instruction: str(a[`warning_${i}_instruction`] ?? w.instruction),
       from: str(a[`warning_${i}_start`] ?? w.start_time),
       to: str(a[`warning_${i}_end`] ?? w.end_time),
@@ -15759,11 +16096,11 @@ function ninaWarnings(hass, id) {
   const a = st.attributes || {};
   const d = str(a.headline) ? {} : ninaDetails(hass, id);
   const headline = str(a.headline) || str(d.headline);
-  const text = str(a.description);
-  if (!headline && !text) return [];
+  const text2 = str(a.description);
+  if (!headline && !text2) return [];
   return [{
-    headline: headline || text,
-    text: headline ? text : "",
+    headline: headline || text2,
+    text: headline ? text2 : "",
     instruction: str(a.recommended_actions),
     from: str(a.start) || str(d.start),
     to: str(a.expires) || str(d.expires),
@@ -15773,12 +16110,12 @@ function ninaWarnings(hass, id) {
 function warningInfo(hass, id) {
   const platform = hass?.entities?.[id]?.platform;
   if (platform !== DWD && platform !== NINA) return null;
-  const list = platform === DWD ? dwdWarnings(hass.states?.[id]) : ninaWarnings(hass, id);
-  return list.map((w, i) => ({ w, i })).sort((a, b) => b.w.level - a.w.level || a.i - b.i).map((x) => x.w);
+  const list2 = platform === DWD ? dwdWarnings(hass.states?.[id]) : ninaWarnings(hass, id);
+  return list2.map((w, i) => ({ w, i })).sort((a, b) => b.w.level - a.w.level || a.i - b.i).map((x) => x.w);
 }
-function warningLine(list) {
-  if (!list?.length) return "";
-  const [first, ...rest] = list;
+function warningLine(list2) {
+  if (!list2?.length) return "";
+  const [first, ...rest] = list2;
   return rest.length ? `${first.headline} +${rest.length}` : first.headline;
 }
 function warningWhen(hass, w, now = /* @__PURE__ */ new Date()) {
@@ -15807,15 +16144,15 @@ function warningCard(hass, w) {
 }
 function openWarnings(ctx, id) {
   const sheet = openSheet(ctx, { title: t("warn_title"), subtitle: entityName(ctx.hass, id), cls: "appliance warnings" });
-  const list = h("div", { class: "hp-warn-list" });
-  sheet.body.append(list, h("div", { class: "hp-sheet-actions hp-app-foot" }, moreButton(ctx, sheet, id, openMoreInfo)));
+  const list2 = h("div", { class: "hp-warn-list" });
+  sheet.body.append(list2, h("div", { class: "hp-sheet-actions hp-app-foot" }, moreButton(ctx, sheet, id, openMoreInfo)));
   let sig = null;
   const upd = (hass) => {
     const warns = warningInfo(hass, id) || [];
     const next = JSON.stringify(warns);
     if (next === sig) return;
     sig = next;
-    list.replaceChildren(...warns.length ? warns.map((w) => warningCard(hass, w)) : [h("div", { class: "hp-qempty" }, t("warn_none"))]);
+    list2.replaceChildren(...warns.length ? warns.map((w) => warningCard(hass, w)) : [h("div", { class: "hp-qempty" }, t("warn_none"))]);
   };
   upd(ctx.hass);
   sheet.updaters.push(upd);
@@ -15840,10 +16177,10 @@ function plainText(s) {
   return String(s ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]*>/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").replace(/^[ \t]*[#>]+[ \t]*/gm, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 var noteTitle = (n) => plainText(n?.title) || plainText(n?.message).split("\n")[0] || t("ha_notes");
-function notesLine(list) {
-  if (!list?.length) return "";
-  const first = noteTitle(list[0]);
-  return list.length > 1 ? `${first} +${list.length - 1}` : first;
+function notesLine(list2) {
+  if (!list2?.length) return "";
+  const first = noteTitle(list2[0]);
+  return list2.length > 1 ? `${first} +${list2.length - 1}` : first;
 }
 function haNotes(ctx) {
   if (!ctx._haNotes) {
@@ -15873,7 +16210,7 @@ function noteRow(ctx, n) {
   done.addEventListener("click", () => {
     ctx.hass.callService("persistent_notification", "dismiss", { notification_id: n.notification_id });
   });
-  const text = plainText(n.message);
+  const text2 = plainText(n.message);
   return h(
     "div",
     { class: "hp-qrow" },
@@ -15882,7 +16219,7 @@ function noteRow(ctx, n) {
       { class: "hp-qrow-text" },
       h("b", {}, noteTitle(n)),
       h("small", {}, when2),
-      ...text ? [h("div", { class: "hp-note-body" }, text)] : []
+      ...text2 ? [h("div", { class: "hp-note-body" }, text2)] : []
     ),
     done
   );
@@ -15894,11 +16231,11 @@ function openHaNotes(ctx) {
   const all = h("button", { class: "hp-chip" }, icon("mdi:check-all"), t("ha_notes_all"));
   all.addEventListener("click", () => ctx.hass.callService("persistent_notification", "dismiss_all", {}));
   const draw = () => {
-    const list = store.list;
+    const list2 = store.list;
     rows.replaceChildren(
-      ...list.length ? list.map((n) => noteRow(ctx, n)) : [h("div", { class: "hp-muted small" }, t("ha_notes_none"))]
+      ...list2.length ? list2.map((n) => noteRow(ctx, n)) : [h("div", { class: "hp-muted small" }, t("ha_notes_none"))]
     );
-    all.hidden = list.length < 2;
+    all.hidden = list2.length < 2;
   };
   draw();
   sheet.body.append(rows, h("div", { class: "hp-sheet-actions" }, all));
@@ -15917,7 +16254,7 @@ init_i18n();
 init_windows();
 var ON_OFF = /* @__PURE__ */ new Set(["input_boolean", "switch", "binary_sensor", "light", "fan", "siren", "humidifier", "automation"]);
 var isOnOff = (id) => ON_OFF.has(domainOf(id));
-var parseWhen = (text) => String(text || "").split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+var parseWhen = (text2) => String(text2 || "").split(/[,;]/).map((s) => s.trim()).filter(Boolean);
 function noticeActive(st, n) {
   if (!st || st.state === "unavailable" || st.state === "unknown") return false;
   const when2 = (n?.when || []).map((s) => String(s).trim()).filter(Boolean);
@@ -15934,10 +16271,10 @@ function noticeActive(st, n) {
     return w.toLowerCase() === state;
   });
 }
-var activeNotices = (hass, list) => (list || []).filter((n) => noticeActive(hass.states[n.id], n));
+var activeNotices = (hass, list2) => (list2 || []).filter((n) => noticeActive(hass.states[n.id], n));
 var groupKey = (n) => String(n?.group || "").trim().replace(/\s+/g, " ").toLowerCase();
-function groupNotices(list, activeIds) {
-  const by = new Map((list || []).filter((n) => n?.id).map((n) => [n.id, n]));
+function groupNotices(list2, activeIds) {
+  const by = new Map((list2 || []).filter((n) => n?.id).map((n) => [n.id, n]));
   const out = [];
   const groups = /* @__PURE__ */ new Map();
   for (const id of activeIds || []) {
@@ -15954,17 +16291,17 @@ function groupNotices(list, activeIds) {
   return out.map((e) => e.ids.length > 1 ? e : { id: e.ids[0] });
 }
 function shortNames(names) {
-  const list = (names || []).map((s) => String(s ?? ""));
-  if (list.length < 2) return list;
-  let p = list[0];
-  for (const n of list.slice(1)) {
+  const list2 = (names || []).map((s) => String(s ?? ""));
+  if (list2.length < 2) return list2;
+  let p = list2[0];
+  for (const n of list2.slice(1)) {
     let i = 0;
     while (i < p.length && i < n.length && p[i].toLowerCase() === n[i].toLowerCase()) i++;
     p = p.slice(0, i);
   }
   const cut = p.replace(/\S+$/, "").length;
-  const short = list.map((s) => s.slice(cut).replace(/^[\s·,;:–-]+/, "").trim());
-  return short.every(Boolean) ? short : list;
+  const short = list2.map((s) => s.slice(cut).replace(/^[\s·,;:–-]+/, "").trim());
+  return short.every(Boolean) ? short : list2;
 }
 var areaIdOf = (hass, id) => {
   const reg = hass.entities?.[id];
@@ -16107,9 +16444,9 @@ function haNotesPill(ctx) {
   );
   bindTapHold(el, { canStart: () => !ctx.editing, tap: () => openHaNotes(ctx), hold: () => openHaNotes(ctx) });
   el.update = () => {
-    const list = haNotes(ctx).list;
+    const list2 = haNotes(ctx).list;
     name.textContent = t("ha_notes");
-    sub.textContent = notesLine(list);
+    sub.textContent = notesLine(list2);
   };
   el.update();
   return el;
@@ -16222,8 +16559,8 @@ var noticeState = (hass, id) => {
 var openNotice = (ctx, id) => (warningInfo(ctx.hass, id) || []).length ? openWarnings(ctx, id) : ctx.openDetails(id);
 function openNoticeGroup(ctx, entry) {
   const sheet = openSheet(ctx, { title: entry.group, subtitle: t("notices"), cls: "qsheet" });
-  const list = h("div", { class: "hp-qlist" });
-  sheet.body.append(list);
+  const list2 = h("div", { class: "hp-qlist" });
+  sheet.body.append(list2);
   const mine = (hass) => activeNotices(hass, ctx.settings.s.notices).filter((n) => groupKey(n) === entry.key).map((n) => n.id);
   let rows = [];
   const build = (hass, ids) => {
@@ -16258,7 +16595,7 @@ function openNoticeGroup(ctx, entry) {
       };
       return el;
     });
-    list.replaceChildren(...rows.length ? rows : [h("div", { class: "hp-qempty" }, t("notice_group_none"))]);
+    list2.replaceChildren(...rows.length ? rows : [h("div", { class: "hp-qempty" }, t("notice_group_none"))]);
   };
   let sig = null;
   const draw = (hass) => {
@@ -16342,7 +16679,7 @@ function noticesBlock(ctx) {
 }
 function noticesSection(ctx, S, draw, state, { section: section2, row: row3 }) {
   const hass = ctx.hass;
-  const list = S.s.notices || [];
+  const list2 = S.s.notices || [];
   const change2 = (fn) => {
     S.update((x) => {
       x.notices = fn([...x.notices || []]);
@@ -16350,7 +16687,7 @@ function noticesSection(ctx, S, draw, state, { section: section2, row: row3 }) {
     draw();
   };
   const name = (id) => entityName(hass, id) || id;
-  const rows = list.filter((n) => hass.states[n.id]).map((n) => {
+  const rows = list2.filter((n) => hass.states[n.id]).map((n) => {
     const st = hass.states[n.id];
     const set = (when2) => change2((all) => all.map((x) => x.id === n.id ? { ...x, when: when2 } : x));
     const remove = h("button", { class: "hp-round ghost danger", "aria-label": t("remove") }, icon("mdi:delete-outline"));
@@ -16404,7 +16741,7 @@ function noticesSection(ctx, S, draw, state, { section: section2, row: row3 }) {
     r.classList.add("stack");
     return r;
   });
-  const picked2 = new Set(list.map((n) => n.id));
+  const picked2 = new Set(list2.map((n) => n.id));
   const results = h("div", {});
   const search = h("input", { class: "hp-input", type: "search", placeholder: t("search_entities"), value: state.noticeQuery || "" });
   const drawResults = () => {
@@ -16442,7 +16779,7 @@ function noticesSection(ctx, S, draw, state, { section: section2, row: row3 }) {
     draw();
   }), t("air_setting_hint"));
   const lims = airLimits(S.s);
-  const limRow = (k, label, unit) => {
+  const limRow = (k, label2, unit) => {
     const [, step, min, max] = AIR_LIMITS[k];
     const set = (v) => {
       S.update((x) => {
@@ -16456,7 +16793,7 @@ function noticesSection(ctx, S, draw, state, { section: section2, row: row3 }) {
     const plus = h("button", { class: "hp-round small", "aria-label": "+" }, icon("mdi:plus"));
     minus.addEventListener("click", () => set(lims[k] - step));
     plus.addEventListener("click", () => set(lims[k] + step));
-    return row3(label, h("div", { class: "hp-notice-ctl" }, minus, h("b", { class: "hp-air-lim" }, `${lims[k]} ${unit}`), plus));
+    return row3(label2, h("div", { class: "hp-notice-ctl" }, minus, h("b", { class: "hp-air-lim" }, `${lims[k]} ${unit}`), plus));
   };
   const airLims = airIsOn ? h("div", { class: "hp-air-lims" }, limRow("co2", t("air_lim_co2"), "ppm"), limRow("humidity", t("air_lim_humidity"), "%"), limRow("pm25", t("air_lim_pm25"), "\xB5g/m\xB3")) : null;
   const hzIsOn = S.s.hazardHint !== false;
@@ -16534,7 +16871,7 @@ function leaveItems(ctx, hass) {
   for (const w of wins) if (w.state === "open") open.push(w.id);
   const tilted = wins.filter((w) => w.state === "tilted").map((w) => w.id);
   const once2 = new Set(dedupeSensorGroups(hass, [...open, ...tilted]));
-  for (const list of [open, tilted]) list.splice(0, list.length, ...list.filter((id) => once2.has(id)));
+  for (const list2 of [open, tilted]) list2.splice(0, list2.length, ...list2.filter((id) => once2.has(id)));
   const locks = all.filter((id) => keep(id) && domainOf(id) === "lock" && hass.states[id].state === "unlocked" && notCar(id) && !/bediensperre|child|kindersicherung/i.test(id));
   const covers = all.filter((id) => keep(id) && domainOf(id) === "cover" && ["garage", "gate"].includes(hass.states[id].attributes.device_class) && hass.states[id].state === "open");
   const apps = runningAppliances(hass, void 0, hideMatcher(hass, ctx.settings?.s?.hide));
@@ -16577,7 +16914,7 @@ function openLeave(ctx) {
   pick.addEventListener("click", () => openLeaveExtra(ctx, () => draw(ctx.hass)));
   const wx = weatherWarningRow(ctx);
   sheet.body.append(wx, body, h("div", { class: "hp-sheet-actions hp-leave-pick" }, pick), hint2, note, foot);
-  const label = (id) => `${name(id)}${room(id) && !name(id).includes(room(id)) ? " \xB7 " + room(id) : ""}`;
+  const label2 = (id) => `${name(id)}${room(id) && !name(id).includes(room(id)) ? " \xB7 " + room(id) : ""}`;
   const group = (key, ic, title, ids, { action = true, sub, tap = false, max = 12 } = {}) => {
     if (!ids.length) return null;
     const chk = action ? h("button", { class: `hp-leave-chk ${picks[key] ? "on" : ""}`, "aria-label": title }, icon(picks[key] ? "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline")) : null;
@@ -16587,8 +16924,8 @@ function openLeave(ctx) {
     });
     const item = (id) => {
       if (typeof id !== "string") return h("span", { class: "it" }, id);
-      if (!tap) return h("span", { class: "it" }, label(id));
-      const el = h("span", { class: "it tap", role: "button", tabindex: "0", title: t("leave_skip_hint") }, label(id));
+      if (!tap) return h("span", { class: "it" }, label2(id));
+      const el = h("span", { class: "it tap", role: "button", tabindex: "0", title: t("leave_skip_hint") }, label2(id));
       el.addEventListener("click", () => {
         ctx.settings.toggleLeaveSkip(id);
         draw(ctx.hass);
@@ -16615,7 +16952,7 @@ function openLeave(ctx) {
         "button",
         { class: `hp-leave-act ${on ? "on" : ""}` },
         icon(on ? "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline"),
-        h("span", {}, label(id))
+        h("span", {}, label2(id))
       );
       r.addEventListener("click", () => {
         if (runs.has(id)) runs.delete(id);
@@ -16710,7 +17047,7 @@ function openLeave(ctx) {
 function openLeaveExtra(ctx, onChange = () => {
 }) {
   const sheet = openSheet(ctx, { title: t("leave_extra_pick"), subtitle: t("leave_title"), cls: "tall" });
-  const list = h("div", { class: "hp-add-list editing" });
+  const list2 = h("div", { class: "hp-add-list editing" });
   const after = () => {
     draw();
     onChange();
@@ -16727,12 +17064,12 @@ function openLeaveExtra(ctx, onChange = () => {
   };
   function draw() {
     const hass = ctx.hass;
-    list.replaceChildren();
+    list2.replaceChildren();
     for (const id of extraIds(ctx.settings.s)) {
       const st = hass.states[id];
       const minus = h("button", { class: "hp-round ghost", "aria-label": t("remove") }, icon("mdi:minus"));
       minus.addEventListener("click", () => toggle(id));
-      list.append(h(
+      list2.append(h(
         "div",
         { class: "hp-add-row", dataset: { key: id } },
         h("span", { class: "hp-handle" }, icon("mdi:drag")),
@@ -16742,7 +17079,7 @@ function openLeaveExtra(ctx, onChange = () => {
       ));
     }
   }
-  sortable(list, { onDrop: order, handle: ".hp-handle", axis: "y" });
+  sortable(list2, { onDrop: order, handle: ".hp-handle", axis: "y" });
   const add = btn("mdi:plus", t("add_devices"), "primary");
   add.addEventListener("click", () => addDialog(ctx, {
     container: "_leaveAdd",
@@ -16753,7 +17090,7 @@ function openLeaveExtra(ctx, onChange = () => {
     }
   }));
   draw();
-  sheet.body.append(h("p", { class: "hp-muted small" }, t("leave_extra_hint")), list, h("div", { class: "hp-sheet-actions" }, add));
+  sheet.body.append(h("p", { class: "hp-muted small" }, t("leave_extra_hint")), list2, h("div", { class: "hp-sheet-actions" }, add));
   return sheet;
 }
 
@@ -16793,10 +17130,10 @@ var NAV = [["back", "mdi:arrow-u-left-top", "back"], ["home", "mdi:home-outline"
 function swipeKeys(dx, dy, step = SWIPE_PX) {
   const sideways = Math.abs(dx) >= Math.abs(dy);
   const main = sideways ? dx : dy;
-  const count = Math.floor(Math.abs(main) / step);
-  if (!count) return { key: null, count: 0, rest: main, tap: Math.abs(dx) < TAP_PX && Math.abs(dy) < TAP_PX };
+  const count2 = Math.floor(Math.abs(main) / step);
+  if (!count2) return { key: null, count: 0, rest: main, tap: Math.abs(dx) < TAP_PX && Math.abs(dy) < TAP_PX };
   const key = sideways ? main > 0 ? "right" : "left" : main > 0 ? "down" : "up";
-  return { key, count, rest: main - Math.sign(main) * count * step, tap: false };
+  return { key, count: count2, rest: main - Math.sign(main) * count2 * step, tap: false };
 }
 function remoteFor(hass, mediaPlayerId) {
   const reg = hass?.entities?.[mediaPlayerId];
@@ -16882,8 +17219,8 @@ function touchpad(press) {
 function remoteView(ctx, entityId, rc) {
   const call = (svc, data = {}) => ctx.hass.callService("media_player", svc, { entity_id: entityId, ...data });
   const press = (key) => sendKey(ctx.hass, rc, key);
-  const arrow = (key, ic, label) => {
-    const b = h("button", { class: "hp-round", "aria-label": t(label), title: t(label) }, icon(ic));
+  const arrow = (key, ic, label2) => {
+    const b = h("button", { class: "hp-round", "aria-label": t(label2), title: t(label2) }, icon(ic));
     let timer = null;
     const stop = () => {
       clearInterval(timer);
@@ -16902,8 +17239,8 @@ function remoteView(ctx, entityId, rc) {
   const pad2 = h(
     "div",
     { class: "hp-rc-pad" },
-    ...PAD.map(([key, ic, label]) => {
-      const b = arrow(key, ic, label);
+    ...PAD.map(([key, ic, label2]) => {
+      const b = arrow(key, ic, label2);
       b.classList.add(`hp-rc-${key}`);
       return b;
     }),
@@ -16913,7 +17250,7 @@ function remoteView(ctx, entityId, rc) {
   const nav = h(
     "div",
     { class: "hp-rc-row hp-rc-nav" },
-    ...NAV.map(([key, ic, label]) => roundBtn(ic, t(label), () => press(key)))
+    ...NAV.map(([key, ic, label2]) => roundBtn(ic, t(label2), () => press(key)))
   );
   const mute = roundBtn("mdi:volume-high", t("mute"), () => call("volume_mute", { is_volume_muted: !ctx.hass.states[entityId]?.attributes.is_volume_muted }));
   const down = roundBtn("mdi:minus", t("volume"), () => call("volume_down"));
@@ -16936,8 +17273,8 @@ function remoteView(ctx, entityId, rc) {
     hint2.hidden = mode !== "touch";
     for (const b of seg.children) b.classList.toggle("active", b.dataset.pad === mode);
   };
-  for (const [key, label] of [["touch", t("rc_touchpad")], ["pad", t("rc_dpad")]]) {
-    const b = h("button", { dataset: { pad: key } }, label);
+  for (const [key, label2] of [["touch", t("rc_touchpad")], ["pad", t("rc_dpad")]]) {
+    const b = h("button", { dataset: { pad: key } }, label2);
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       mode = key;
@@ -16976,11 +17313,11 @@ function remoteView(ctx, entityId, rc) {
     if (!vol.hidden) vol.update(Math.round((a.volume_level ?? 0) * 100));
     volBox.hidden = mute.hidden && vol.hidden && !step;
     volLabel.hidden = volBox.hidden;
-    const list = supports(st, MEDIA.SELECT_SOURCE) ? a.source_list || [] : [];
-    srcBox.hidden = !list.length;
-    if (lastList !== list.join("|")) {
-      lastList = list.join("|");
-      chips.replaceChildren(...list.map((s) => {
+    const list2 = supports(st, MEDIA.SELECT_SOURCE) ? a.source_list || [] : [];
+    srcBox.hidden = !list2.length;
+    if (lastList !== list2.join("|")) {
+      lastList = list2.join("|");
+      chips.replaceChildren(...list2.map((s) => {
         const b = h("button", { class: "hp-chip", dataset: { src: s } }, s);
         b.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -17081,11 +17418,11 @@ function playerView(ctx, entityId, { compact = false } = {}) {
       mute.querySelector("ha-icon").icon = a.is_volume_muted ? "mdi:volume-off" : "mdi:volume-high";
       vol.hidden = !supports(st, MEDIA.VOLUME_SET);
       vol.update(Math.round((a.volume_level ?? 0) * 100));
-      const list = a.source_list || [];
-      source.parentElement.hidden = !supports(st, MEDIA.SELECT_SOURCE) || !list.length;
-      if (source.dataset.list !== list.join("|")) {
-        source.dataset.list = list.join("|");
-        source.replaceChildren(...list.map((s) => h("option", { value: s }, s)));
+      const list2 = a.source_list || [];
+      source.parentElement.hidden = !supports(st, MEDIA.SELECT_SOURCE) || !list2.length;
+      if (source.dataset.list !== list2.join("|")) {
+        source.dataset.list = list2.join("|");
+        source.replaceChildren(...list2.map((s) => h("option", { value: s }, s)));
       }
       if (a.source) source.value = a.source;
     }
@@ -17191,8 +17528,8 @@ function openPlayer(ctx, entityId) {
     remote.hidden = tab !== "remote";
     for (const b of pick.children) b.classList.toggle("active", b.dataset.tab === tab);
   };
-  for (const [key, label] of [["player", t("player")], ["remote", t("remote")]]) {
-    const b = h("button", { dataset: { tab: key } }, label);
+  for (const [key, label2] of [["player", t("player")], ["remote", t("remote")]]) {
+    const b = h("button", { dataset: { tab: key } }, label2);
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       tab = key;
@@ -17212,8 +17549,8 @@ function roomsBlock(ctx, entityId) {
   if (!st || !(st.attributes.supported_features & GROUPING)) return null;
   const leadPlatform = hass.entities?.[lead]?.platform;
   const others = () => Object.keys(ctx.hass.states).filter((id) => id.startsWith("media_player.") && id !== lead && hass.entities?.[id]?.platform === leadPlatform && !hass.entities?.[id]?.hidden && ctx.hass.states[id].attributes.supported_features & GROUPING && ctx.hass.states[id].state !== "unavailable" && !/tv|oled|hisense|macbook|apple_tv|denon/i.test(id));
-  const list = h("div", { class: "hp-rooms-list" });
-  const box = h("div", { class: "hp-player-rooms" }, h("div", { class: "hp-label" }, icon("mdi:speaker-multiple"), t("pl_rooms")), list);
+  const list2 = h("div", { class: "hp-rooms-list" });
+  const box = h("div", { class: "hp-player-rooms" }, h("div", { class: "hp-label" }, icon("mdi:speaker-multiple"), t("pl_rooms")), list2);
   const rows = /* @__PURE__ */ new Map();
   const row3 = (id) => {
     const name = h("b", {}, ctx.hass.states[id].attributes.friendly_name || id);
@@ -17241,7 +17578,7 @@ function roomsBlock(ctx, entityId) {
     const ids = others();
     for (const id of ids) if (!rows.has(id)) rows.set(id, row3(id));
     const want = ids.map((id) => rows.get(id));
-    if (list.children.length !== want.length || want.some((r, i) => list.children[i] !== r)) list.replaceChildren(...want);
+    if (list2.children.length !== want.length || want.some((r, i) => list2.children[i] !== r)) list2.replaceChildren(...want);
     want.forEach((r) => r.update(hs));
     box.hidden = !ids.length;
   };
@@ -17383,9 +17720,9 @@ function playlistPicker(ctx, entityId) {
     }).catch(() => {
     }), 450);
   });
-  loadPlaylists(ctx.hass).then((list) => {
+  loadPlaylists(ctx.hass).then((list2) => {
     const own = (p) => !p.uri.startsWith("library://") || !/random|infinite|favorit|zufall/i.test(p.name);
-    items = [...list.filter(own), ...list.filter((p) => !own(p))];
+    items = [...list2.filter(own), ...list2.filter((p) => !own(p))];
     draw();
   }).catch(() => box.replaceChildren(h("div", { class: "hp-muted small" }, t("no_playlists"))));
   return h(
@@ -17542,8 +17879,8 @@ function openSecurityOverview(ctx, openClassic) {
   const blockers = h("div", { class: "hp-app-hints" });
   const supported = alarmId ? hass.states[alarmId].attributes.supported_features || 0 : 0;
   const modes = MODES2.filter(([, , , , bit]) => bit === 0 || supported & bit);
-  const modeBtns = modes.map(([svc, state, ic, label]) => {
-    const b = h("button", { class: "hp-ov-mode" }, icon(ic), h("span", {}, t(label)));
+  const modeBtns = modes.map(([svc, state, ic, label2]) => {
+    const b = h("button", { class: "hp-ov-mode" }, icon(ic), h("span", {}, t(label2)));
     b.dataset.state = state;
     if (ruleOff(ctx, "alarm")) {
       b.disabled = true;
@@ -17559,7 +17896,7 @@ function openSecurityOverview(ctx, openClassic) {
         pad2?.el.classList.add("shake");
         setTimeout(() => pad2?.el.classList.remove("shake"), 500);
       });
-      if (needs) codePad(ctx, { title: t(label), onCode: run });
+      if (needs) codePad(ctx, { title: t(label2), onCode: run });
       else run();
     });
     return b;
@@ -17737,7 +18074,7 @@ function securityEditor(ctx, watchAll = () => secWatchAll(ctx), onChange = () =>
   const drawParts = () => {
     const lay = secLayout(ctx);
     partsBox.replaceChildren(...lay.order.map((k, i) => {
-      const [, ic, label] = SEC_PARTS.find(([x]) => x === k);
+      const [, ic, label2] = SEC_PARTS.find(([x]) => x === k);
       const on = lay.on.has(k);
       const sw = toggleSwitch(on, () => {
         onChange();
@@ -17755,7 +18092,7 @@ function securityEditor(ctx, watchAll = () => secWatchAll(ctx), onChange = () =>
         "div",
         { class: `hp-qrow ${on ? "" : "off"}` },
         h("span", { class: "hp-qrow-ic" }, icon(ic)),
-        h("div", { class: "hp-qrow-text" }, h("b", {}, t(label))),
+        h("div", { class: "hp-qrow-text" }, h("b", {}, t(label2))),
         arrows(i, lay.order.length, (d) => {
           onChange();
           ctx.settings.update((x) => {
@@ -17865,7 +18202,7 @@ function openAllowSheet(ctx, id, onSave) {
 }
 function openSmoke(ctx, ids) {
   const sheet = openSheet(ctx, { title: hazardInfo(ctx.hass, ids).label, subtitle: "", cls: "appliance ov-smoke", duo: { page: true, hero: ".hp-ov-hero > .hp-pr-dial" } });
-  const list = h("div", { class: "hp-ov-list-rows" });
+  const list2 = h("div", { class: "hp-ov-list-rows" });
   const batteryOf = (hs, id) => {
     const dev = hs.entities?.[id]?.device_id;
     const b = dev && Object.values(hs.entities).find((e) => e.device_id === dev && e.entity_id.startsWith("sensor.") && hs.states[e.entity_id]?.attributes.device_class === "battery");
@@ -17892,9 +18229,9 @@ function openSmoke(ctx, ids) {
     };
     return r;
   });
-  list.append(...rows);
+  list2.append(...rows);
   const banner = h("div", { class: "hp-sec-hero hp-ov-banner" });
-  sheet.body.append(banner, list);
+  sheet.body.append(banner, list2);
   const upd = (hs) => {
     rows.forEach((r) => r.upd(hs));
     const n = ids.filter((id) => hs.states[id]?.state === "on").length;
@@ -17958,21 +18295,21 @@ function openLightOverview(ctx, lights, openClassic, byRoom) {
   chips.append(cOn, cAll);
   const offAll = h("button", { class: "hp-lc-off" }, icon("mdi:power"), h("span", {}, t("lc_all_off")));
   offAll.addEventListener("click", () => ctx.hass.callService("light", "turn_off", { entity_id: all }));
-  const bar = h("div", { class: "hp-lc-bar" }, chips, offAll);
-  const list = h("div", { class: "hp-lc-rooms" });
+  const bar2 = h("div", { class: "hp-lc-bar" }, chips, offAll);
+  const list2 = h("div", { class: "hp-lc-rooms" });
   const empty2 = h("div", { class: "hp-qempty" }, t("no_lights_on"));
   const blocks = rooms.map((r) => {
     const name = h("button", { class: "hp-lc-name" }, h("b", {}, r.a.name), icon("mdi:chevron-right"));
     name.addEventListener("click", () => openRoomLights(ctx, r));
-    const count = h("small", { class: "hp-lc-count" });
+    const count2 = h("small", { class: "hp-lc-count" });
     const sw = toggleSwitch(false, () => {
       const any = r.ids.some((id) => isOn(ctx.hass.states[id]));
       ctx.hass.callService("light", any ? "turn_off" : "turn_on", { entity_id: r.ids });
     });
     const lamps = r.ids.map((id) => {
       const ic = icon("mdi:lightbulb-outline");
-      const val = h("em");
-      const chip = h("button", { class: "hp-lc-lamp" }, ic, h("span", {}, entityName(ctx.hass, id, r.a.name)), val);
+      const val2 = h("em");
+      const chip = h("button", { class: "hp-lc-lamp" }, ic, h("span", {}, entityName(ctx.hass, id, r.a.name)), val2);
       bindTapHold(chip, {
         tap: () => {
           if (confirmFirst(ctx, id)) ctx.hass.callService("light", "toggle", { entity_id: id });
@@ -17985,14 +18322,14 @@ function openLightOverview(ctx, lights, openClassic, byRoom) {
         chip.classList.toggle("on", on);
         chip.classList.toggle("gone", !st || st.state === "unavailable");
         ic.icon = entityIcon(hs, st) || (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline");
-        val.textContent = on && st.attributes.brightness != null ? `${pct(st)} %` : "";
+        val2.textContent = on && st.attributes.brightness != null ? `${pct(st)} %` : "";
       };
       return chip;
     });
-    const el = h("div", { class: "hp-lc-room" }, h("div", { class: "hp-lc-top" }, name, count, sw), h("div", { class: "hp-lc-lamps" }, ...lamps));
+    const el = h("div", { class: "hp-lc-room" }, h("div", { class: "hp-lc-top" }, name, count2, sw), h("div", { class: "hp-lc-lamps" }, ...lamps));
     el.upd = (hs) => {
       const on = r.ids.filter((id) => isOn(hs.states[id])).length;
-      count.textContent = r.ids.length > 1 ? t("ov_n_of_m", { n: on, m: r.ids.length }) : on ? t("on") : t("off");
+      count2.textContent = r.ids.length > 1 ? t("ov_n_of_m", { n: on, m: r.ids.length }) : on ? t("on") : t("off");
       sw.classList.toggle("on", on > 0);
       el.classList.toggle("lit", on > 0);
       lamps.forEach((c) => c.upd(hs));
@@ -18000,8 +18337,8 @@ function openLightOverview(ctx, lights, openClassic, byRoom) {
     };
     return el;
   });
-  list.append(...blocks, empty2);
-  sheet.body.append(strip, bar, list);
+  list2.append(...blocks, empty2);
+  sheet.body.append(strip, bar2, list2);
   const draw = (hs) => {
     const sum2 = lightSummary(hs, rooms);
     if (!sum2.on && onlyOn) onlyOn = false;
@@ -18038,7 +18375,7 @@ function openMediaOverview(ctx, players) {
     draw(ctx.hass);
   });
   chips.append(cOn, cAll);
-  const list = h("div", { class: "hp-ov-list-rows" });
+  const list2 = h("div", { class: "hp-ov-list-rows" });
   const empty2 = h("div", { class: "hp-qempty" }, t("nothing_playing"));
   const rows = ids.map((id) => {
     const el = row({ ic: "mdi:speaker", onClick: () => openPlayer(ctx, id) });
@@ -18071,8 +18408,8 @@ function openMediaOverview(ctx, players) {
     };
     return el;
   });
-  list.append(...rows, empty2);
-  sheet.body.append(chips, list);
+  list2.append(...rows, empty2);
+  sheet.body.append(chips, list2);
   const draw = (hs) => {
     if (onlyOn && !ids.some((id) => playing(hs, id))) onlyOn = false;
     cOn.classList.toggle("active", onlyOn);
@@ -18085,14 +18422,14 @@ function openMediaOverview(ctx, players) {
 }
 function openRoomLights(ctx, r) {
   const sheet = openSheet(ctx, { title: r.a.name, subtitle: t("cat_light"), cls: "qsheet ov-room-lights" });
-  const list = h("div", { class: "hp-qlist" });
+  const list2 = h("div", { class: "hp-qlist" });
   const rows = r.ids.map((id) => {
     const sw = toggleSwitch(isOn(ctx.hass.states[id]), () => {
       if (confirmFirst(ctx, id)) ctx.hass.callService("light", "toggle", { entity_id: id });
     });
     const sub = h("small");
     const dims = (ctx.hass.states[id]?.attributes.supported_color_modes || []).some((m) => m !== "onoff");
-    const bar = dims ? slider({ value: 0, cls: "hp-ov-bri", label: t("brightness"), onChange: (v) => {
+    const bar2 = dims ? slider({ value: 0, cls: "hp-ov-bri", label: t("brightness"), onChange: (v) => {
       if (v <= 0 && !confirmFirst(ctx, id)) return;
       ctx.hass.callService("light", v <= 0 ? "turn_off" : "turn_on", { entity_id: id, ...v > 0 ? { brightness_pct: v } : {} });
     } }) : null;
@@ -18102,7 +18439,7 @@ function openRoomLights(ctx, r) {
       h("span", { class: "hp-qrow-ic" }, icon("mdi:lightbulb-outline")),
       h("div", { class: "hp-qrow-text" }, h("b", {}, entityName(ctx.hass, id, r.a.name)), sub),
       sw,
-      ...bar ? [bar] : []
+      ...bar2 ? [bar2] : []
     );
     el.addEventListener("click", (e) => {
       if (!e.target.closest(".hp-toggle, .hp-slider")) ctx.openDetails(id);
@@ -18113,17 +18450,17 @@ function openRoomLights(ctx, r) {
       sub.textContent = withSince(ctx, id, isOn(st) ? b ? `${Math.round(b / 255 * 100)} %` : t("on") : t("off"), st, since);
       el.classList.toggle("on", isOn(st));
       sw.classList.toggle("on", isOn(st));
-      if (bar) {
-        bar.update(b != null ? Math.round(b / 255 * 100) : isOn(st) ? 100 : 0);
-        bar.hidden = !isOn(st);
+      if (bar2) {
+        bar2.update(b != null ? Math.round(b / 255 * 100) : isOn(st) ? 100 : 0);
+        bar2.hidden = !isOn(st);
       }
     };
     return el;
   });
-  list.append(...rows);
+  list2.append(...rows);
   const back = btn("mdi:arrow-left", t("back"));
   back.addEventListener("click", () => sheet.close());
-  sheet.body.append(list, h("div", { class: "hp-sheet-actions" }, back));
+  sheet.body.append(list2, h("div", { class: "hp-sheet-actions" }, back));
   const upd = (hs) => rows.forEach((x) => x.upd(hs));
   upd(ctx.hass);
   sheet.updaters.push(upd);
@@ -18165,7 +18502,7 @@ function openClimateOverview(ctx, climates, openClassic) {
   const rowsAll = [];
   for (const g of ordered) {
     const head = h("div", { class: "hp-label hp-ov-label" }, h("span", {}, g.floor?.name || t("no_floor")), h("span", { class: "avg" }));
-    const list = h("div", { class: "hp-ov-list-rows" });
+    const list2 = h("div", { class: "hp-ov-list-rows" });
     const rows = g.rooms.map((a) => {
       const cl = climOf(a);
       const tap = roomClimateTap(cl);
@@ -18192,8 +18529,8 @@ function openClimateOverview(ctx, climates, openClassic) {
       };
       return r;
     });
-    list.append(...rows);
-    body.append(head, list);
+    list2.append(...rows);
+    body.append(head, list2);
     rowsAll.push({ head, rows, g });
   }
   const foot = h("div", { class: "hp-sheet-actions hp-app-foot" });
@@ -18344,9 +18681,9 @@ function doorLine(ctx, hass = ctx.hass) {
   }
   if (!doors.length) return null;
   const isDoor = (id) => hass.states[id].attributes?.device_class === "door";
-  const list = doors.filter(isDoor).length ? doors.filter(isDoor) : doors;
-  const open = list.find((id) => hass.states[id].state === "on");
-  const pick = open || [...list].sort((a, b) => new Date(hass.states[b].last_changed) - new Date(hass.states[a].last_changed))[0];
+  const list2 = doors.filter(isDoor).length ? doors.filter(isDoor) : doors;
+  const open = list2.find((id) => hass.states[id].state === "on");
+  const pick = open || [...list2].sort((a, b) => new Date(hass.states[b].last_changed) - new Date(hass.states[a].last_changed))[0];
   const st = hass.states[pick];
   const name = entityName(hass, pick);
   const when2 = new Date(st.last_changed);
@@ -18354,7 +18691,7 @@ function doorLine(ctx, hass = ctx.hass) {
   const time = today2 ? formatTime(hass, when2) : `${when2.getDate()}.${when2.getMonth() + 1}. ${formatTime(hass, when2)}`;
   return st.state === "on" ? `${name} offen seit ${time}` : `${name} zu \xB7 zuletzt ${time}`;
 }
-function setMode(ctx, alarmId, svc, label) {
+function setMode(ctx, alarmId, svc, label2) {
   const st = ctx.hass.states[alarmId];
   if (!st) return;
   const run = (code, pad2) => ctx.hass.callService("alarm_control_panel", `alarm_${svc}`, { entity_id: alarmId, ...code ? { code } : {} }).then(() => pad2?.close()).catch(() => {
@@ -18362,7 +18699,7 @@ function setMode(ctx, alarmId, svc, label) {
     pad2?.el.classList.add("shake");
     setTimeout(() => pad2?.el.classList.remove("shake"), 500);
   });
-  if (needsCode(st.attributes, svc)) codePad(ctx, { title: label, onCode: run });
+  if (needsCode(st.attributes, svc)) codePad(ctx, { title: label2, onCode: run });
   else run();
 }
 function alarmWidget(ctx) {
@@ -18383,22 +18720,22 @@ function alarmWidget(ctx) {
     const key = `${id}|${modes.map((m) => m[0]).join()}`;
     if (key !== built) {
       built = key;
-      btns.replaceChildren(...modes.map(([svc, state, mic, label2]) => {
-        const b = h("button", { class: "hp-side-alarm-mode" }, icon(mic), h("span", {}, label2));
+      btns.replaceChildren(...modes.map(([svc, state, mic, label3]) => {
+        const b = h("button", { class: "hp-side-alarm-mode" }, icon(mic), h("span", {}, label3));
         b.dataset.state = state;
         b.addEventListener("click", () => {
           if (ctx.editing || ctx.hass.states[id]?.state === state) return;
-          setMode(ctx, id, svc, label2);
+          setMode(ctx, id, svc, label3);
         });
         return b;
       }));
     }
     const s = st.state;
     el.dataset.state = s;
-    const label = alarmLabel(s);
-    if (big.textContent !== label) big.textContent = label;
-    const line = doorLine(ctx, hass) || "";
-    if (sub.textContent !== line) sub.textContent = line;
+    const label2 = alarmLabel(s);
+    if (big.textContent !== label2) big.textContent = label2;
+    const line2 = doorLine(ctx, hass) || "";
+    if (sub.textContent !== line2) sub.textContent = line2;
     ic.icon = s === "triggered" || s === "pending" ? "mdi:shield-alert" : s === "disarmed" ? "mdi:shield-off-outline" : s === "armed_night" ? "mdi:shield-moon" : "mdi:shield-lock";
     for (const b of btns.children) b.classList.toggle("active", b.dataset.state === s);
   };
@@ -18410,13 +18747,13 @@ function alarmOverlay(ctx) {
   const ic = icon("mdi:shield-alert");
   const title = h("div", { class: "hp-alarm-ov-title" });
   const sub = h("div", { class: "hp-alarm-ov-sub" });
-  const count = h("div", { class: "hp-alarm-ov-count" });
+  const count2 = h("div", { class: "hp-alarm-ov-count" });
   const msg = h("div", { class: "hp-alarm-ov-msg" });
   const dots = h("div", { class: "hp-ov-dots hp-alarm-ov-dots" });
   const keys = h("div", { class: "hp-ov-keys hp-alarm-ov-keys" });
   const plain = h("button", { class: "hp-alarm-ov-plain" }, icon("mdi:shield-off-outline"), h("span", {}, "Ich bin's \u2013 Alarm aus"));
   const pad2 = h("div", { class: "hp-alarm-ov-pad" }, dots, keys);
-  const box = h("div", { class: "hp-alarm-ov-box" }, h("div", { class: "hp-alarm-ov-ic" }, ic), title, sub, count, pad2, plain, msg);
+  const box = h("div", { class: "hp-alarm-ov-box" }, h("div", { class: "hp-alarm-ov-ic" }, ic), title, sub, count2, pad2, plain, msg);
   const el = h("div", { class: "hp-alarm-ov", hidden: true, role: "alertdialog", "aria-modal": "true" }, box);
   let code = "";
   let alarmId = null;
@@ -18454,11 +18791,11 @@ function alarmOverlay(ctx) {
   const tick = () => {
     const st = alarmId ? ctx.hass?.states?.[alarmId] : null;
     if (!st || st.state !== "pending") {
-      count.textContent = "";
+      count2.textContent = "";
       return;
     }
     const left = Math.max(0, Math.ceil(entryDelay(st.attributes.previous_state) - (Date.now() - new Date(st.last_changed)) / 1e3));
-    count.textContent = String(left);
+    count2.textContent = String(left);
   };
   el.update = (hass) => {
     alarmId = alarmIdOf(ctx, hass);
@@ -18590,10 +18927,10 @@ function agendaWidget(ctx, max = 4, days = 14, todoMax = 3) {
     const rows = [];
     let last = "";
     for (const e of evs) {
-      const label = dayLabel(e.start);
-      if (label !== last) {
-        rows.push(h("div", { class: "hp-side-day" }, label));
-        last = label;
+      const label2 = dayLabel(e.start);
+      if (label2 !== last) {
+        rows.push(h("div", { class: "hp-side-day" }, label2));
+        last = label2;
       }
       rows.push(h(
         "div",
@@ -18788,8 +19125,8 @@ function openPrinter(ctx, p) {
   const media = h("div", { class: "hp-pr-media" });
   let live4 = null;
   const cover = p.cover ? h("img", { class: "hp-pr-cover", alt: "" }) : null;
-  const badge = h("div", { class: "hp-pr-badge" }, h("i"), t("live"));
-  media.append(...[cover, badge].filter(Boolean));
+  const badge2 = h("div", { class: "hp-pr-badge" }, h("i"), t("live"));
+  media.append(...[cover, badge2].filter(Boolean));
   media.addEventListener("click", () => p.camera && ctx.openCamera(p.camera));
   const svg2 = document.createElementNS(SVGNS4, "svg");
   svg2.setAttribute("viewBox", "0 0 120 120");
@@ -18801,7 +19138,7 @@ function openPrinter(ctx, p) {
     return c;
   };
   circle("track");
-  const bar = circle("bar");
+  const bar2 = circle("bar");
   const pct = h("b");
   const dial = h("div", { class: "hp-pr-dial" }, svg2, h("div", { class: "hp-app-center" }, pct, h("small", {}, t("printed"))));
   const status = h("span", { class: "hp-app-status" });
@@ -18809,9 +19146,9 @@ function openPrinter(ctx, p) {
   const left = h("div", { class: "hp-pr-left" });
   const eta = h("div", { class: "hp-app-eta" });
   const hero2 = h("div", { class: "hp-pr-hero" }, dial, h("div", { class: "hp-app-info" }, status, job, left, eta));
-  const stat2 = (ic, label) => {
+  const stat2 = (ic, label2) => {
     const v = h("b");
-    const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label)));
+    const el = h("div", { class: "hp-app-stat" }, icon(ic), h("div", {}, v, h("small", {}, label2)));
     el.v = v;
     return el;
   };
@@ -18825,14 +19162,14 @@ function openPrinter(ctx, p) {
   const lightBtn = p.light ? h("button", { class: "hp-btn ghost" }) : null;
   lightBtn?.addEventListener("click", () => ctx.hass.callService("light", "toggle", { entity_id: p.light }));
   const armed2 = /* @__PURE__ */ new Map();
-  const confirmBtn = (key, ic, label, run) => {
-    const b = h("button", { class: `hp-btn ${key === "stop" ? "danger" : "ghost"}` }, icon(ic), h("span", {}, label));
+  const confirmBtn = (key, ic, label2, run) => {
+    const b = h("button", { class: `hp-btn ${key === "stop" ? "danger" : "ghost"}` }, icon(ic), h("span", {}, label2));
     b.addEventListener("click", () => {
       if (armed2.get(key)) {
         clearTimeout(armed2.get(key));
         armed2.delete(key);
         b.classList.remove("armed");
-        b.querySelector("span").textContent = label;
+        b.querySelector("span").textContent = label2;
         run();
         return;
       }
@@ -18841,7 +19178,7 @@ function openPrinter(ctx, p) {
       armed2.set(key, setTimeout(() => {
         armed2.delete(key);
         b.classList.remove("armed");
-        b.querySelector("span").textContent = label;
+        b.querySelector("span").textContent = label2;
       }, 4e3));
     });
     return b;
@@ -18910,7 +19247,7 @@ function openPrinter(ctx, p) {
     if (cover && pic && cover.getAttribute("src") !== pic) cover.src = pic;
     media.hidden = !camOk && !pic;
     const prog = num4(hs, p.progress) ?? 0;
-    bar.style.strokeDasharray = `${Math.max(0.5, s === "finish" ? 100 : prog)} 100`;
+    bar2.style.strokeDasharray = `${Math.max(0.5, s === "finish" ? 100 : prog)} 100`;
     pct.textContent = `${Math.round(s === "finish" ? 100 : prog)}`;
     pct.append(h("span", {}, "%"));
     hero2.classList.toggle("active", active);
@@ -18954,11 +19291,11 @@ function openPrinter(ctx, p) {
     });
     fil.replaceChildren(...dots.length ? [h("div", { class: "hp-pr-fil-head" }, h("small", {}, t("printer_filament")), h("small", {}, [tray.type, tray.name].filter(Boolean).join(" \xB7 "))), h("div", { class: "hp-pr-spools" }, ...dots)] : []);
     fil.hidden = !dots.length;
-    const list = [];
-    if (hs.states[p.hms]?.state === "on") list.push(["mdi:alert-circle-outline", t("printer_hms")]);
-    if (hs.states[p.error]?.state === "on") list.push(["mdi:alert-octagon-outline", t("printer_error")]);
-    hints.replaceChildren(...list.map(([ic, txt]) => h("div", { class: "hp-app-hint bad" }, icon(ic), h("span", {}, txt))));
-    hints.hidden = !list.length;
+    const list2 = [];
+    if (hs.states[p.hms]?.state === "on") list2.push(["mdi:alert-circle-outline", t("printer_hms")]);
+    if (hs.states[p.error]?.state === "on") list2.push(["mdi:alert-octagon-outline", t("printer_error")]);
+    hints.replaceChildren(...list2.map(([ic, txt]) => h("div", { class: "hp-app-hint bad" }, icon(ic), h("span", {}, txt))));
+    hints.hidden = !list2.length;
     if (lightBtn) {
       const on = hs.states[p.light]?.state === "on";
       lightBtn.replaceChildren(icon(on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"), t(on ? "printer_light_off" : "printer_light_on"));
@@ -19051,15 +19388,15 @@ var poolOf = (hass, entityId) => {
   const dev = hass.entities?.[entityId]?.device_id;
   return dev && poolDevices(hass).includes(dev) ? dev : null;
 };
-function scale(label, ic, { lo, hi, goodLo, goodHi, digits = 1, unit = "" }) {
+function scale(label2, ic, { lo, hi, goodLo, goodHi, digits = 1, unit = "" }) {
   const dot = h("i", { class: "dot" });
   const tgt = h("i", { class: "tgt" });
   const good = h("i", { class: "good" });
-  const val = h("b");
+  const val2 = h("b");
   const el = h(
     "div",
     { class: "hp-pool-scale" },
-    h("div", { class: "head" }, h("span", {}, icon(ic), label), val),
+    h("div", { class: "head" }, h("span", {}, icon(ic), label2), val2),
     h("div", { class: "track" }, good, tgt, dot),
     h("div", { class: "ends" }, h("small", {}, String(lo)), h("small", {}, String(hi)))
   );
@@ -19071,7 +19408,7 @@ function scale(label, ic, { lo, hi, goodLo, goodHi, digits = 1, unit = "" }) {
     if (target != null) tgt.style.left = pos(target);
     dot.hidden = v == null;
     if (v != null) dot.style.left = pos(v);
-    val.textContent = v == null ? "\u2013" : `${fmt(hass, v, digits)}${unit}`;
+    val2.textContent = v == null ? "\u2013" : `${fmt(hass, v, digits)}${unit}`;
     el.dataset.tone = v == null ? "" : v < gl || v > gh ? "bad" : "";
   };
   return el;
@@ -19153,15 +19490,15 @@ function openPool(ctx, dev) {
       const parts = [ha.current_temperature != null ? `${fmt(hs, ha.current_temperature, 1)}\xB0` : null, ha.temperature != null ? `\u2192 ${fmt(hs, ha.temperature, 1)}\xB0` : null].filter(Boolean);
       sHeat.set(hs.states[s.heater]?.state === "off" ? t("off") : parts.join(" ") || "\u2013");
     }
-    const list = [];
-    if (offline) list.push(hint("mdi:wifi-off", t("pool_offline", { when: live2(hs, s.lastMsg) ? ago(hs, hs.states[s.lastMsg].state) : "?" }), true));
+    const list2 = [];
+    if (offline) list2.push(hint("mdi:wifi-off", t("pool_offline", { when: live2(hs, s.lastMsg) ? ago(hs, hs.states[s.lastMsg].state) : "?" }), true));
     const add = num(hs, s.saltAdd);
-    if (add > 0) list.push(hint("mdi:shaker", t("pool_salt_add", { n: fmt(hs, add) })));
-    if (/missing|leer|empty|low/i.test(hs.states[s.canister]?.state || "")) list.push(hint("mdi:bottle-tonic-outline", t("pool_canister")));
+    if (add > 0) list2.push(hint("mdi:shaker", t("pool_salt_add", { n: fmt(hs, add) })));
+    if (/missing|leer|empty|low/i.test(hs.states[s.canister]?.state || "")) list2.push(hint("mdi:bottle-tonic-outline", t("pool_canister")));
     const msg = hs.states[s.message]?.state;
-    if (msg && live2(hs, s.message) && !/^(none|ok|keine)/i.test(msg)) list.push(hint("mdi:message-alert-outline", msg));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    if (msg && live2(hs, s.message) && !/^(none|ok|keine)/i.test(msg)) list2.push(hint("mdi:message-alert-outline", msg));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     for (const [id, b] of lightBtns) b.classList.toggle("active", hs.states[id]?.state === "on");
   };
   update(hass);
@@ -19249,25 +19586,25 @@ function ringNow(ctx, bell) {
     const dev = ctx.hass.devices?.[deviceOf2(ctx.hass, opener)];
     const isBuzzer = domainOf(opener) === "button";
     const name = isBuzzer ? t("doorbell_buzzer") : dev?.name_by_user || dev?.name || ctx.hass.states[opener]?.attributes.friendly_name || opener;
-    const label = h("span", {}, name);
-    const b = h("button", { class: "hp-camfull-act" }, icon(isBuzzer ? "mdi:door-open" : domainOf(opener) === "lock" ? "mdi:lock-open-variant-outline" : "mdi:gate-open"), label);
+    const label2 = h("span", {}, name);
+    const b = h("button", { class: "hp-camfull-act" }, icon(isBuzzer ? "mdi:door-open" : domainOf(opener) === "lock" ? "mdi:lock-open-variant-outline" : "mdi:gate-open"), label2);
     let timer = null;
     b.addEventListener("click", (e) => {
       e.stopPropagation();
       if (!b.classList.contains("armed")) {
         b.classList.add("armed");
-        label.textContent = t("doorbell_open_confirm");
+        label2.textContent = t("doorbell_open_confirm");
         clearTimeout(timer);
         timer = setTimeout(() => {
           b.classList.remove("armed");
-          label.textContent = name;
+          label2.textContent = name;
         }, 4e3);
         return;
       }
       clearTimeout(timer);
       b.classList.remove("armed");
       b.classList.add("done");
-      label.textContent = name;
+      label2.textContent = name;
       const d = domainOf(opener);
       if (d === "cover") ctx.hass.callService("cover", "open_cover", { entity_id: opener });
       else if (d === "lock") ctx.hass.callService("lock", "unlock", { entity_id: opener });
@@ -19319,10 +19656,10 @@ function openDoor(ctx, bell) {
   const media = h("div", { class: "hp-pr-media live hp-door-media" }, h("span", { class: "hp-pr-badge" }, h("i"), t("live")));
   const video = cam ? liveVideo(ctx, cam) : null;
   if (video) media.prepend(video);
-  const shot = (id, label, whenOf) => {
+  const shot = (id, label2, whenOf) => {
     const img = h("img", { alt: "" });
     const when2 = h("small");
-    const el = h("div", { class: "hp-door-shot" }, img, h("div", { class: "cap" }, h("b", {}, label), when2));
+    const el = h("div", { class: "hp-door-shot" }, img, h("div", { class: "cap" }, h("b", {}, label2), when2));
     el.update = (hs) => {
       const st = hs.states[id];
       const url = st && snapshotUrl(st);
@@ -19478,13 +19815,13 @@ function openGate(ctx, id) {
     stopB.hidden = !moving || !canStop;
     if (sentAt && st.state !== sentFrom) sentAt = 0;
     if (lightB) lightB.classList.toggle("lit", hs.states[light]?.state === "on");
-    const list = [];
-    if (a["obstruction-detected"] || a.obstruction_detected) list.push(hint("mdi:alert-octagon-outline", t("gate_obstruction"), true));
-    if (st.state === "open" && Date.now() - Date.parse(st.last_changed) > 30 * 6e4) list.push(hint("mdi:clock-alert-outline", t("gate_open_long")));
-    if (sentAt && Date.now() - sentAt < 2e4) list.push(hint("mdi:send-clock-outline", t("gate_sent")));
-    else if (sentAt) list.push(hint("mdi:alert-circle-outline", t("gate_no_move"), true));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    const list2 = [];
+    if (a["obstruction-detected"] || a.obstruction_detected) list2.push(hint("mdi:alert-octagon-outline", t("gate_obstruction"), true));
+    if (st.state === "open" && Date.now() - Date.parse(st.last_changed) > 30 * 6e4) list2.push(hint("mdi:clock-alert-outline", t("gate_open_long")));
+    if (sentAt && Date.now() - sentAt < 2e4) list2.push(hint("mdi:send-clock-outline", t("gate_sent")));
+    else if (sentAt) list2.push(hint("mdi:alert-circle-outline", t("gate_no_move"), true));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     video?.update(hs);
   };
   update(hass);
@@ -19679,18 +20016,18 @@ function openRoomPopup(ctx, areaId) {
     anchor.after(sec.el);
     sec.el.classList.add("inline");
   };
-  const ctlTile = (cls, ic, label, { quickIc, quick, open, detailsKey } = {}) => {
+  const ctlTile = (cls, ic, label2, { quickIc, quick, open, detailsKey } = {}) => {
     const icEl = icon(ic);
-    const val = h("small");
+    const val2 = h("small");
     const qIc = quickIc ? icon(quickIc) : null;
-    const qBtn = quick ? h("button", { class: "quick", "aria-label": label }, qIc) : null;
+    const qBtn = quick ? h("button", { class: "quick", "aria-label": label2 }, qIc) : null;
     const chev = detailsKey ? h("span", { class: "chev" }, icon("mdi:chevron-down")) : null;
     const el = h(
       "div",
       { class: `hp-rp-ct ${cls}`, role: "button", tabindex: "0", dataset: { sec: detailsKey || "" } },
       h("span", { class: "ic" }, icEl),
-      h("b", {}, label),
-      val,
+      h("b", {}, label2),
+      val2,
       ...qBtn ? [qBtn] : [],
       ...chev ? [chev] : []
     );
@@ -19714,7 +20051,7 @@ function openRoomPopup(ctx, areaId) {
       if (o) setTimeout(() => sec.el.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
     });
     ctlGrid.append(el);
-    return { el, icEl, val, qIc };
+    return { el, icEl, val: val2, qIc };
   };
   body.append(ctlGrid);
   const isSpecial = (k) => /^(app|prn|car|pol|bel|hpu|net|bby|wbx):/.test(k);
@@ -19729,7 +20066,7 @@ function openRoomPopup(ctx, areaId) {
   }
   const sections = [];
   const section2 = (ic, title, headRight, summary, cat) => {
-    const list = h("div", { class: "hp-rp-list" });
+    const list2 = h("div", { class: "hp-rp-list" });
     const sum2 = h("small");
     const chev = icon("mdi:chevron-down");
     const key = `${areaId}:${title}`;
@@ -19741,7 +20078,7 @@ function openRoomPopup(ctx, areaId) {
       headRight || h("span"),
       h("span", { class: "chev" }, chev)
     );
-    const el = h("div", { class: "hp-rp-sec" }, head, list);
+    const el = h("div", { class: "hp-rp-sec" }, head, list2);
     const setOpen = (o) => {
       el.classList.toggle("open", o);
       OPEN.set(key, o);
@@ -19754,11 +20091,11 @@ function openRoomPopup(ctx, areaId) {
       sum2.textContent = summary(hs);
     });
     body.append(el);
-    return list;
+    return list2;
   };
   if (lights.length || lightGroups.length) {
     const allSw = toggleSwitch(false, () => switchLights(ctx, lights, !lights.some((id) => isOn(ctx.hass.states[id]))));
-    const list = section2("mdi:lightbulb-group-outline", t("cat_light"), allSw, (hs) => {
+    const list2 = section2("mdi:lightbulb-group-outline", t("cat_light"), allSw, (hs) => {
       const on = lights.filter((id) => isOn(hs.states[id]));
       return on.length ? `${t("ov_n_of_m", { n: on.length, m: lights.length })} \xB7 ${Math.round(on.reduce((a, id) => a + pctOf(hs.states[id]), 0) / on.length)} %` : lights.length === 1 ? t("off") : t("rp_all_off_n", { n: lights.length });
     }, "light");
@@ -19775,7 +20112,7 @@ function openRoomPopup(ctx, areaId) {
         sw
       );
       row3.querySelector(".txt").addEventListener("click", () => ctx.openDetails(id));
-      list.append(row3);
+      list2.append(row3);
       updaters.push((hs) => {
         const on = isOn(hs.states[id]);
         row3.classList.toggle("on", on);
@@ -19790,13 +20127,13 @@ function openRoomPopup(ctx, areaId) {
       const sw = toggleSwitch(false, () => {
         if (confirmFirst(ctx, id)) ctx.hass.callService("light", "toggle", { entity_id: id });
       });
-      const bar = dimmable(hass.states[id]) ? slider({ value: 0, cls: "hp-ov-bri", label: t("brightness"), onChange: (v) => {
-        if (v <= 0 && isOn(ctx.hass.states[id]) && !confirmFirst(ctx, id)) return bar.update(pctOf(ctx.hass.states[id]));
+      const bar2 = dimmable(hass.states[id]) ? slider({ value: 0, cls: "hp-ov-bri", label: t("brightness"), onChange: (v) => {
+        if (v <= 0 && isOn(ctx.hass.states[id]) && !confirmFirst(ctx, id)) return bar2.update(pctOf(ctx.hass.states[id]));
         ctx.hass.callService("light", v <= 0 ? "turn_off" : "turn_on", { entity_id: id, ...v > 0 ? { brightness_pct: v } : {} });
       } }) : null;
-      const row3 = h("div", { class: "hp-rp-row" }, icBox, h("button", { class: "txt" }, h("b", {}, name(id)), pct), sw, ...bar ? [bar] : []);
+      const row3 = h("div", { class: "hp-rp-row" }, icBox, h("button", { class: "txt" }, h("b", {}, name(id)), pct), sw, ...bar2 ? [bar2] : []);
       row3.querySelector(".txt").addEventListener("click", () => ctx.openDetails(id));
-      list.append(row3);
+      list2.append(row3);
       updaters.push((hs) => {
         const st = hs.states[id];
         const on = isOn(st);
@@ -19807,8 +20144,8 @@ function openRoomPopup(ctx, areaId) {
         icBox.style.boxShadow = col ? `0 0 14px ${col}` : "";
         ic.icon = on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline";
         pct.textContent = withSince(ctx, id, st?.state === "unavailable" ? t("unavailable") : on ? st.attributes.brightness != null ? `${pctOf(st)} %` : t("on") : t("off"), st, since);
-        bar?.update(pctOf(st));
-        if (bar) bar.hidden = !on;
+        bar2?.update(pctOf(st));
+        if (bar2) bar2.hidden = !on;
       });
     }
     updaters.push((hs) => allSw.classList.toggle("on", lights.some((id) => isOn(hs.states[id]))));
@@ -19825,7 +20162,7 @@ function openRoomPopup(ctx, areaId) {
       down.addEventListener("click", () => call("close_cover", ids));
       return h("div", { class: "hp-rp-btns" }, up2, stop, down);
     };
-    const list = section2("mdi:blinds-horizontal", t("shades"), ctl(shades), (hs) => {
+    const list2 = section2("mdi:blinds-horizontal", t("shades"), ctl(shades), (hs) => {
       const avg = Math.round(shades.reduce((a, id) => a + posOf3(hs.states[id]), 0) / shades.length);
       const moving = shades.some((id) => ["opening", "closing"].includes(hs.states[id]?.state));
       return (moving ? t("shades_moving") : avg <= 0 ? t("ov_closed_short") : avg >= 100 ? t("ov_open_short") : t("open_pct", { n: avg })) + (shades.length > 1 ? ` \xB7 ${t("rp_n_shades", { n: shades.length })}` : "");
@@ -19836,20 +20173,20 @@ function openRoomPopup(ctx, areaId) {
       return moving === "opening" ? t("opening") : moving === "closing" ? t("closing") : sts.some((st) => !st || st.state === "unavailable") ? t("unavailable") : p <= 0 ? t("ov_closed_short") : p >= 100 ? t("ov_open_short") : `${p} %`;
     };
     const canPos = (id) => canPosition(hass, id);
-    const shBtn = (ic, label, fn, cls = "") => {
-      const b = h("button", { class: `hp-rp-shbtn ${cls}`, "aria-label": label }, icon(ic));
+    const shBtn = (ic, label2, fn, cls = "") => {
+      const b = h("button", { class: `hp-rp-shbtn ${cls}`, "aria-label": label2 }, icon(ic));
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         fn();
       });
       return b;
     };
-    const setTo = (ids, v) => shadeCalls(ctx.hass, ids, v).forEach(([svc, list2, data]) => call(svc, list2, data));
-    const shRow = (ids, label, all = false) => {
+    const setTo = (ids, v) => shadeCalls(ctx.hass, ids, v).forEach(([svc, list3, data]) => call(svc, list3, data));
+    const shRow = (ids, label2, all = false) => {
       const sl = h("i", { class: "sl" });
       const win = h("span", { class: "win" }, sl);
-      const val = h("small");
-      const title = h("button", { class: "txt" }, h("b", {}, label), val);
+      const val2 = h("small");
+      const title = h("button", { class: "txt" }, h("b", {}, label2), val2);
       if (!all) title.addEventListener("click", () => ctx.openDetails(ids[0]));
       const upB = shBtn("mdi:arrow-up", t("rp_sh_up"), () => call("open_cover", ids));
       const stopB = shBtn("mdi:stop", "Stop", () => call("stop_cover", ids), "stop");
@@ -19857,10 +20194,10 @@ function openRoomPopup(ctx, areaId) {
       const pos = slider({
         value: 0,
         cls: "hp-rp-shpos",
-        label,
+        label: label2,
         step: 5,
         onInput: (v) => {
-          val.textContent = `${v} %`;
+          val2.textContent = `${v} %`;
           sl.style.height = `${100 - v}%`;
         },
         onChange: (v) => setTo(ids, v)
@@ -19874,7 +20211,7 @@ function openRoomPopup(ctx, areaId) {
         ...hasPos ? [pos] : [],
         h("div", { class: "rbtns" }, upB, stopB, downB)
       );
-      list.append(row3);
+      list2.append(row3);
       updaters.push((hs) => {
         const sts = ids.map((id) => hs.states[id]);
         const p = Math.round(sts.reduce((x, st) => x + posOf3(st), 0) / ids.length);
@@ -19885,7 +20222,7 @@ function openRoomPopup(ctx, areaId) {
         downB.classList.toggle("active", !moving && sts.every((st) => posOf3(st) <= 0));
         if (pos.isDragging()) return;
         sl.style.height = `${100 - p}%`;
-        val.textContent = stateText3(sts, p);
+        val2.textContent = stateText3(sts, p);
         pos.update(p);
       });
     };
@@ -19894,7 +20231,7 @@ function openRoomPopup(ctx, areaId) {
   }
   const other = [...switches];
   if (other.length) {
-    const list = section2("mdi:power-socket-de", t("rp_more"), "", (hs) => {
+    const list2 = section2("mdi:power-socket-de", t("rp_more"), "", (hs) => {
       const on = other.filter((id) => domainOf(id) === "cover" ? hs.states[id]?.state !== "closed" : isOn(hs.states[id])).length;
       return on ? t("rp_n_on", { n: on, m: other.length }) : other.length === 1 ? t("off") : t("rp_all_off_n", { n: other.length });
     }, "switch");
@@ -19908,7 +20245,7 @@ function openRoomPopup(ctx, areaId) {
       if (d === "cover") right.addEventListener("click", () => ctx.openDetails(id));
       const row3 = h("div", { class: "hp-rp-row" }, h("span", { class: "ic" }, ic), h("button", { class: "txt" }, h("b", {}, name(id)), sub), right);
       row3.querySelector(".txt").addEventListener("click", () => ctx.openDetails(id));
-      list.append(row3);
+      list2.append(row3);
       updaters.push((hs) => {
         const st = hs.states[id];
         const on = d === "cover" ? st?.state !== "closed" : isOn(st);
@@ -19922,15 +20259,15 @@ function openRoomPopup(ctx, areaId) {
   const known = /* @__PURE__ */ new Set([...lights, ...lightGroups, ...shades, ...covers, ...switches, ...locks, ...players, ...powerDevs, ...climate ? [climate] : []]);
   const rest = tiles.filter((id) => !known.has(id) && domainOf(id) !== "climate" && id !== area.temperature);
   if (rest.length) {
-    const list = section2("mdi:dots-grid", t("rp_other"), "", () => t("rp_n_items", { n: rest.length }), "other");
+    const list2 = section2("mdi:dots-grid", t("rp_other"), "", () => t("rp_n_items", { n: rest.length }), "other");
     for (const id of rest) {
       const el = createTile(ctx, id, { size: 1, areaName: area.name, variant: "row", container: `room:${areaId}` });
-      list.append(el);
+      list2.append(el);
       updaters.push((hs) => el.update?.(hs));
     }
   }
   if (players.length) {
-    const list = section2("mdi:music", t("rp_music"), "", (hs) => {
+    const list2 = section2("mdi:music", t("rp_music"), "", (hs) => {
       const p = players.find((id) => hs.states[id]?.state === "playing");
       return p ? [hs.states[p].attributes.media_title, hs.states[p].attributes.friendly_name].filter(Boolean).join(" \xB7 ") : players.length === 1 ? t("rp_quiet") : t("rp_n_players", { n: players.length });
     }, "music");
@@ -19946,7 +20283,7 @@ function openRoomPopup(ctx, areaId) {
         const st = ctx.hass.states[id];
         ctx.hass.callService("media_player", st?.state === "off" || st?.state === "standby" ? "turn_on" : "media_play_pause", { entity_id: id });
       });
-      list.append(card2);
+      list2.append(card2);
       updaters.push((hs) => {
         const st = hs.states[id];
         const a = st?.attributes || {};
@@ -20131,12 +20468,12 @@ function openRoomPopup(ctx, areaId) {
   const motionFact = (hs) => {
     const p = showPresence ? roomPresence(hs, area, trackedOf(ctx), camerasOf(ctx), presenceSkip(ctx, area.id)) : null;
     if (!p) return null;
-    const [ic, word2] = PRESENCE_LOOK[p.kind] || PRESENCE_LOOK.person;
+    const [ic, word3] = PRESENCE_LOOK[p.kind] || PRESENCE_LOOK.person;
     return h(
       "div",
       { class: `hp-rp-fact ${p.on ? "live" : ""}` },
       icon(p.on ? ic : "mdi:account-off-outline"),
-      h("div", {}, h("b", {}, p.on ? t(word2) : t("rp_motion_empty", { t: since(p.since) })), h("small", {}, t("rp_motion")))
+      h("div", {}, h("b", {}, p.on ? t(word3) : t("rp_motion_empty", { t: since(p.since) })), h("small", {}, t("rp_motion")))
     );
   };
   const update = (hs) => {
@@ -20207,7 +20544,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   const sheet = openSheet(ctx, { title: t("rp_customise"), subtitle: area.name, cls: "qsheet ov-room-edit", onClose: () => {
     if (changed) onDone();
   } });
-  const list = h("div", { class: "hp-qlist" });
+  const list2 = h("div", { class: "hp-qlist" });
   const eyeList = (box, container, rows) => {
     const draw2 = () => {
       box.replaceChildren();
@@ -20245,11 +20582,11 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(id);
     }
-    return [...groups.entries()].map(([key, list2]) => {
+    return [...groups.entries()].map(([key, list3]) => {
       const dev = ctx.hass.devices?.[key];
-      const name = dev?.name_by_user || dev?.name || entityName(ctx.hass, list2[0]);
-      const sub = list2.length > 1 ? list2.map((id) => entityName(ctx.hass, id, name)).join(" \xB7 ") : "";
-      return { ids: list2, name, icon: ic, sub: sub.length > 70 ? `${sub.slice(0, 69)}\u2026` : sub };
+      const name = dev?.name_by_user || dev?.name || entityName(ctx.hass, list3[0]);
+      const sub = list3.length > 1 ? list3.map((id) => entityName(ctx.hass, id, name)).join(" \xB7 ") : "";
+      return { ids: list3, name, icon: ic, sub: sub.length > 70 ? `${sub.slice(0, 69)}\u2026` : sub };
     });
   };
   const camBox = h("div", { class: "hp-qlist" });
@@ -20259,7 +20596,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   const presIds = presenceSources(ctx.hass, area);
   const presRows = byDevice(presIds, "mdi:account-eye-outline");
   if (presRows.length > 1) eyeList(presBox, `room:${areaId}:pres`, presRows);
-  const label = (key) => {
+  const label2 = (key) => {
     if (SPECIAL.test(key)) {
       const i = deviceKeyInfo(ctx, key);
       return { ic: i.icon, name: i.name, sub: i.sub || "" };
@@ -20273,7 +20610,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
     const exists2 = (k) => !!hass.states[k] || SPECIAL.test(k);
     const { items, hidden } = ctx.settings.arrange(C, roomItems(ctx, area), exists2);
     const row3 = (key, shown) => {
-      const l = label(key);
+      const l = label2(key);
       const eye = h("button", { class: `hp-round small hp-eye ${shown ? "on" : ""}`, "aria-label": shown ? t("hide") : t("show") }, icon(shown ? "mdi:eye-outline" : "mdi:eye-off-outline"));
       eye.addEventListener("click", () => {
         changed = true;
@@ -20311,7 +20648,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
       changed = true;
       ctx.settings.setOrder(C, mergeOrder(items, visible, keys));
     } });
-    list.replaceChildren(
+    list2.replaceChildren(
       h("div", { class: "hp-label hp-ov-label" }, t("rp_shown"), h("span", { class: "hp-count" }, String(visible.length))),
       shownBox,
       ...hidden.length ? [h("div", { class: "hp-label hp-ov-label" }, t("rp_hidden"), h("span", { class: "hp-count" }, String(hidden.length))), ...hidden.map((k) => row3(k, false))] : []
@@ -20327,10 +20664,10 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
   const openBox = h("div", { class: "hp-qlist" });
   const drawOpen = () => {
     const cur = ctx.settings.s.roomOpen?.[areaId] || [];
-    openBox.replaceChildren(...cats.map(({ cat, label: label2 }) => h(
+    openBox.replaceChildren(...cats.map(({ cat, label: label3 }) => h(
       "div",
       { class: "hp-qrow" },
-      h("div", { class: "hp-qrow-text" }, h("b", {}, label2)),
+      h("div", { class: "hp-qrow-text" }, h("b", {}, label3)),
       toggleSwitch(cur.includes(cat), () => {
         changed = true;
         ctx.settings.update((x) => {
@@ -20438,7 +20775,7 @@ function openRoomEdit(ctx, areaId, cats, onDone) {
     ...climates.length > 1 ? [h("div", { class: "hp-label hp-ov-label" }, t("room_climate")), h("p", { class: "hp-muted small" }, t("room_climate_hint")), climBox] : [],
     ...camIds.length ? [h("div", { class: "hp-label hp-ov-label" }, t("cameras")), h("p", { class: "hp-muted small" }, t("rp_cams_hint")), camBox] : [],
     ...presRows.length > 1 ? [h("div", { class: "hp-label hp-ov-label" }, t("rp_motion")), h("p", { class: "hp-muted small" }, t("rp_pres_hint")), presBox] : [],
-    list,
+    list2,
     h("div", { class: "hp-sheet-actions hp-app-foot" }, add, done)
   );
   draw();
@@ -20519,7 +20856,7 @@ function roomPowerDialog(ctx, areaId, done) {
   const area = ctx.model.areaById.get(areaId);
   const sheet = openSheet(ctx, { title: t("rp_power_pick"), subtitle: area?.name, cls: "small" });
   const search = h("input", { class: "hp-input", type: "search", placeholder: t("search") });
-  const list = h("div", { class: "hp-add-list" });
+  const list2 = h("div", { class: "hp-add-list" });
   const all = roomPowerCandidates(hass, areaId);
   const cur = roomPowerIds(hass, ctx.settings.s.roomPower, areaId);
   const render = () => {
@@ -20550,11 +20887,11 @@ function roomPowerDialog(ctx, areaId, done) {
       });
       rows.push(row3);
     }
-    list.replaceChildren(...rows.length ? rows : [h("div", { class: "hp-empty" }, t("nothing_found"))]);
+    list2.replaceChildren(...rows.length ? rows : [h("div", { class: "hp-empty" }, t("nothing_found"))]);
   };
   search.addEventListener("input", render);
   render();
-  sheet.body.append(search, list);
+  sheet.body.append(search, list2);
 }
 
 // custom_components/hauspanel/frontend/lib/network.js
@@ -20633,11 +20970,11 @@ function openNetwork(ctx) {
       const c = num(hs, d.clients);
       nodeEls[i].querySelector(".cl").textContent = c != null ? t("net_n_clients", { n: c }) : "";
     });
-    const list = [];
-    if (!online) list.push(hint("mdi:web-off", t("net_no_internet"), true));
-    for (const n of down) list.push(hint("mdi:access-point-off", t("net_node_down", { name: n }), true));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    const list2 = [];
+    if (!online) list2.push(hint("mdi:web-off", t("net_no_internet"), true));
+    for (const n of down) list2.push(hint("mdi:access-point-off", t("net_node_down", { name: n }), true));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     const total = net.wifi.reduce((a, id) => a + (num(hs, id) || 0), 0);
     wifi.replaceChildren(
       h("div", { class: "hp-label" }, icon("mdi:wifi"), t("net_wifi"), h("span", { class: "hp-count" }, String(total))),
@@ -20909,8 +21246,8 @@ function sensorTypes(hass, id, nextDay) {
   }
   return a.types;
 }
-function wasteKind(text) {
-  const s = String(text || "").toLowerCase();
+function wasteKind(text2) {
+  const s = String(text2 || "").toLowerCase();
   if (/gelb|yellow|plastic|plastik|verpack|packag|wertstoff|pmd|lvp/.test(s)) return { kind: "yellow", color: "#f6c945" };
   if (/papier|paper|pappe|cardboard|karton|blau|blue/.test(s)) return { kind: "paper", color: "#4ea5f5" };
   if (/bio|organic|garden|gr(ü|ue)n|braun|brown|kompost|compost|food|gft/.test(s)) return { kind: "bio", color: "#a2763f" };
@@ -20939,10 +21276,10 @@ async function loadPickups(hass, fetchEvents, { days = 14, now = /* @__PURE__ */
   const add = (day3, what, src) => {
     if (!day3 || day3 < start || day3 >= end) return;
     const key = dayKey3(day3);
-    const label = String(what || "").trim() || t("waste");
-    if (seen.has(`${key}|${label.toLowerCase()}`)) return;
-    seen.add(`${key}|${label.toLowerCase()}`);
-    out.push({ day: day3, key, what: label, src, ...wasteKind(label) });
+    const label2 = String(what || "").trim() || t("waste");
+    if (seen.has(`${key}|${label2.toLowerCase()}`)) return;
+    seen.add(`${key}|${label2.toLowerCase()}`);
+    out.push({ day: day3, key, what: label2, src, ...wasteKind(label2) });
   };
   for (const cal of calendars) {
     try {
@@ -20972,16 +21309,16 @@ function pickupDone(done, now = /* @__PURE__ */ new Date()) {
   if (!(mins >= 0 && mins <= 24 * 60)) return false;
   return now.getHours() * 60 + now.getMinutes() >= mins;
 }
-function chipPickups(list, done, now = /* @__PURE__ */ new Date()) {
+function chipPickups(list2, done, now = /* @__PURE__ */ new Date()) {
   const today2 = new Date(new Date(now).toDateString());
   const days = (p) => Math.round((p.day - today2) / 864e5);
-  const soon = (list || []).filter((p) => days(p) <= 1);
+  const soon = (list2 || []).filter((p) => days(p) <= 1);
   return pickupDone(done, now) ? soon.filter((p) => days(p) > 0) : soon;
 }
-function nextPickups(list, done, now = /* @__PURE__ */ new Date()) {
+function nextPickups(list2, done, now = /* @__PURE__ */ new Date()) {
   const today2 = new Date(new Date(now).toDateString());
   const days = (p) => Math.round((p.day - today2) / 864e5);
-  const ahead = (list || []).filter((p) => days(p) >= 0);
+  const ahead = (list2 || []).filter((p) => days(p) >= 0);
   return pickupDone(done, now) ? ahead.filter((p) => days(p) > 0) : ahead;
 }
 var chipWhat = (same) => (same || []).length >= 3 ? t("waste_n", { n: same.length }) : (same || []).map((p) => p.what).join(", ");
@@ -21006,17 +21343,17 @@ function openWaste(ctx, pickups) {
   }
   const byDay = /* @__PURE__ */ new Map();
   for (const p of pickups) (byDay.get(p.key) || byDay.set(p.key, []).get(p.key)).push(p);
-  const list = h("div", { class: "hp-qlist hp-waste-list" });
+  const list2 = h("div", { class: "hp-qlist hp-waste-list" });
   for (const [, items] of byDay) {
     const soon = Math.round((startOfDay(items[0].day) - startOfDay(/* @__PURE__ */ new Date())) / 864e5) <= 1;
-    list.append(h(
+    list2.append(h(
       "div",
       { class: `hp-qrow hp-waste-row ${soon ? "soon" : ""}` },
       h("div", { class: "hp-waste-bins" }, ...items.map((p) => h("span", { class: "bin", style: `--bin:${p.color}` }, icon("mdi:delete-variant")))),
       h("div", { class: "hp-qrow-text" }, h("b", {}, items.map((p) => p.what).join(" \xB7 ")), h("small", {}, whenText2(ctx.hass, items[0].day)))
     ));
   }
-  sheet.body.append(list);
+  sheet.body.append(list2);
 }
 
 // custom_components/hauspanel/frontend/lib/christmas.js
@@ -21214,8 +21551,8 @@ function xmasIcon(hass, id) {
 }
 function switchAll(ctx, ids, on) {
   for (const d of XMAS_DOMAINS) {
-    const list = ids.filter((id) => domainOf(id) === d && !isUnavailable(ctx.hass.states[id]));
-    if (list.length) switchMany(ctx, d, on ? "turn_on" : "turn_off", list);
+    const list2 = ids.filter((id) => domainOf(id) === d && !isUnavailable(ctx.hass.states[id]));
+    if (list2.length) switchMany(ctx, d, on ? "turn_on" : "turn_off", list2);
   }
 }
 var SVGNS5 = "http://www.w3.org/2000/svg";
@@ -21242,9 +21579,9 @@ function tree() {
     return b;
   });
   const drum2 = h("div", { class: "hp-xm-drum" }, s, ...Array.from({ length: 10 }, (_, i) => h("i", { class: "flake", style: `--x:${i * 37 % 100}%;--d:${5 + i * 7 % 5}s;--w:${-(i * 1.3)}s` })));
-  drum2.set = (share) => {
-    drum2.classList.toggle("on", share > 0);
-    const lit = Math.round(share * bulbs.length);
+  drum2.set = (share2) => {
+    drum2.classList.toggle("on", share2 > 0);
+    const lit = Math.round(share2 * bulbs.length);
     bulbs.forEach((b, i) => b.classList.toggle("lit", i < lit));
   };
   return drum2;
@@ -21270,8 +21607,8 @@ function openChristmas(ctx) {
   const sPower = stat("mdi:flash-outline", t("xm_power_now"));
   const stats = h("div", { class: "hp-app-stats hp-xm-stats" }, sAdvent, sSun, sPower);
   const MODES3 = [["all", "mdi:creation-outline", "xm_all_on"], ["out", "mdi:pine-tree", "xm_only_out"], ["off", "mdi:weather-night", "xm_all_off"]];
-  const modeBtns = MODES3.map(([m, ic, label]) => {
-    const b = h("button", { class: "hp-ov-mode", dataset: { m } }, icon(ic), h("span", {}, t(label)));
+  const modeBtns = MODES3.map(([m, ic, label2]) => {
+    const b = h("button", { class: "hp-ov-mode", dataset: { m } }, icon(ic), h("span", {}, t(label2)));
     b.addEventListener("click", () => {
       const all = ids();
       if (m === "all") switchAll(ctx, all, true);
@@ -21285,12 +21622,12 @@ function openChristmas(ctx) {
     return b;
   });
   const modes = h("div", { class: "hp-ov-modes hp-xm-modes" }, ...modeBtns);
-  const list = h("div", { class: "hp-xm-list" });
+  const list2 = h("div", { class: "hp-xm-list" });
   const edit = btn("mdi:pencil-outline", t("xm_edit"));
   edit.addEventListener("click", () => openXmasEdit(ctx, () => build()));
   const foot = h("div", { class: "hp-sheet-actions hp-app-foot" }, edit);
   const left = h("div", { class: "hp-xm-left" }, heroEl, stats, modes);
-  const right = h("div", { class: "hp-xm-right" }, list, foot);
+  const right = h("div", { class: "hp-xm-right" }, list2, foot);
   sheet.body.append(h("div", { class: "hp-xm-grid" }, left, right));
   let rows = [];
   let heads = [];
@@ -21299,18 +21636,18 @@ function openChristmas(ctx) {
     const all = ids();
     shownIds = all;
     const hs = ctx.hass;
-    list.replaceChildren();
+    list2.replaceChildren();
     rows = [];
     heads = [];
-    if (!all.length) list.append(h("div", { class: "hp-empty hp-xm-empty" }, t("xm_none")));
+    if (!all.length) list2.append(h("div", { class: "hp-empty hp-xm-empty" }, t("xm_none")));
     for (const sec of SECTIONS) {
       const secIds = all.filter((id) => xmasSection(hs, ctx.model, prefs(), id) === sec);
       if (!secIds.length) continue;
-      const count = h("span");
-      const head = h("div", { class: "hp-ov-label hp-xm-label" }, h("span", {}, t(`xm_sec_${sec}`)), count);
+      const count2 = h("span");
+      const head = h("div", { class: "hp-ov-label hp-xm-label" }, h("span", {}, t(`xm_sec_${sec}`)), count2);
       head.upd = (s) => {
         const ok = secIds.filter((id) => !isUnavailable(s.states[id]));
-        count.textContent = ok.length ? t("ov_n_of_m", { n: ok.filter((id) => isOn(s.states[id])).length, m: ok.length }) : "";
+        count2.textContent = ok.length ? t("ov_n_of_m", { n: ok.filter((id) => isOn(s.states[id])).length, m: ok.length }) : "";
       };
       heads.push(head);
       const box = h("div", { class: "hp-ov-list-rows hp-xm-rows" });
@@ -21348,7 +21685,7 @@ function openChristmas(ctx) {
         rows.push(el);
         box.append(el);
       }
-      list.append(head, box);
+      list2.append(head, box);
     }
     draw(ctx.hass);
   };
@@ -21358,9 +21695,9 @@ function openChristmas(ctx) {
     const gone = shownIds.length - ok.length;
     rows.forEach((r) => r.upd(hs));
     heads.forEach((x) => x.upd(hs));
-    const share = ok.length ? on.length / ok.length : 0;
-    rg.set(share * 100);
-    drum2.set(share);
+    const share2 = ok.length ? on.length / ok.length : 0;
+    rg.set(share2 * 100);
+    drum2.set(share2);
     heroEl.classList.toggle("dark", !on.length);
     status.textContent = on.length ? t("xm_glowing") : t("all_off");
     status.dataset.phase = on.length ? "run" : "";
@@ -21395,7 +21732,7 @@ function openChristmas(ctx) {
 function openXmasEdit(ctx, onChange = () => {
 }) {
   const sheet = openSheet(ctx, { title: t("xm_edit_title"), subtitle: t("xm_title"), cls: "tall hp-xm-edit" });
-  const list = h("div", { class: "hp-add-list" });
+  const list2 = h("div", { class: "hp-add-list" });
   const save = (fn) => {
     ctx.settings.update((x) => {
       const p = xmasPrefs(x);
@@ -21409,7 +21746,7 @@ function openXmasEdit(ctx, onChange = () => {
     const hs = ctx.hass;
     const p = xmasPrefs(ctx.settings.s);
     const ids = xmasDevices(hs, p);
-    list.replaceChildren(h("p", { class: "hp-muted small" }, t("xm_edit_hint")));
+    list2.replaceChildren(h("p", { class: "hp-muted small" }, t("xm_edit_hint")));
     for (const id of ids) {
       const cur = xmasSection(hs, ctx.model, p, id);
       const seg = h("div", { class: "hp-seg hp-xm-seg" }, ...SECTIONS.map((sec) => {
@@ -21424,7 +21761,7 @@ function openXmasEdit(ctx, onChange = () => {
         q.add = q.add.filter((x) => x !== id);
         q.hide = [.../* @__PURE__ */ new Set([...q.hide, id])];
       }));
-      list.append(h(
+      list2.append(h(
         "div",
         { class: "hp-add-row hp-xm-edit-row" },
         h("div", { class: "hp-tile-icon" }, icon(xmasIcon(hs, id))),
@@ -21435,13 +21772,13 @@ function openXmasEdit(ctx, onChange = () => {
     }
     const hidden = p.hide.filter((id) => hs.states[id]);
     if (hidden.length) {
-      list.append(h("div", { class: "hp-add-group" }, t("hidden_items")));
+      list2.append(h("div", { class: "hp-add-group" }, t("hidden_items")));
       for (const id of hidden) {
         const plus = h("button", { class: "hp-round ghost", "aria-label": t("show") }, icon("mdi:plus"));
         plus.addEventListener("click", () => save((q) => {
           q.hide = q.hide.filter((x) => x !== id);
         }));
-        list.append(h(
+        list2.append(h(
           "div",
           { class: "hp-add-row hp-xm-gone" },
           h("div", { class: "hp-tile-icon" }, icon(xmasIcon(hs, id))),
@@ -21462,7 +21799,7 @@ function openXmasEdit(ctx, onChange = () => {
     })
   }));
   draw();
-  sheet.body.append(list, h("div", { class: "hp-sheet-actions" }, add));
+  sheet.body.append(list2, h("div", { class: "hp-sheet-actions" }, add));
 }
 var introKey = (ctx) => `hauspanel_xmas_intro_${ctx.settings?.panel || "hauspanel"}`;
 async function maybeXmasIntro(ctx, now = /* @__PURE__ */ new Date()) {
@@ -21494,11 +21831,11 @@ function openXmasIntro(ctx) {
     h("div", { class: "hp-pr-dial hp-xm-dial" }, rg.svg, drum2),
     h("div", { class: "hp-app-info" }, h("div", { class: "hp-ov-h1" }, t("xm_intro_head")), h("div", { class: "hp-app-eta hp-ov-h2" }, t("xm_intro_text")))
   );
-  const step = (n, ic, title, text, ...extra) => h(
+  const step = (n, ic, title, text2, ...extra) => h(
     "div",
     { class: "hp-wel-step" },
     h("span", { class: "hp-wel-n" }, String(n)),
-    h("div", { class: "hp-wel-body" }, h("b", {}, icon(ic), title), h("p", {}, text), ...extra)
+    h("div", { class: "hp-wel-body" }, h("b", {}, icon(ic), title), h("p", {}, text2), ...extra)
   );
   const facts = h("div", { class: "hp-wel-facts" }, ids.length ? [
     h("span", { class: "hp-wel-fact ok" }, icon("mdi:check"), t("xm_intro_found", { n: ids.length })),
@@ -21591,15 +21928,15 @@ function trackerParcel(st) {
 }
 var trackerParcels = (hass) => trackerSensors(hass).map((id) => trackerParcel(hass.states[id])).filter(Boolean);
 var when = (p) => Date.parse(p.planned_from || p.planned_to || "") || Infinity;
-var keyOf = (p) => `${p.carrier || ""}|${p.barcode || JSON.stringify(p)}`;
+var keyOf2 = (p) => `${p.carrier || ""}|${p.barcode || JSON.stringify(p)}`;
 function incomingParcels(hass) {
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   const lists = [...parcelSensors(hass).map((id) => hass.states[id].attributes.parcels || []), trackerParcels(hass)];
-  for (const list of lists) {
-    for (const p of list) {
+  for (const list2 of lists) {
+    for (const p of list2) {
       if (!p || typeof p !== "object" || p.delivered || p.status === "delivered") continue;
-      const key = keyOf(p);
+      const key = keyOf2(p);
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(p);
@@ -21611,13 +21948,13 @@ function deliveredParcels(hass, now = Date.now()) {
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   const lists = [...parcelSensors(hass, "delivered").map((id) => hass.states[id].attributes.parcels || []), trackerParcels(hass).filter((p) => p.delivered)];
-  for (const list of lists) {
-    for (const p of list) {
+  for (const list2 of lists) {
+    for (const p of list2) {
       if (!p || typeof p !== "object") continue;
       const at2 = Date.parse(p.delivered_at || p.planned_to || p.planned_from || "");
       if (Number.isFinite(at2) && now - at2 > 2 * 864e5) continue;
-      if (seen.has(keyOf(p))) continue;
-      seen.add(keyOf(p));
+      if (seen.has(keyOf2(p))) continue;
+      seen.add(keyOf2(p));
       out.push(p);
     }
   }
@@ -21632,7 +21969,7 @@ function onlyMine(hass, parcels) {
   if (!me?.length) return parcels;
   return parcels.filter((p) => !p.owner || me.includes(p.owner));
 }
-var shownParcels = (ctx, list) => ctx.prefs?.parcelsMine ? onlyMine(ctx.hass, list) : list;
+var shownParcels = (ctx, list2) => ctx.prefs?.parcelsMine ? onlyMine(ctx.hass, list2) : list2;
 function parcelChipText(hass, incoming, delivered, now = /* @__PURE__ */ new Date()) {
   if (incoming.length === 1) return parcelWhen(hass, incoming[0], now) || statusText(incoming[0]);
   if (incoming.length) return t("parcels_n_on_way", { n: incoming.length });
@@ -21693,6 +22030,328 @@ function openParcels(ctx) {
 // custom_components/hauspanel/frontend/lib/layouts.js
 init_energy();
 
+// custom_components/hauspanel/frontend/lib/away.js
+init_util();
+init_dialogs();
+var LAMPS = ["light", "switch", "input_boolean"];
+var WATCH = ["binary_sensor", "light", "switch", "input_boolean", "cover", "lock", "media_player", "fan"];
+var AwayClient = class {
+  constructor(ctx, onChange) {
+    this.ctx = ctx;
+    this.onChange = onChange;
+    this.data = null;
+  }
+  async start() {
+    try {
+      this._unsub = await this.ctx.hass.connection.subscribeMessage((m) => {
+        this.data = m;
+        this.onChange();
+      }, { type: "hauspanel/away/subscribe" });
+    } catch {
+      this.data = null;
+    }
+  }
+  /** change(config) edits a copy, which is then sent. */
+  async set(change2) {
+    const config = structuredClone(this.data.config);
+    change2(config);
+    this.data = await this.ctx.hass.callWS({ type: "hauspanel/away/set", config });
+    this.onChange();
+  }
+};
+var shortDay = (iso) => {
+  const [, m, d] = iso.split("-");
+  return `${Number(d)}.${Number(m)}.`;
+};
+function awayText(data) {
+  const v = data?.config?.vacation;
+  if (!v?.on) return "Aus";
+  if (data.running) return "Simuliert gerade";
+  return v.end ? `An bis ${shortDay(v.end)}` : "An";
+}
+function forgotDefaults(hass, areas) {
+  const out = [];
+  for (const a of areas) {
+    for (const id of a.all) {
+      const dc = hass.states[id]?.attributes.device_class;
+      if (id.startsWith("binary_sensor.") && ["window", "door", "opening"].includes(dc)) out.push(id);
+      else if (/küche|kueche|kitchen/i.test(a.name || "") && ["light", "switch"].includes(domainOf(id)) && !hass.entities?.[id]?.entity_category) out.push(id);
+    }
+  }
+  return [...new Set(out)];
+}
+var phones = (hass) => Object.keys(hass.services?.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort();
+function openAway(ctx) {
+  const client = ctx.away;
+  const sheet = openSheet(ctx, { title: "Unterwegs", subtitle: "L\xE4uft in Home Assistant, auch wenn das Tablet aus ist", cls: "tall" });
+  if (!client?.data) {
+    sheet.body.append(h("p", { class: "hp-muted" }, "Home Assistant l\xE4uft noch mit der alten Version. Bitte Home Assistant einmal neu starten."));
+    return;
+  }
+  const save = async (fn) => {
+    try {
+      await client.set(fn);
+    } catch (e) {
+      ctx.toast(`Nicht gespeichert: ${e.message || e}`);
+    }
+    draw();
+  };
+  const row3 = (name, ctl, hint2) => h("div", { class: "hp-set-row" }, h("div", { class: "hp-set-label" }, h("span", {}, name), hint2 ? h("small", {}, hint2) : null), ctl);
+  const chips = (ids, remove) => h("div", { class: "hp-away-ids" }, ids.map((id) => h(
+    "button",
+    { class: "hp-chip small", "aria-label": `${entityName(ctx.hass, id)} entfernen`, onclick: () => remove(id) },
+    ctx.hass.entities?.[id] || ctx.hass.states[id] ? entityName(ctx.hass, id) || id : id,
+    icon("mdi:close")
+  )));
+  const adder = (label2, domains, pick) => h("button", { class: "hp-chip", onclick: () => addDialog(ctx, { container: "away:pick", autoItems: [], domains, entitiesOnly: true, title: label2, onPick: pick }) }, icon("mdi:plus"), label2);
+  const time = (v, set) => {
+    const i = h("input", { class: "hp-input hp-nv-timein", type: "time", value: v });
+    i.addEventListener("change", () => i.value && set(i.value));
+    return i;
+  };
+  function draw() {
+    const { config: { vacation: v, forgot: f }, lit, running: running2, nobody } = client.data;
+    const list2 = phones(ctx.hass);
+    const state = !v.on ? "Aus" : !v.lamps.length ? "An, aber noch keine Lampen gew\xE4hlt" : running2 ? `L\xE4uft gerade${lit.length ? `: ${lit.map((id) => entityName(ctx.hass, id)).join(", ")}` : ""}` : v.only_empty && !nobody ? "Wartet, bis niemand mehr zu Hause ist" : "Wartet auf den Abend";
+    const end = h("input", { class: "hp-input hp-nv-timein", type: "date", value: v.end || "", style: "width:160px" });
+    end.addEventListener("change", () => save((c) => {
+      c.vacation.end = end.value || null;
+    }));
+    sheet.body.replaceChildren(...[
+      h("div", { class: "hp-label" }, icon("mdi:palm-tree"), " Urlaubsmodus"),
+      row3("Anwesenheit simulieren", toggleSwitch(v.on, () => save((c) => {
+        c.vacation.on = !v.on;
+      })), state),
+      h("p", { class: "hp-muted small" }, "Schaltet abends zuf\xE4llig einzelne Lampen an und aus, alle 8 bis 35 Minuten. Am Ende gehen nur die Lampen aus, die der Modus selbst angemacht hat."),
+      chips(v.lamps, (id) => save((c) => {
+        c.vacation.lamps = v.lamps.filter((x) => x !== id);
+      })),
+      adder("Lampe hinzuf\xFCgen", LAMPS, (id) => save((c) => {
+        if (!c.vacation.lamps.includes(id)) c.vacation.lamps.push(id);
+      })),
+      row3("Beginn", h(
+        "div",
+        { class: "hp-notice-ctl" },
+        h(
+          "div",
+          { class: "hp-seg" },
+          h("button", { class: v.from === "sunset" ? "active" : "", onclick: () => save((c) => {
+            c.vacation.from = "sunset";
+          }) }, "Sonnenuntergang"),
+          h("button", { class: v.from !== "sunset" ? "active" : "", onclick: () => save((c) => {
+            if (v.from === "sunset") c.vacation.from = "18:00";
+          }) }, "Uhrzeit")
+        ),
+        v.from !== "sunset" ? time(v.from, (x) => save((c) => {
+          c.vacation.from = x;
+        })) : null
+      )),
+      row3("Ende", time(v.until, (x) => save((c) => {
+        c.vacation.until = x;
+      })), "Jeden Tag bis zu 20 Minuten fr\xFCher"),
+      row3("Letzter Tag", end, "Danach schaltet sich der Modus selbst aus. Leer: bis du ihn ausschaltest"),
+      row3("Nur wenn niemand da ist", toggleSwitch(v.only_empty, () => save((c) => {
+        c.vacation.only_empty = !v.only_empty;
+      }))),
+      h("div", { class: "hp-side-sep" }),
+      h("div", { class: "hp-label" }, icon("mdi:bell-ring-outline"), " Beim Gehen vergessen"),
+      row3("Push aufs Handy", toggleSwitch(f.on, () => save((c) => {
+        c.forgot.on = !f.on;
+        if (!f.on && !f.entities.length) c.forgot.entities = forgotDefaults(ctx.hass, ctx.model.areas);
+        if (!f.on && !f.notify.length && list2.length === 1) c.forgot.notify = list2;
+      })), "Wenn alle weg sind und davon noch etwas offen oder an ist"),
+      f.on && !f.notify.length ? h("p", { class: "hp-away-warn" }, list2.length ? "Bitte unten ein Handy w\xE4hlen." : "Kein Handy mit der Home-Assistant-App gefunden.") : null,
+      chips(f.entities, (id) => save((c) => {
+        c.forgot.entities = f.entities.filter((x) => x !== id);
+      })),
+      adder("Ger\xE4t hinzuf\xFCgen", WATCH, (id) => save((c) => {
+        if (!c.forgot.entities.includes(id)) c.forgot.entities.push(id);
+      })),
+      row3("Wie lange warten", h("div", { class: "hp-seg" }, [2, 5, 10, 15].map((m) => h("button", { class: f.minutes === m ? "active" : "", onclick: () => save((c) => {
+        c.forgot.minutes = m;
+      }) }, `${m} Min.`)))),
+      ...list2.map((s) => row3(s.replace("mobile_app_", "").replace(/_/g, " "), toggleSwitch(f.notify.includes(s), () => save((c) => {
+        c.forgot.notify = f.notify.includes(s) ? f.notify.filter((x) => x !== s) : [...f.notify, s];
+      })), "Handy")),
+      f.notify.length ? h("button", { class: "hp-chip", onclick: async () => {
+        try {
+          ctx.toast(`Gesendet: ${(await ctx.hass.callWS({ type: "hauspanel/away/test" })).message}`);
+        } catch (e) {
+          ctx.toast(String(e.message || e));
+        }
+      } }, icon("mdi:send-outline"), "Test-Push senden") : null
+    ].filter(Boolean));
+  }
+  draw();
+  let sig = JSON.stringify(client.data);
+  sheet.updaters.push(() => {
+    const now = JSON.stringify(client.data);
+    if (now === sig || sheet.body.contains(sheet.body.getRootNode().activeElement) && sheet.body.getRootNode().activeElement?.localName === "input") return;
+    sig = now;
+    draw();
+  });
+}
+
+// custom_components/hauspanel/frontend/lib/greeting.js
+init_util();
+init_dialogs();
+init_model();
+var WORDS = ["kein", "ein", "zwei", "drei", "vier", "f\xFCnf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zw\xF6lf"];
+var word2 = (n) => WORDS[n] || String(n);
+var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+var list = (a) => a.length < 2 ? a[0] || "" : `${a.slice(0, -1).join(", ")} und ${a.at(-1)}`;
+function hello(hour, names = []) {
+  const g = hour >= 5 && hour < 11 ? "Guten Morgen" : hour >= 11 && hour < 17 ? "Guten Tag" : "Guten Abend";
+  return names.length ? `${g}, ${list(names)}.` : `${g}.`;
+}
+var SKY = {
+  sunny: "es ist sonnig",
+  "clear-night": "der Himmel ist klar",
+  partlycloudy: "es ist teils bew\xF6lkt",
+  cloudy: "es ist bew\xF6lkt",
+  rainy: "es regnet",
+  pouring: "es regnet stark",
+  snowy: "es schneit",
+  "snowy-rainy": "es f\xE4llt Schneeregen",
+  fog: "es ist neblig",
+  windy: "es ist windig",
+  "windy-variant": "es ist windig",
+  lightning: "es gewittert",
+  "lightning-rainy": "es gewittert und regnet",
+  hail: "es hagelt"
+};
+var PARTS2 = [["windows", "Offene Fenster und T\xFCren"], ["lights", "Lichter"], ["events", "Termine"], ["waste", "M\xFCllabfuhr"], ["devices", "Saugroboter und 3D-Drucker"], ["weather", "Wetter"]];
+var count = (n, one, many) => n === 1 ? `Ein ${one}` : `${cap(word2(n))} ${many}`;
+function eventText(e, when2) {
+  const at = e.time ? ` um ${e.time} Uhr` : "";
+  const what = String(e.summary || "einen Termin").trim();
+  return e.owner ? `${e.owner} hat ${when2}${at} ${what}.` : `${cap(when2)}${at}: ${what}.`;
+}
+function sentences(d, off = []) {
+  const no = new Set(off);
+  const out = [];
+  const say = (part2, s) => {
+    if (s && !no.has(part2)) out.push(s);
+  };
+  const win = d.windows || [], doors = d.doors || [];
+  if (win.length) say("windows", `${count(win.length, "Fenster ist", "Fenster sind")} offen: ${list([...new Set(win)])}.`);
+  if (doors.length) say("windows", `${list(doors)} ${doors.length > 1 ? "sind" : "ist"} offen.`);
+  if (!win.length && !doors.length && d.watched) say("windows", "Alle Fenster und T\xFCren sind zu.");
+  if (d.lights) say("lights", `${d.lights === 1 ? "Ein Licht ist" : `${cap(word2(d.lights))} Lichter sind`} an.`);
+  const ev = [...(d.today || []).map((e) => eventText(e, "heute")), ...(d.tomorrow || []).map((e) => eventText(e, "morgen"))];
+  for (const s of ev.slice(0, 3)) say("events", s);
+  if (ev.length > 3) say("events", `Dazu ${ev.length === 4 ? "kommt ein weiterer Termin" : `kommen ${word2(ev.length - 3)} weitere Termine`}.`);
+  if (d.calendars && !ev.length) say("events", d.evening ? "Morgen steht nichts im Kalender." : d.morning ? "Heute steht nichts im Kalender." : "Heute steht nichts mehr im Kalender.");
+  if (d.waste?.length) say("waste", `${d.wasteDay || "Morgen"} wird M\xFCll abgeholt: ${list(d.waste)}.`);
+  if (d.robot === "cleaning") say("devices", "Der Saugroboter putzt gerade.");
+  if (d.robot === "error") say("devices", "Der Saugroboter braucht Hilfe.");
+  if (d.printing) say("devices", "Der 3D-Drucker druckt gerade.");
+  const w = d.weather;
+  if (w && Number.isFinite(w.temp)) {
+    const sky = SKY[w.condition];
+    say("weather", `Drau\xDFen sind es ${Math.round(w.temp)} Grad${sky ? ` und ${sky}` : ""}.${!d.evening && Number.isFinite(w.high) && w.high > w.temp + 1 ? ` Heute werden es bis zu ${Math.round(w.high)} Grad.` : ""}`);
+  }
+  return out;
+}
+function greetingData(ctx, now = /* @__PURE__ */ new Date()) {
+  const hass = ctx.hass;
+  const g = ctx.settings.s.greeting || {};
+  const evening = now.getHours() >= 17;
+  const open = openSecurity(ctx, hass).open.filter((id) => domainOf(id) !== "alarm_control_panel");
+  const isWindow = (id) => hass.states[id]?.attributes.device_class === "window" || /fenster|window/i.test(`${id} ${hass.states[id]?.attributes.friendly_name || ""}`);
+  const room = (id) => ctx.model.areaById.get(ctx.model.areaOf[id])?.name || entityName(hass, id);
+  const events = (day3) => (ctx.agenda?.events || []).filter((e) => e.start < addDays(day3, 1) && e.end > (sameDay(day3, now) ? now : day3)).map((e) => ({ summary: e.summary, owner: g.owners?.[e.cal] || "", time: e.allDay || e.start < day3 ? "" : formatTime(hass, e.start) }));
+  const today2 = startOfDay(now);
+  const tomorrow = addDays(today2, 1);
+  const vac = vacuumIds(hass).map((id) => hass.states[id].state);
+  const cur = ctx.weather?.current?.();
+  const bins = ctx._waste?.list || [];
+  const wasteOn = [today2, tomorrow].find((d) => bins.some((p) => p.day && sameDay(new Date(p.day), d)) && !(sameDay(d, today2) && now.getHours() >= 12));
+  return {
+    evening,
+    morning: now.getHours() < 11,
+    watched: (ctx.securityItems?.() || []).some((id) => ["window", "door", "opening"].includes(hass.states[id]?.attributes.device_class)),
+    windows: open.filter(isWindow).map(room),
+    doors: open.filter((id) => !isWindow(id)).map((id) => entityName(hass, id)),
+    lights: homeLights(ctx).filter((id) => isOn(hass.states[id])).length,
+    calendars: ctx.agenda?.calendars().length || 0,
+    today: events(today2),
+    tomorrow: evening ? events(tomorrow) : [],
+    waste: wasteOn ? [...new Set(bins.filter((p) => sameDay(new Date(p.day), wasteOn)).map((p) => p.what))] : [],
+    wasteDay: wasteOn && sameDay(wasteOn, today2) ? "Heute" : "Morgen",
+    robot: vac.includes("error") ? "error" : vac.includes("cleaning") ? "cleaning" : "",
+    printing: runningPrinters(hass).length > 0,
+    weather: cur ? { temp: Number(cur.temperature), high: Number(cur.high ?? NaN), condition: cur.condition } : null
+  };
+}
+var namesHome = (hass, ids, own = {}) => ids.filter((id) => hass.states[id]?.state === "home").map((id) => own[id] ?? String(hass.states[id].attributes.friendly_name || "").split(" ")[0]).filter(Boolean);
+function editSheet2(ctx) {
+  const sheet = openSheet(ctx, { title: "Begr\xFC\xDFung", subtitle: "Namen und S\xE4tze", cls: "tall" });
+  const patch2 = (fn) => ctx.settings.update((x) => {
+    const g = { ...x.greeting || {} };
+    fn(g);
+    x.greeting = g;
+  });
+  const row3 = (name2, ctl) => h("div", { class: "hp-set-row" }, h("div", { class: "hp-set-label" }, h("span", {}, name2)), ctl);
+  const field = (map, id, ph) => {
+    const g = ctx.settings.s.greeting || {};
+    const i = h("input", { class: "hp-input", type: "text", value: g[map]?.[id] ?? "", placeholder: ph });
+    i.addEventListener("change", () => patch2((x) => {
+      const m = { ...x[map] || {} };
+      if (i.value.trim()) m[id] = i.value.trim();
+      else delete m[id];
+      x[map] = m;
+    }));
+    return i;
+  };
+  const name = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
+  const off = new Set(ctx.settings.s.greeting?.off || []);
+  const persons = Object.keys(ctx.hass.states).filter((id) => id.startsWith("person."));
+  const cals = ctx.agenda?.calendars() || [];
+  const partSwitch = (k) => {
+    const sw = toggleSwitch(!off.has(k), () => {
+      if (off.has(k)) off.delete(k);
+      else off.add(k);
+      sw.update(!off.has(k));
+      patch2((x) => {
+        x.off = [...off];
+      });
+    });
+    return sw;
+  };
+  sheet.body.append(...[
+    persons.length ? h("div", { class: "hp-label" }, "So hei\xDFen wir") : null,
+    ...persons.map((id) => row3(name(id), field("names", id, String(name(id)).split(" ")[0]))),
+    cals.length ? h("div", { class: "hp-label" }, "Wem geh\xF6rt der Kalender?") : null,
+    cals.length ? h("p", { class: "hp-muted small" }, "Mit Namen hei\xDFt es \u201EManuel hat morgen um 08:00 Uhr Zahnarzt.\u201C, ohne Namen \u201EMorgen um 08:00 Uhr: Zahnarzt.\u201C") : null,
+    ...cals.map((id) => row3(name(id), field("owners", id, "ohne Namen"))),
+    h("div", { class: "hp-label" }, "Was gesagt wird"),
+    ...PARTS2.map(([k, l]) => row3(l, partSwitch(k)))
+  ].filter(Boolean));
+}
+function greetingBlock(ctx) {
+  const title = h("b", {});
+  const text2 = h("p", {});
+  const el = h("div", { class: "hp-card hp-greet" }, title, text2);
+  if (ctx.editing) {
+    el.append(h("button", { class: "hp-round hp-greet-edit", "aria-label": "Begr\xFC\xDFung bearbeiten", onclick: () => editSheet2(ctx) }, icon("mdi:pencil-outline")));
+  }
+  const draw = () => {
+    const now = /* @__PURE__ */ new Date();
+    const g = ctx.settings.s.greeting || {};
+    const a = hello(now.getHours(), namesHome(ctx.hass, visiblePersons(ctx.hass, 5, ctx.settings.s.headerPersons), g.names));
+    const b = sentences(greetingData(ctx, now), g.off).join(" ");
+    if (title.textContent !== a) title.textContent = a;
+    if (text2.textContent !== b) text2.textContent = b;
+  };
+  el.update = draw;
+  el.sideRefresh = draw;
+  draw();
+  ctx.live.push(el);
+  ctx.clocks.push(el);
+  return el;
+}
+
 // custom_components/hauspanel/frontend/lib/modes.js
 init_util();
 init_model();
@@ -21712,9 +22371,9 @@ function modeKids(s) {
   const out = {};
   for (const [parent, kids] of Object.entries(s?.modeKids || {})) {
     if (!all.has(parent) || !canParent(parent) || !Array.isArray(kids)) continue;
-    const list = kids.filter((k) => k !== parent && all.has(k) && !seen.has(k));
-    list.forEach((k) => seen.add(k));
-    if (list.length) out[parent] = list;
+    const list2 = kids.filter((k) => k !== parent && all.has(k) && !seen.has(k));
+    list2.forEach((k) => seen.add(k));
+    if (list2.length) out[parent] = list2;
   }
   for (const k of seen) delete out[k];
   return out;
@@ -21766,10 +22425,10 @@ function openModes(ctx) {
   const sheet = openSheet(ctx, { title: t("modes"), cls: "qsheet" });
   const sub = h("div", { class: "hp-sheet-sub" });
   sheet.el.querySelector(".hp-sheet-titles").append(sub);
-  const list = h("div", { class: "hp-qlist" });
+  const list2 = h("div", { class: "hp-qlist" });
   const edit = btn("mdi:pencil-outline", t("customise"));
   edit.addEventListener("click", () => openModesEdit(ctx, () => draw(ctx.hass)));
-  sheet.body.append(list, h("div", { class: "hp-sheet-actions" }, edit));
+  sheet.body.append(list2, h("div", { class: "hp-sheet-actions" }, edit));
   let rows = [];
   let sig = null;
   const opened = /* @__PURE__ */ new Set();
@@ -21806,7 +22465,7 @@ function openModes(ctx) {
       };
       return [el, ...kidEls];
     });
-    list.replaceChildren(...rows.length ? rows : [h("div", { class: "hp-qempty" }, t("modes_empty"))]);
+    list2.replaceChildren(...rows.length ? rows : [h("div", { class: "hp-qempty" }, t("modes_empty"))]);
   };
   const switchRow = (hass, id) => {
     const ic = icon(entityIcon(hass, hass.states[id]));
@@ -21900,7 +22559,7 @@ function openModes(ctx) {
 function openModesEdit(ctx, onChange = () => {
 }) {
   const sheet = openSheet(ctx, { title: t("modes_pick"), subtitle: t("modes"), cls: "tall" });
-  const list = h("div", { class: "hp-add-list editing" });
+  const list2 = h("div", { class: "hp-add-list editing" });
   const save = (fn) => {
     ctx.settings.update((x) => {
       x.modes = fn(allModeIds(x));
@@ -21926,7 +22585,7 @@ function openModesEdit(ctx, onChange = () => {
     const s = ctx.settings.s;
     const under = parentOf(s);
     const kids = modeKids(s);
-    list.replaceChildren();
+    list2.replaceChildren();
     for (const id of allModeIds(s)) {
       const st = hass.states[id];
       const minus = h("button", { class: "hp-round ghost", "aria-label": t("remove") }, icon("mdi:minus"));
@@ -21944,12 +22603,12 @@ function openModesEdit(ctx, onChange = () => {
         }
         save((all) => all.filter((x) => x !== id));
       });
-      const parents = allModeIds(s).filter((p) => p !== id && canParent(p) && !under[p]);
-      const pick = !kids[id] && parents.length ? h(
+      const parents2 = allModeIds(s).filter((p) => p !== id && canParent(p) && !under[p]);
+      const pick = !kids[id] && parents2.length ? h(
         "select",
         { class: "hp-select hp-mode-parent", "aria-label": t("modes_under") },
         h("option", { value: "" }, t("modes_under_none")),
-        ...parents.map((p) => h("option", { value: p, selected: under[id] === p }, `${t("modes_under")} ${entityName(hass, p)}`))
+        ...parents2.map((p) => h("option", { value: p, selected: under[id] === p }, `${t("modes_under")} ${entityName(hass, p)}`))
       ) : null;
       pick?.addEventListener("change", () => setParent(id, pick.value || null));
       const row3 = h(
@@ -21960,11 +22619,11 @@ function openModesEdit(ctx, onChange = () => {
         h("div", { class: "hp-add-text" }, h("div", {}, entityName(hass, id)), h("small", {}, st ? `${id} \xB7 ${stateText(hass, st)}` : id), ...pick ? [pick] : []),
         minus
       );
-      list.append(row3);
+      list2.append(row3);
     }
-    if (!list.children.length) list.append(h("div", { class: "hp-empty" }, t("modes_empty")));
+    if (!list2.children.length) list2.append(h("div", { class: "hp-empty" }, t("modes_empty")));
   }
-  sortable(list, { onDrop: (keys) => save(() => keys), handle: ".hp-handle", axis: "y" });
+  sortable(list2, { onDrop: (keys) => save(() => keys), handle: ".hp-handle", axis: "y" });
   const add = btn("mdi:plus", t("add_devices"), "primary");
   add.addEventListener("click", () => addDialog(ctx, {
     container: "_modes",
@@ -21973,7 +22632,7 @@ function openModesEdit(ctx, onChange = () => {
     onPick: (id) => save((all) => [...all.filter((x) => x !== id), id])
   }));
   draw();
-  sheet.body.append(h("p", { class: "hp-muted small" }, t("modes_edit_hint")), list, h("div", { class: "hp-sheet-actions" }, add));
+  sheet.body.append(h("p", { class: "hp-muted small" }, t("modes_edit_hint")), list2, h("div", { class: "hp-sheet-actions" }, add));
   return sheet;
 }
 
@@ -22035,8 +22694,8 @@ function shadeState(ctx, stats) {
   const moving = sts.some((st) => st.state === "opening" || st.state === "closing");
   const pos = sts.map((st) => st.attributes.current_position ?? (st.state === "closed" ? 0 : 100));
   const avg = Math.round(pos.reduce((a, b) => a + b, 0) / pos.length);
-  const text = moving ? t("shades_moving") : avg <= 0 ? t("shades_closed") : avg >= 100 ? t("shades_open") : `${avg} %`;
-  return { text, open: avg > 0, moving };
+  const text2 = moving ? t("shades_moving") : avg <= 0 ? t("shades_closed") : avg >= 100 ? t("shades_open") : `${avg} %`;
+  return { text: text2, open: avg > 0, moving };
 }
 function onText(stats) {
   if (!stats.total) return t("no_lights");
@@ -22063,8 +22722,8 @@ function statusBlock(ctx, { compact = false } = {}) {
   ctx.live.push(el);
   return el;
 }
-var CAT_DEFAULTS = { light: true, climate: true, shades: true, security: true, energy: true, today: true, waste: true, parcels: true, fuel: true, maint: true, leave: true, modes: true, xmas: true, appliances: true, media: true };
-var CAT_ORDER = ["light", "climate", "shades", "security", "energy", "today", "waste", "parcels", "appliances", "media", "fuel", "maint", "leave", "modes", "xmas"];
+var CAT_DEFAULTS = { light: true, climate: true, shades: true, security: true, energy: true, today: true, waste: true, parcels: true, fuel: true, maint: true, leave: true, modes: true, xmas: true, appliances: true, media: true, motion: true, away: true };
+var CAT_ORDER = ["light", "climate", "shades", "security", "energy", "today", "waste", "parcels", "appliances", "media", "motion", "fuel", "maint", "leave", "away", "modes", "xmas"];
 function homeCats(ctx) {
   const box = h("div", { class: "hp-cats" });
   const editing = !!ctx.editing;
@@ -22073,14 +22732,14 @@ function homeCats(ctx) {
     x.cats = { ...x.cats || {}, [key]: on };
   });
   const made = /* @__PURE__ */ new Map();
-  const chip = (key, ic, label, onTap) => {
+  const chip = (key, ic, label2, onTap) => {
     if (!show[key] && !editing) return null;
-    const val = h("small", {});
+    const val2 = h("small", {});
     const el = h(
       "div",
       { class: `hp-cat ${key} ${show[key] ? "" : "is-hidden"}`, role: onTap ? "button" : null, tabindex: onTap ? "0" : null, dataset: { key } },
       h("span", { class: "hp-cat-ic" }, icon(ic)),
-      h("div", { class: "hp-cat-text" }, h("b", {}, label), val)
+      h("div", { class: "hp-cat-text" }, h("b", {}, label2), val2)
     );
     if (onTap) el.addEventListener("click", () => !ctx.editing && onTap());
     const tgl = h("button", { class: `hp-edit-minus ${show[key] ? "" : "plus"}`, "aria-label": show[key] ? t("hide") : t("show") }, icon(show[key] ? "mdi:minus" : "mdi:plus"));
@@ -22090,7 +22749,7 @@ function homeCats(ctx) {
       setShown(key, !show[key]);
     });
     el.append(tgl);
-    el.val = val;
+    el.val = val2;
     made.set(key, el);
     return el;
   };
@@ -22117,6 +22776,14 @@ function homeCats(ctx) {
   const players = () => playerLeads(ctx.hass, m.media.filter((id) => id.startsWith("media_player.")));
   const mediaRoom = (id) => m.areaById.get(m.areaOf[id])?.name || null;
   const media = players().length ? chip("media", "mdi:music-note-outline", t("tab_media"), () => openMediaOverview(ctx, players)) : null;
+  const motionRooms = (hs) => motionList(m.areas.filter((a) => a.id !== "_other" && !roomHidden(ctx.settings.s, a.id)).map((a) => ({
+    id: a.id,
+    name: a.name,
+    icon: a.icon,
+    p: roomPresence(hs, a, trackedOf(ctx), camerasOf(ctx), presenceSkip(ctx, a.id))
+  })));
+  const motion = (show.motion || editing) && motionRooms(ctx.hass).length ? chip("motion", "mdi:motion-sensor", t("motion"), () => openMotion(ctx, motionRooms)) : null;
+  const away = ctx.away ? chip("away", "mdi:palm-tree", "Urlaub", () => openAway(ctx)) : null;
   const maint = chip("maint", "mdi:wrench-outline", t("maintenance"), () => openMaintenanceSheet(ctx));
   const xmasIds = () => xmasDevices(ctx.hass, xmasPrefs(ctx.settings.s));
   const xmas = xmasEnabled(ctx.settings.s) ? chip("xmas", "mdi:pine-tree", t("xm_title"), () => openChristmas(ctx)) : null;
@@ -22201,9 +22868,18 @@ function homeCats(ctx) {
       media.val.textContent = c.text;
       media.classList.toggle("active", c.on > 0);
     }
+    if (motion) {
+      const k = motionRooms(hass).filter((r) => r.here).length;
+      motion.val.textContent = k ? t(k === 1 ? "one_room" : "n_rooms", { n: k }) : t("motion_quiet");
+      motion.classList.toggle("active", k > 0);
+    }
+    if (away) {
+      away.val.textContent = awayText(ctx.away.data);
+      away.classList.toggle("active", !!ctx.away.data?.config?.vacation?.on);
+    }
     if (appliances) {
-      const list = machines().map((a) => ({ name: a.name, ...readAppliance(hass, sensorsOf(hass, a.dev)) }));
-      const c = applianceChip(list, ctx.settings.s.appliancesAlways === true);
+      const list2 = machines().map((a) => ({ name: a.name, ...readAppliance(hass, sensorsOf(hass, a.dev)) }));
+      const c = applianceChip(list2, ctx.settings.s.appliancesAlways === true);
       appliances.hidden = !c.show && !editing;
       appliances.val.textContent = c.text;
       appliances.classList.toggle("active", !!c.active);
@@ -22225,17 +22901,17 @@ function homeCats(ctx) {
       const hide = JSON.stringify(ctx.settings.s.hide || {});
       if (!c || (Date.now() - c.at > 18e5 || c.day !== day3 || c.hide !== hide) && !c.loading) {
         ctx._waste = { ...c || { list: [] }, at: Date.now(), day: day3, hide, loading: true };
-        loadPickups(hass, (cal, start, end) => hass.callApi("GET", `calendars/${cal}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`), { hide: ctx.settings.s.hide }).then((list2) => {
-          ctx._waste = { list: list2, at: Date.now(), day: day3, hide, loading: false };
+        loadPickups(hass, (cal, start, end) => hass.callApi("GET", `calendars/${cal}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`), { hide: ctx.settings.s.hide }).then((list3) => {
+          ctx._waste = { list: list3, at: Date.now(), day: day3, hide, loading: false };
           box.update(ctx.hass);
         }).catch(() => {
           ctx._waste = { ...ctx._waste, loading: false };
         });
       }
-      const list = ctx._waste?.list || [];
-      const soonDays = chipPickups(list, ctx.settings.s.wasteDone);
+      const list2 = ctx._waste?.list || [];
+      const soonDays = chipPickups(list2, ctx.settings.s.wasteDone);
       const always = ctx.settings.s.wasteAlways === true;
-      const shownDays = always ? nextPickups(list, ctx.settings.s.wasteDone) : soonDays;
+      const shownDays = always ? nextPickups(list2, ctx.settings.s.wasteDone) : soonDays;
       const first = shownDays[0];
       const same = first ? shownDays.filter((p) => p.key === first.key) : [];
       waste.hidden = !first && !editing;
@@ -22243,7 +22919,7 @@ function homeCats(ctx) {
       if (first) {
         waste.val.textContent = `${whenText2(hass, first.day)}: ${chipWhat(same)}`;
         waste.style.setProperty("--bin", first.color);
-      } else waste.val.textContent = list[0] ? whenText2(hass, list[0].day) : "\u2013";
+      } else waste.val.textContent = list2[0] ? whenText2(hass, list2[0].day) : "\u2013";
       const markMode = WASTE_MARKS.includes(ctx.settings.s.wasteMark) ? ctx.settings.s.wasteMark : "off";
       const binMark = markMode === "off" ? "" : wasteMarkKind(soonDays);
       waste.classList.toggle("bin-today", binMark === "today");
@@ -22255,7 +22931,7 @@ function homeCats(ctx) {
   ctx.live.push(box);
   return box;
 }
-function scenesBlock(ctx, container, autoScenes, label) {
+function scenesBlock(ctx, container, autoScenes, label2) {
   const { items, hidden } = ctx.settings.arrange(container, autoScenes, exists(ctx));
   if (!items.length && !ctx.editing) return null;
   const box = h("div", { class: "hp-scenes", dataset: { container } });
@@ -22273,7 +22949,7 @@ function scenesBlock(ctx, container, autoScenes, label) {
         "div",
         { class: "hp-edit-tools inline" },
         h("button", { class: "hp-chip", onclick: () => ctx.openAdd(container, autoScenes, ["scene", "script"]) }, icon("mdi:plus"), t("add_scenes")),
-        hidden.length ? h("button", { class: "hp-chip", onclick: () => ctx.openHidden(container, hidden, label) }, icon("mdi:eye-off-outline"), String(hidden.length)) : null
+        hidden.length ? h("button", { class: "hp-chip", onclick: () => ctx.openHidden(container, hidden, label2) }, icon("mdi:eye-off-outline"), String(hidden.length)) : null
       )
     )
   );
@@ -22295,7 +22971,7 @@ var FAV_SIZES = ["2x2", "2x1", "4x1", "4x2"];
 var LIST_SIZES = ["2x2", "2x1", "4x1", "4x2", "2x3", "4x3", "4x4"];
 var favSizesFor = (key) => /^todo:/.test(String(key)) || key === "card:today" || key === "card:meals" ? LIST_SIZES : FAV_SIZES;
 function favSize(ctx, el, key) {
-  const sizes = favSizesFor(key);
+  const sizes2 = favSizesFor(key);
   const size = ctx.settings.s.favSizes?.[key] || (key.startsWith("room:") ? "2x1" : "2x2");
   el.classList.remove("wide", "big", "size2");
   el.classList.add(`fs-${size}`);
@@ -22308,7 +22984,7 @@ function favSize(ctx, el, key) {
   b.addEventListener("pointerdown", (e) => e.stopPropagation());
   b.addEventListener("click", (e) => {
     e.stopPropagation();
-    const next = sizes[(sizes.indexOf(size) + 1) % sizes.length];
+    const next = sizes2[(sizes2.indexOf(size) + 1) % sizes2.length];
     ctx.settings.update((x) => {
       x.favSizes = { ...x.favSizes || {}, [key]: next };
     });
@@ -22320,15 +22996,48 @@ var PRESENCE_LOOK = {
   car: ["mdi:car", "rp_motion_car"],
   animal: ["mdi:paw", "rp_motion_pet"]
 };
+function motionList(rooms) {
+  const rank = (r) => r.here ? 0 : r.p.on ? 1 : 2;
+  return rooms.filter((r) => r.p).map((r) => ({ ...r, here: r.p.on && (r.p.kind || "person") === "person" })).sort((a, b) => rank(a) - rank(b) || (b.p.on ? 0 : b.p.since - a.p.since) || a.name.localeCompare(b.name));
+}
+function openMotion(ctx, roomsNow) {
+  const sheet = openSheet(ctx, { title: t("motion"), cls: "qsheet" });
+  const list2 = h("div", { class: "hp-qlist" });
+  sheet.body.append(list2);
+  let sig = "";
+  const draw = (hass) => {
+    const rooms = roomsNow(hass);
+    const next = `${Math.floor(Date.now() / 6e4)}|${rooms.map((r) => `${r.id}${r.p.on}${r.p.kind}${r.p.since}`).join()}`;
+    if (next === sig) return;
+    sig = next;
+    list2.replaceChildren(...rooms.map((r) => {
+      const row3 = h(
+        "div",
+        { class: `hp-qrow ${r.here ? "on" : ""}`, role: "button", tabindex: "0" },
+        h("span", { class: "hp-qrow-ic" }, icon(r.p.on ? PRESENCE_LOOK[r.p.kind]?.[0] || "mdi:account" : r.icon || "mdi:texture-box")),
+        h(
+          "div",
+          { class: "hp-qrow-text" },
+          h("b", {}, r.name),
+          h("small", {}, r.p.on ? t(PRESENCE_LOOK[r.p.kind]?.[1] || "rp_motion_now") : r.p.since ? t("motion_quiet_for", { d: since(r.p.since) }) : t("motion_quiet"))
+        )
+      );
+      row3.addEventListener("click", () => openRoomPopup(ctx, r.id));
+      return row3;
+    }));
+  };
+  draw(ctx.hass);
+  sheet.updaters.push(draw);
+}
 var presenceBadge = () => h("span", { class: "hp-presence", hidden: true, title: t("rp_motion_now") }, icon("mdi:account"));
 function setPresence(el, p) {
   el.hidden = !p?.on;
   if (!p?.on) return;
-  const [ic, word2] = PRESENCE_LOOK[p.kind] || PRESENCE_LOOK.person;
+  const [ic, word3] = PRESENCE_LOOK[p.kind] || PRESENCE_LOOK.person;
   el.classList.toggle("seen-car", p.kind === "car");
   el.classList.toggle("seen-animal", p.kind === "animal");
-  el.title = t(word2);
-  el.setAttribute("aria-label", t(word2));
+  el.title = t(word3);
+  el.setAttribute("aria-label", t(word3));
   if (el.firstChild) el.firstChild.icon = ic;
 }
 function editMinus(ctx, container, key) {
@@ -22516,7 +23225,7 @@ function mediaCard(ctx, container) {
   const place = h("span", { class: "hp-roomcard-temp" });
   const title = h("div", { class: "hp-media-title" });
   const sub = h("div", { class: "hp-sub" });
-  const bar = h("div", { class: "hp-bar" }, h("i", {}));
+  const bar2 = h("div", { class: "hp-bar" }, h("i", {}));
   const call = (svc) => {
     const id = pick();
     if (id) ctx.hass.callService("media_player", svc, { entity_id: id });
@@ -22538,7 +23247,7 @@ function mediaCard(ctx, container) {
     { class: "hp-card hp-sumcard media", dataset: { key: "card:media" }, role: "button" },
     h("div", { class: "hp-roomcard-top" }, h("div", { class: "hp-tile-icon" }, icon("mdi:music")), place),
     h("div", { class: "hp-media-mid" }, title, sub),
-    h("div", { class: "hp-media-foot" }, bar, h("div", { class: "hp-roomcard-btns" }, next, play)),
+    h("div", { class: "hp-media-foot" }, bar2, h("div", { class: "hp-roomcard-btns" }, next, play)),
     editMinus(ctx, container, "card:media")
   );
   const pick = () => {
@@ -22565,8 +23274,8 @@ function mediaCard(ctx, container) {
     const d = a.media_duration;
     let p = a.media_position;
     if (p != null && playing && a.media_position_updated_at) p += (Date.now() - new Date(a.media_position_updated_at)) / 1e3;
-    bar.firstChild.style.width = d && p != null ? `${Math.min(100, p / d * 100)}%` : "0";
-    bar.hidden = !d;
+    bar2.firstChild.style.width = d && p != null ? `${Math.min(100, p / d * 100)}%` : "0";
+    bar2.hidden = !d;
     const pic = active && (a.entity_picture_local || a.entity_picture);
     const bg = pic ? `linear-gradient(180deg, rgba(20,14,24,.45), rgba(20,14,24,.8)), url("${pic}")` : "";
     if (el.dataset.bg !== bg) {
@@ -22712,7 +23421,7 @@ function favRoomDevices(ctx, area) {
 }
 function openFavPicker(ctx, container) {
   const sheet = openSheet(ctx, { title: t("fav_add"), subtitle: t("fav_add_hint"), cls: "fav-picker tall" });
-  const list = h("div", { class: "hp-add-list" });
+  const list2 = h("div", { class: "hp-add-list" });
   const open = /* @__PURE__ */ new Set();
   const addRow = (key, ic, name, sub, there) => {
     const b = h(
@@ -22783,12 +23492,12 @@ function openFavPicker(ctx, container) {
         }
       }
     }
-    list.replaceChildren(...out);
+    list2.replaceChildren(...out);
   }
   draw();
   const dev = h("button", { class: "hp-chip" }, icon("mdi:magnify"), t("fav_search_device"));
   dev.addEventListener("click", () => ctx.openAdd(container, []));
-  sheet.body.append(list, h("div", { class: "hp-sheet-actions" }, dev));
+  sheet.body.append(list2, h("div", { class: "hp-sheet-actions" }, dev));
 }
 function onLabel(name, room) {
   const n = String(name || "");
@@ -22950,11 +23659,11 @@ function createBundleTile(ctx, key, { container, variant = "tile" }) {
   const pic = bell ? h("img", { class: "hp-bell-pic", alt: "" }) : null;
   if (pic) el.append(pic);
   const stateEl = h("div", { class: "hp-tile-state" });
-  const text = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
+  const text2 = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
   const fill = h("i", {});
-  const bar = h("div", { class: "hp-cover-bar" }, fill);
-  if (row3) el.append(iconBox, text);
-  else el.append(h("div", { class: "hp-tile-top" }, iconBox), text, bar);
+  const bar2 = h("div", { class: "hp-cover-bar" }, fill);
+  if (row3) el.append(iconBox, text2);
+  else el.append(h("div", { class: "hp-tile-top" }, iconBox), text2, bar2);
   const minus = h("button", { class: "hp-edit-minus", "aria-label": t("hide"), title: t("hide") }, icon("mdi:minus"));
   minus.addEventListener("pointerdown", (e) => e.stopPropagation());
   minus.addEventListener("click", (e) => {
@@ -22969,18 +23678,18 @@ function createBundleTile(ctx, key, { container, variant = "tile" }) {
       const hp = pumps2(ctx).find((x) => x.dev === dev);
       stateEl.textContent = hp ? heatPumpText(hs, hp) : t("unavailable");
       el.classList.toggle("on", !!hp && !stateEl.textContent.startsWith(t("hp_idle")));
-      bar.hidden = true;
+      bar2.hidden = true;
       return;
     }
     if (pre === "wbx") {
       stateEl.textContent = wallboxText(hs, dev);
       el.classList.toggle("on", stateEl.textContent.startsWith(t("car_charging")));
-      bar.hidden = true;
+      bar2.hidden = true;
       return;
     }
     if (pre === "net") {
       stateEl.textContent = networkText(hs) || t("unavailable");
-      bar.hidden = true;
+      bar2.hidden = true;
       return;
     }
     if (pre === "bby") {
@@ -22990,14 +23699,14 @@ function createBundleTile(ctx, key, { container, variant = "tile" }) {
       const crying = cam && hs.states[babyCry(hs, cam)]?.state === "on";
       stateEl.textContent = crying ? t("baby_crying") : m ? m.state === "on" ? t("baby_moving") : t("baby_still_since", { when: since(m.last_changed) }) : t("live");
       el.classList.toggle("on", !!crying || m?.state === "on");
-      bar.hidden = true;
+      bar2.hidden = true;
       return;
     }
     if (bell) {
       const when2 = Date.parse(hs.states[bell]?.state);
       stateEl.textContent = Number.isFinite(when2) ? t("door_rang_ago", { when: ago(hs, when2) }) : t("door_title");
       el.classList.toggle("on", Number.isFinite(when2) && Date.now() - when2 < 5 * 6e4);
-      bar.hidden = true;
+      bar2.hidden = true;
       const cam = Object.values(hs.entities || {}).find((e) => e.device_id === dev && /^camera\..*(klingel|ring)/i.test(e.entity_id))?.entity_id;
       const st = cam && hs.states[cam];
       const url = st && snapshotUrl(st);
@@ -23010,7 +23719,7 @@ function createBundleTile(ctx, key, { container, variant = "tile" }) {
       stateEl.textContent = carText(hs, dev, ctx.settings?.s?.carPick?.[dev]) || t("unavailable");
       const b = carTilePct(hs, dev, ctx.settings?.s?.carPick?.[dev]);
       fill.style.width = `${b ?? 0}%`;
-      bar.hidden = b == null;
+      bar2.hidden = b == null;
       el.classList.toggle("on", /charging|laden/i.test(stateEl.textContent) || false);
     } else {
       const ent = (re) => Object.values(hs.entities || {}).find((e) => e.device_id === dev && re.test(e.entity_id))?.entity_id;
@@ -23019,7 +23728,7 @@ function createBundleTile(ctx, key, { container, variant = "tile" }) {
       const ph = Number(hs.states[ps.ph || ent(/^sensor\..*_ph$/)]?.state);
       const online = hs.states[ent(/_device_online$/)]?.state;
       stateEl.textContent = [Number.isFinite(temp) && temp < 45 ? `${formatNumber(hs, temp, 1)}\xB0` : null, Number.isFinite(ph) ? `pH ${formatNumber(hs, ph, 1)}` : null, online === "off" ? t("pool_offline_short") : null].filter(Boolean).join(" \xB7 ") || t("unavailable");
-      bar.hidden = true;
+      bar2.hidden = true;
     }
   };
   el.update(ctx.hass);
@@ -23039,11 +23748,11 @@ function createDeviceTile(ctx, key, { container, variant = "tile" }) {
   const iconBox = h("div", { class: "hp-tile-icon" }, icon(ICONS3[kind]));
   const nameEl = h("div", { class: "hp-tile-name" }, printer ? printerName(hass, p) : d?.name_by_user || d?.name || "");
   const stateEl = h("div", { class: "hp-tile-state" });
-  const text = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
+  const text2 = h("div", { class: "hp-tile-text" }, nameEl, stateEl);
   const fill = h("i", {});
-  const bar = h("div", { class: "hp-cover-bar" }, fill);
-  if (row3) el.append(iconBox, text);
-  else el.append(h("div", { class: "hp-tile-top" }, iconBox), text, bar);
+  const bar2 = h("div", { class: "hp-cover-bar" }, fill);
+  if (row3) el.append(iconBox, text2);
+  else el.append(h("div", { class: "hp-tile-top" }, iconBox), text2, bar2);
   const minus = h("button", { class: "hp-edit-minus", "aria-label": t("hide"), title: t("hide") }, icon("mdi:minus"));
   minus.addEventListener("pointerdown", (e) => e.stopPropagation());
   minus.addEventListener("click", (e) => {
@@ -23078,7 +23787,7 @@ function createDeviceTile(ctx, key, { container, variant = "tile" }) {
     el.classList.toggle("on", on);
     stateEl.textContent = txt;
     fill.style.width = `${on && pct > 0 ? Math.min(100, pct) : 0}%`;
-    bar.hidden = !on;
+    bar2.hidden = !on;
   };
   el.update(hass);
   return el;
@@ -23124,7 +23833,7 @@ var SOCKET = /plug|steckdose|socket|outlet|zwischenstecker|power strip|steckerle
 var HELPER_PLATFORMS = /* @__PURE__ */ new Set(["browser_mod", "group", "template", "fully_kiosk"]);
 function onNowIds(ctx) {
   const hass = ctx.hass;
-  const label = (id) => {
+  const label2 = (id) => {
     const e = hass.entities?.[id];
     const dev = e?.device_id ? hass.devices?.[e.device_id] : null;
     return `${hass.states[id]?.attributes.friendly_name || ""} ${id} ${dev?.model || ""} ${dev?.name || ""}`;
@@ -23139,15 +23848,15 @@ function onNowIds(ctx) {
     if (HELPER_PLATFORMS.has(hass.entities?.[id]?.platform)) return false;
     if (plugs.has(id)) return false;
     if (xmas?.(id)) return false;
-    if (d === "light") return !NOT_A_LAMP.test(label(id));
+    if (d === "light") return !NOT_A_LAMP.test(label2(id));
     if (d === "switch") {
       if (ctx.settings.s.meters?.[id]) return false;
-      return st.attributes.device_class === "outlet" || SOCKET.test(label(id));
+      return st.attributes.device_class === "outlet" || SOCKET.test(label2(id));
     }
     return false;
   });
   const listed = new Set(all);
-  const extra = homeLights(ctx).filter((id) => !listed.has(id) && domainOf(id) === "light" && isOn(hass.states[id]) && !plugs.has(id) && !xmas?.(id) && !NOT_A_LAMP.test(label(id)));
+  const extra = homeLights(ctx).filter((id) => !listed.has(id) && domainOf(id) === "light" && isOn(hass.states[id]) && !plugs.has(id) && !xmas?.(id) && !NOT_A_LAMP.test(label2(id)));
   if (!extra.length) return base;
   const lamps = all.filter((id) => domainOf(id) === "light");
   const once2 = new Set(dedupeGroups(hass, [...lamps, ...extra]));
@@ -23162,7 +23871,7 @@ function onNowLimit(setting, narrow) {
 }
 function onNowBlock(ctx) {
   const ids = () => onNowIds(ctx);
-  const count = h("span", { class: "hp-count" });
+  const count2 = h("span", { class: "hp-count" });
   const box = h("div", { class: "hp-onnow" });
   const LIMIT = onNowLimit(ctx.settings.s.onNowMax, ctx.isPhone || ctx.narrow);
   let all = false;
@@ -23173,7 +23882,7 @@ function onNowBlock(ctx) {
     el.update(ctx.hass);
   });
   const empty2 = h("div", { class: "hp-muted small hp-onnow-empty" }, t("on_now_none"));
-  const el = h("section", { class: "hp-onnow-sec" }, h("div", { class: "hp-label hp-home-label" }, t("on_now"), count), box, more, empty2);
+  const el = h("section", { class: "hp-onnow-sec" }, h("div", { class: "hp-label hp-home-label" }, t("on_now"), count2), box, more, empty2);
   let sig = null;
   let tiles = [];
   let pwrTimer = null;
@@ -23201,8 +23910,8 @@ function onNowBlock(ctx) {
       const wait = Math.min(6e4, ...pwrs.map((p) => p.status.offAt ? p.status.offAt - Date.now() + 500 : 6e4));
       pwrTimer = setTimeout(again, Math.max(1e3, wait));
     }
-    count.textContent = now.length ? String(now.length) : "";
-    count.hidden = !now.length;
+    count2.textContent = now.length ? String(now.length) : "";
+    count2.hidden = !now.length;
     box.hidden = !now.length;
     empty2.hidden = !!now.length;
   };
@@ -23285,7 +23994,7 @@ function itemsBox(ctx, g, variant) {
   wrap.append(h(
     "div",
     { class: "hp-edit-tools" },
-    g.container === "vacuum" || g.container.startsWith("page:") ? addCardButton(ctx, g.container) : null,
+    g.container === "vacuum" || /^(page|tab):/.test(g.container) ? addCardButton(ctx, g.container) : null,
     variant === "list" ? h("button", { class: "hp-chip", onclick: () => ctx.openAdd(g.container, g.items, g.addDomains) }, icon("mdi:plus"), t("add")) : null,
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
@@ -23300,7 +24009,7 @@ function itemsBox(ctx, g, variant) {
   return wrap;
 }
 function roomView(ctx, area, variant = "grid", { big = false, hideName = false } = {}) {
-  const label = h("div", { class: "hp-label" });
+  const label2 = h("div", { class: "hp-label" });
   const g = { container: `room:${area.id}`, title: area.name, items: roomItems(ctx, area), areaName: area.name, sort: roomSort(ctx), exclude: machineParts(ctx) };
   if (ctx.settings.s.groupShades) {
     const ids = area.tiles.filter((id) => isShade(ctx.hass, id));
@@ -23322,14 +24031,14 @@ function roomView(ctx, area, variant = "grid", { big = false, hideName = false }
   const head = h(
     "div",
     { class: "hp-room-head" },
-    h("div", {}, label, h("div", { class: "hp-room-title", role: "button", title: t("rp_glance"), onclick: (e) => {
+    h("div", {}, label2, h("div", { class: "hp-room-title", role: "button", title: t("rp_glance"), onclick: (e) => {
       if (!ctx.editing && !e.target.closest(".hp-room-chips")) openRoomPopup(ctx, area.id);
     } }, hideName ? null : area.name, chips)),
     h("div", { class: "hp-status-btns" }, ...shadeBtns, on, off)
   );
   head.update = (hass) => {
     stats = roomStats(ctx, area);
-    label.textContent = stats.lights.length ? stats.on ? t(stats.on === 1 ? "one_light_on" : "lights_on", { n: stats.on }) : t("all_lights_off") : onText(stats);
+    label2.textContent = stats.lights.length ? stats.on ? t(stats.on === 1 ? "one_light_on" : "lights_on", { n: stats.on }) : t("all_lights_off") : onText(stats);
     on.parentElement.hidden = !stats.lights.length;
     const parts = [];
     const tmp = roomTemp(ctx, area);
@@ -23372,8 +24081,8 @@ function roomWindowChip(hass, ids) {
   const ajar = ids.map((id) => windowState(hass, id)).filter(windowAjar);
   if (!ajar.length) return null;
   const tilted = ajar.filter((w) => w === "tilted").length;
-  const text = tilted === ajar.length ? t("n_tilted", { n: tilted }) : tilted ? t("n_open_tilted", { n: ajar.length - tilted, k: tilted }) : t("th_n_open", { n: ajar.length });
-  return [windowIcon(tilted === ajar.length ? "tilted" : "open"), text, tilted === ajar.length ? "tilt" : "warn"];
+  const text2 = tilted === ajar.length ? t("n_tilted", { n: tilted }) : tilted ? t("n_open_tilted", { n: ajar.length - tilted, k: tilted }) : t("th_n_open", { n: ajar.length });
+  return [windowIcon(tilted === ajar.length ? "tilted" : "open"), text2, tilted === ajar.length ? "tilt" : "warn"];
 }
 function byHomeOrder(ids, homeOrder) {
   const pos = /* @__PURE__ */ new Map();
@@ -23402,8 +24111,8 @@ function floorControls(ctx, rooms, floorName) {
   const lights = () => stats().flatMap((x) => x.lights);
   const shades = () => stats().flatMap((x) => x.shades);
   if (!lights().length && !shades().length) return null;
-  const btn2 = (ic, label, fn) => {
-    const b = h("button", { class: "hp-floor-btn", "aria-label": `${label} \xB7 ${floorName}`, title: `${label} \xB7 ${floorName}` }, icon(ic));
+  const btn2 = (ic, label2, fn) => {
+    const b = h("button", { class: "hp-floor-btn", "aria-label": `${label2} \xB7 ${floorName}`, title: `${label2} \xB7 ${floorName}` }, icon(ic));
     b.addEventListener("pointerdown", (e) => e.stopPropagation());
     b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -23439,13 +24148,13 @@ function floorControls(ctx, rooms, floorName) {
 }
 function roomNav(ctx, selected, { overview: withOverview = false, allRooms = false } = {}) {
   const nav = h("nav", { class: "hp-room-nav" });
-  const item = (key, label, ic, count, onClick) => {
+  const item = (key, label2, ic, count2, onClick) => {
     const b = h(
       "button",
       { class: `hp-nav-item ${selected === key ? "active" : ""}` },
       h("span", { class: "hp-nav-ic" }, icon(ic)),
-      h("span", {}, label),
-      count ? h("b", {}, String(count)) : null
+      h("span", {}, label2),
+      count2 ? h("b", {}, String(count2)) : null
     );
     b.addEventListener("click", onClick);
     return b;
@@ -23547,10 +24256,10 @@ function sideLayout(ctx, selected, main, opts) {
   const side = { ...SIDE_DEFAULTS, ...ctx.settings.s.side || {} };
   const folded = sideFolded(ctx.settings.device);
   const handle = (open) => {
-    const label = t(open ? "side_fold" : "side_unfold");
+    const label2 = t(open ? "side_fold" : "side_unfold");
     const b = h(
       "button",
-      { class: "hp-side-handle", "aria-label": label, title: label },
+      { class: "hp-side-handle", "aria-label": label2, title: label2 },
       icon(open ? "mdi:chevron-left" : "mdi:chevron-right")
     );
     b.addEventListener("click", (e) => {
@@ -23614,7 +24323,7 @@ function sidePanel(ctx, selected, { allRooms = false, noRooms = false } = {}) {
 function focusHome(ctx) {
   const date = h("div", { class: "hp-date" });
   const clock4 = h("div", { class: "hp-focus-clock" });
-  const line = h("div", { class: "hp-focus-line" });
+  const line2 = h("div", { class: "hp-focus-line" });
   clock4.update = (hass) => {
     const now = /* @__PURE__ */ new Date();
     clock4.textContent = formatTime(hass, now);
@@ -23623,9 +24332,9 @@ function focusHome(ctx) {
     const n = homeLights(ctx).filter((id) => isOn(hass.states[id])).length;
     const parts = [w ? `${formatNumber(hass, w.temperature, 0)}\xB0 \xB7 ${w.label}` : null, n ? t(n === 1 ? "one_light_home" : "lights_home", { n }) : t("all_lights_off")].filter(Boolean);
     const sig = parts.join("|");
-    if (line.dataset.sig !== sig) {
-      line.dataset.sig = sig;
-      line.replaceChildren(...parts.map((p) => h("span", {}, p)), ctx.agendaButtons());
+    if (line2.dataset.sig !== sig) {
+      line2.dataset.sig = sig;
+      line2.replaceChildren(...parts.map((p) => h("span", {}, p)), ctx.agendaButtons());
     }
   };
   clock4.update(ctx.hass);
@@ -23643,7 +24352,7 @@ function focusHome(ctx) {
     { class: "hp-focus-home" },
     date,
     clock4,
-    line,
+    line2,
     noticesBlock(ctx),
     scenesBlock(ctx, "scenes:home", ctx.allScenes(), t("scenes")),
     rooms
@@ -23687,16 +24396,18 @@ function focusRooms(ctx, selected) {
   return [track2, slides.length > 1 ? nav : null];
 }
 var sideScenes = (ctx) => ({ ...SIDE_DEFAULTS, ...ctx.settings.s.side || {} }).scenes;
-var HOME_BLOCKS = ["chips", "scenes", "notices", "rooms"];
+var HOME_BLOCKS = ["greeting", "chips", "scenes", "notices", "rooms"];
+var allHomeBlocks = (own) => [.../* @__PURE__ */ new Set([...own.length && !own.includes("greeting") ? ["greeting"] : [], ...own, ...HOME_BLOCKS])];
 function homeBlockOrder(s) {
   const own = Array.isArray(s?.homeBlocks?.order) ? s.homeBlocks.order.filter((k) => HOME_BLOCKS.includes(k)) : [];
   const hidden = new Set(Array.isArray(s?.homeBlocks?.hidden) ? s.homeBlocks.hidden : []);
-  return [.../* @__PURE__ */ new Set([...own, ...HOME_BLOCKS])].filter((k) => !hidden.has(k));
+  return allHomeBlocks(own).filter((k) => !hidden.has(k));
 }
 function renderHome(ctx, layout) {
   if (layout === "focus") return h("div", { class: "hp-layout hp-layout-focus" }, h("div", { class: "hp-focus-slide" }, focusHome(ctx)));
   const side = layout === "sidebar" && !ctx.narrow;
   const block = {
+    greeting: () => greetingBlock(ctx),
     chips: () => homeCats(ctx),
     scenes: () => side && sideScenes(ctx) ? null : scenesBlock(ctx, "scenes:home", ctx.allScenes(), t("scenes")),
     notices: () => noticesBlock(ctx),
@@ -23708,8 +24419,8 @@ function renderHome(ctx, layout) {
 }
 function roomsOverview(ctx, { sidebar = false } = {}) {
   const mode = ["cards", "rows", "compact", "fit"].includes(ctx.settings.s.roomsView) ? ctx.settings.s.roomsView : "cards";
-  const view = (m, ic, label) => {
-    const b = h("button", { class: `hp-ph-view ${mode === m ? "active" : ""}`, "aria-label": label, title: label }, icon(ic));
+  const view = (m, ic, label2) => {
+    const b = h("button", { class: `hp-ph-view ${mode === m ? "active" : ""}`, "aria-label": label2, title: label2 }, icon(ic));
     b.addEventListener("click", () => mode !== m && ctx.settings.update((x) => {
       x.roomsView = m;
     }));
@@ -23796,6 +24507,26 @@ function renderRooms(ctx, layout) {
   }
   return h("div", { class: "hp-layout hp-layout-rooms" }, h("div", { class: "hp-rooms" }, roomNav(ctx, sel.id, { allRooms: overviewOk }), roomView(ctx, sel, layout === "list" ? "list" : "grid")));
 }
+function tabCards(ctx, { tab, group, top }) {
+  const box = h("div", { class: "hp-tabcards" });
+  if (ctx.editing) {
+    box.append(h(
+      "div",
+      { class: "hp-tabcards-head" },
+      h("div", { class: "hp-label" }, "Eigene Karten"),
+      h(
+        "button",
+        { class: "hp-chip small", onclick: () => ctx.settings.update((x) => {
+          x.tabCardsTop = { ...x.tabCardsTop || {}, [tab]: !top };
+        }) },
+        icon(top ? "mdi:arrow-down" : "mdi:arrow-up"),
+        top ? "Nach unten" : "Nach oben"
+      )
+    ));
+  }
+  box.append(groupsBox(ctx, [group], "grid", {}));
+  return box;
+}
 function renderPage(ctx, layout, page) {
   if (page.embed) {
     if (layout === "sidebar" && !ctx.narrow) return sideLayout(ctx, null, h("div", { class: "hp-side-main hp-embed-main" }, page.embed));
@@ -23806,8 +24537,10 @@ function renderPage(ctx, layout, page) {
     "div",
     {},
     page.title ? h("div", { class: "hp-room-head hp-page-head" }, h("div", {}, h("div", { class: "hp-label" }, page.label || ""), h("div", { class: "hp-room-title" }, page.title))) : null,
+    page.cards?.top ? tabCards(ctx, page.cards) : null,
     page.top,
-    groupsBox(ctx, page.groups, variant, page)
+    groupsBox(ctx, page.groups, variant, page),
+    page.cards && !page.cards.top ? tabCards(ctx, page.cards) : null
   );
   if (layout === "sidebar" && !ctx.narrow) {
     return sideLayout(ctx, null, h("div", { class: "hp-side-main" }, body));
@@ -23915,7 +24648,7 @@ function openVacuum(ctx, entityId) {
     ["side", "vac_side", "mdi:fan"],
     ["mop", "vac_mop", "mdi:water"],
     ["bag", "vac_bag", "mdi:delete-outline"]
-  ].filter(([k]) => s[k]).map(([k, label, ic]) => ({ k, el: level(t(label), ic) }));
+  ].filter(([k]) => s[k]).map(([k, label2, ic]) => ({ k, el: level(t(label2), ic) }));
   const wearBox = h("div", { class: "hp-pk-levels" }, h("div", { class: "hp-label" }, t("vac_wear")), ...wear.map((w) => w.el));
   const hints = h("div", { class: "hp-app-hints" });
   const sheet = openSheet(ctx, { title: name, subtitle: area, cls: "appliance vacuum" });
@@ -24011,15 +24744,15 @@ function openVacuum(ctx, entityId) {
     sFan.set(a.fan_speed ? fanLabel(ctx.hass, ctx.hass.states[entityId], a.fan_speed) : "\u2013");
     fanBtns.forEach((fb, i) => fb.classList.toggle("active", fanList[i] === a.fan_speed));
     for (const r of pickRows) r.update(hs);
-    const list = [];
+    const list2 = [];
     for (const w of wear) {
       const p = num(hs, s[w.k]);
       w.el.set(p, p == null ? "\u2013" : `${Math.round(p)} %`, p == null ? "" : p < 10 ? "bad" : p < 25 ? "warn" : "");
-      if (p != null && p < 10) list.push(hint("mdi:wrench-outline", t("vac_replace", { what: w.el.querySelector("span").textContent }), p <= 2));
+      if (p != null && p < 10) list2.push(hint("mdi:wrench-outline", t("vac_replace", { what: w.el.querySelector("span").textContent }), p <= 2));
     }
-    if (phase === "error") list.unshift(hint("mdi:alert-circle-outline", a["vacuum.status_desc"] || t("vac_error"), true));
-    hints.replaceChildren(...list);
-    hints.hidden = !list.length;
+    if (phase === "error") list2.unshift(hint("mdi:alert-circle-outline", a["vacuum.status_desc"] || t("vac_error"), true));
+    hints.replaceChildren(...list2);
+    hints.hidden = !list2.length;
     const ic = phase === "run" ? "mdi:pause" : "mdi:play";
     main.querySelector("ha-icon").icon = ic;
     main.querySelector("span").textContent = phase === "run" ? t("vac_pause") : phase === "pause" ? t("vac_resume") : t("vac_start");
@@ -24167,8 +24900,8 @@ var SLOTS8 = [
   ["ringer", "sensor", ["audio_sensor"], /_ringer_mode$/]
 ];
 function personTrackers(hass, personId) {
-  const list = hass.states[personId]?.attributes?.device_trackers || [];
-  return list.filter((id) => hass.entities?.[id]?.platform === "mobile_app");
+  const list2 = hass.states[personId]?.attributes?.device_trackers || [];
+  return list2.filter((id) => hass.entities?.[id]?.platform === "mobile_app");
 }
 function pickTracker(hass, personId) {
   const ts = personTrackers(hass, personId);
@@ -24355,8 +25088,8 @@ function openPerson(ctx, personId, color = "#f3b37a") {
   const avatar = h("div", { class: "hp-pe-av" });
   sheet.head.prepend(avatar);
   const face = h("div", { class: "face" });
-  const badge = h("div", { class: "badge" });
-  const pic = h("div", { class: "hp-pe-pic" }, h("i", { class: "ring" }), face, badge);
+  const badge2 = h("div", { class: "badge" });
+  const pic = h("div", { class: "hp-pe-pic" }, h("i", { class: "ring" }), face, badge2);
   const pill = h("span", { class: "hp-pe-pill" });
   const zone = h("div", { class: "hp-pe-zone" });
   const addr = h("div", { class: "hp-pe-addr" });
@@ -24443,9 +25176,9 @@ function openPerson(ctx, personId, color = "#f3b37a") {
       el.style.backgroundColor = info.picture ? "" : color;
     }
     hero2.dataset.tone = info.tone;
-    badge.hidden = !info.activity;
-    badge.replaceChildren(...info.activity ? [icon(ACTIVITY_ICON[info.activity])] : []);
-    badge.title = info.activity ? t(`pe_a_${info.activity}`) : "";
+    badge2.hidden = !info.activity;
+    badge2.replaceChildren(...info.activity ? [icon(ACTIVITY_ICON[info.activity])] : []);
+    badge2.title = info.activity ? t(`pe_a_${info.activity}`) : "";
     pill.textContent = status;
     zone.textContent = info.zone || info.street || (fmtState(hs, hs.states[personId]) ?? status);
     addr.textContent = info.address && info.address !== zone.textContent ? info.address : "";
@@ -24709,7 +25442,7 @@ function openGoodNight(ctx, sceneId) {
   const title = h("div", { class: "hp-ov-h1" });
   const sub = h("div", { class: "hp-app-eta hp-ov-h2" });
   const hero2 = h("div", { class: "hp-pr-hero hp-ov-hero hp-gn-hero" }, dial, h("div", { class: "hp-app-info" }, status, title, sub));
-  const list = h("div", { class: "hp-ov-list-rows" });
+  const list2 = h("div", { class: "hp-ov-list-rows" });
   const rows = groups.map((g) => {
     const icEl = icon(g.ic);
     const name = h("b");
@@ -24740,7 +25473,7 @@ function openGoodNight(ctx, sceneId) {
     return el;
   });
   const apps = h("div", { class: "hp-ov-row ok" });
-  list.append(...rows, apps);
+  list2.append(...rows, apps);
   const goB = btn("mdi:weather-night", t("gn_go"), "primary");
   const noAlarmB = alarmId ? btn("mdi:shield-off-outline", t("gn_no_alarm")) : null;
   const runScene = () => ctx.hass.callService(domainOf(sceneId) === "script" ? "script" : "scene", "turn_on", { entity_id: sceneId });
@@ -24766,7 +25499,7 @@ function openGoodNight(ctx, sceneId) {
     sheet.close();
   });
   const wx = weatherWarningRow(ctx);
-  sheet.body.append(hero2, wx, list, h("div", { class: "hp-sheet-actions hp-app-foot" }, goB, ...noAlarmB ? [noAlarmB] : []));
+  sheet.body.append(hero2, wx, list2, h("div", { class: "hp-sheet-actions hp-app-foot" }, goB, ...noAlarmB ? [noAlarmB] : []));
   const update = (hs) => {
     wx.update();
     const bad = rows.map((r) => r.upd(hs)).filter(Boolean).length;
@@ -24817,19 +25550,19 @@ function codeVersion(url, fallback = "") {
   const v = /^(\d+\.\d+\.\d+[^-]*)-[0-9a-f]+$/.exec(build);
   return v ? v[1] : fallback;
 }
-function updateState(shown, { running, installed } = {}, isAdmin = false) {
-  if (!running) return null;
-  if (shown && running !== shown) return { kind: "reload", version: running };
-  if (installed && installed !== running && isAdmin) return { kind: "restart", version: installed };
+function updateState(shown, { running: running2, installed } = {}, isAdmin = false) {
+  if (!running2) return null;
+  if (shown && running2 !== shown) return { kind: "reload", version: running2 };
+  if (installed && installed !== running2 && isAdmin) return { kind: "restart", version: installed };
   return null;
 }
 function startUpdateCheck(ctx, root) {
-  const bar = h("div", { class: "hp-update", hidden: true, role: "status" });
-  root.append(bar);
+  const bar2 = h("div", { class: "hp-update", hidden: true, role: "status" });
+  root.append(bar2);
   let armed2 = false;
   const show = (state) => {
     if (!state || dismissed(`${state.kind}:${state.version}`)) {
-      bar.hidden = true;
+      bar2.hidden = true;
       return;
     }
     const reload = state.kind === "reload";
@@ -24849,20 +25582,20 @@ function startUpdateCheck(ctx, root) {
         return;
       }
       ctx.hass.callService("homeassistant", "restart");
-      bar.hidden = true;
+      bar2.hidden = true;
     });
     const close = h("button", { class: "hp-update-close", "aria-label": t("cam_close") }, icon("mdi:close"));
     close.addEventListener("click", () => {
       dismiss(`${state.kind}:${state.version}`);
-      bar.hidden = true;
+      bar2.hidden = true;
     });
-    bar.replaceChildren(
+    bar2.replaceChildren(
       icon(reload ? "mdi:refresh" : "mdi:restart"),
       h("span", {}, t(reload ? "update_reload" : "update_restart", { v: state.version })),
       act,
       close
     );
-    bar.hidden = false;
+    bar2.hidden = false;
   };
   const check = async () => {
     try {
@@ -24900,8 +25633,8 @@ function isPhoto(item) {
 }
 var photoList = (children) => (children || []).filter(isPhoto).map((c) => ({ id: c.media_content_id, title: c.title || "" }));
 var byName = new Intl.Collator(void 0, { numeric: true, sensitivity: "base" });
-function photoOrder(list, order, rand = Math.random) {
-  const out = [...list || []];
+function photoOrder(list2, order, rand = Math.random) {
+  const out = [...list2 || []];
   if (order === "newest") return out.sort((a, b) => byName.compare(b.title, a.title) || byName.compare(b.id, a.id));
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -24945,7 +25678,7 @@ function photoFrame(ctx) {
   });
   const el = h("div", { class: "hp-photos" }, ...layers.map((l) => l.el));
   let cur = 0;
-  let list = [];
+  let list2 = [];
   let folder = null;
   let loadedAt = 0;
   let idx = -1;
@@ -24958,42 +25691,42 @@ function photoFrame(ctx) {
   const dev = () => ctx.settings.device;
   const load3 = async () => {
     const id = dev().saverPhotos;
-    if (!id) return list = [];
+    if (!id) return list2 = [];
     const r = await ctx.hass.callWS({ type: "media_source/browse_media", media_content_id: id });
-    list = photoOrder(photoList(r?.children), dev().saverPhotoOrder);
+    list2 = photoOrder(photoList(r?.children), dev().saverPhotoOrder);
     folder = id + "|" + (dev().saverPhotoOrder || "");
     loadedAt = Date.now();
     idx = -1;
-    return list;
+    return list2;
   };
   const fetchPhoto = async (i) => {
-    const r = await ctx.hass.callWS({ type: "media_source/resolve_media", media_content_id: list[i].id });
+    const r = await ctx.hass.callWS({ type: "media_source/resolve_media", media_content_id: list2[i].id });
     const url = ctx.hass.hassUrl ? ctx.hass.hassUrl(r.url) : r.url;
     const img = new Image();
     img.src = url;
     await img.decode();
     const ratio = img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0;
-    shapes.set(list[i].id, ratio);
+    shapes.set(list2[i].id, ratio);
     return { url, ratio };
   };
   const findPartner = async (i, first) => {
     const landscape = (el.clientWidth || window.innerWidth) >= (el.clientHeight || window.innerHeight);
-    if (!photoPairsOn(dev()) || list.length < 2 || pairPartner([first.ratio, first.ratio], landscape) < 0) return;
-    const known = list.map((p) => shapes.has(p.id) ? shapes.get(p.id) : null);
+    if (!photoPairsOn(dev()) || list2.length < 2 || pairPartner([first.ratio, first.ratio], landscape) < 0) return;
+    const known = list2.map((p) => shapes.has(p.id) ? shapes.get(p.id) : null);
     const far = partnerFrom(known, i, landscape);
     if (far > 0) {
       try {
         const mate = await fetchPhoto(far);
-        const after = (i + 1) % list.length;
-        if (far !== after) [list[after], list[far]] = [list[far], list[after]];
+        const after = (i + 1) % list2.length;
+        if (far !== after) [list2[after], list2[far]] = [list2[far], list2[after]];
         next = { idx: after, url: first.url, pair: mate.url, column: !landscape };
         return;
       } catch {
       }
     }
     const got = [first];
-    for (let k = 1; k <= Math.min(PAIR_LOOKAHEAD, list.length - 1); k++) {
-      const j = (i + k) % list.length;
+    for (let k = 1; k <= Math.min(PAIR_LOOKAHEAD, list2.length - 1); k++) {
+      const j = (i + k) % list2.length;
       if (j === i) break;
       try {
         got.push({ ...await fetchPhoto(j), j });
@@ -25003,8 +25736,8 @@ function photoFrame(ctx) {
       const p = pairPartner(got.map((g) => g.ratio), landscape);
       if (p > 0) {
         const j2 = got[p].j;
-        const after = (i + 1) % list.length;
-        if (j2 !== after) [list[after], list[j2]] = [list[j2], list[after]];
+        const after = (i + 1) % list2.length;
+        if (j2 !== after) [list2[after], list2[j2]] = [list2[j2], list2[after]];
         next = { idx: after, url: first.url, pair: got[p].url, column: !landscape };
         return;
       }
@@ -25019,8 +25752,8 @@ function photoFrame(ctx) {
     }, PHOTO_PREPARE_TIMEOUT_MS);
     try {
       if (folder !== dev().saverPhotos + "|" + (dev().saverPhotoOrder || "") || Date.now() - loadedAt > PHOTO_REFRESH_MS) await load3();
-      for (let tries = 0; tries < Math.min(list.length, 5); tries++) {
-        const i = nextPhoto(list.length, idx);
+      for (let tries = 0; tries < Math.min(list2.length, 5); tries++) {
+        const i = nextPhoto(list2.length, idx);
         if (i == null) break;
         try {
           const first = await fetchPhoto(i);
@@ -25102,17 +25835,17 @@ function photoFrame(ctx) {
   };
 }
 function openPhotoPicker(ctx, done, { clips = false, title } = {}) {
-  const list = h("div", { class: "hp-add-list hp-photo-pick" });
+  const list2 = h("div", { class: "hp-add-list hp-photo-pick" });
   const sheet = openSheet(ctx, { title: title || t("photos_pick"), cls: "tall" });
-  sheet.body.append(list);
+  sheet.body.append(list2);
   const path = [];
   const go = async (id) => {
-    list.replaceChildren(h("div", { class: "hp-muted small center" }, t("loading")));
+    list2.replaceChildren(h("div", { class: "hp-muted small center" }, t("loading")));
     let r;
     try {
       r = await ctx.hass.callWS({ type: "media_source/browse_media", ...id ? { media_content_id: id } : {} });
     } catch {
-      list.replaceChildren(h("div", { class: "hp-empty" }, t("photos_unreachable")));
+      list2.replaceChildren(h("div", { class: "hp-empty" }, t("photos_unreachable")));
       return;
     }
     const kids = r?.children || [];
@@ -25162,7 +25895,7 @@ function openPhotoPicker(ctx, done, { clips = false, title } = {}) {
       rows.push(b);
     }
     if (!folders.length && !photos.length) rows.push(h("div", { class: "hp-empty" }, t("nothing_found")));
-    list.replaceChildren(...rows);
+    list2.replaceChildren(...rows);
   };
   go(null);
   return sheet;
@@ -25228,9 +25961,9 @@ function screensaver(ctx, root) {
         h("span", {}, [c.label, hiLo].filter(Boolean).join(" \xB7 "))
       );
     }
-    const list = saverEvents(ctx.agenda?.todayEvents(), now);
-    events.hidden = !list.length;
-    events.replaceChildren(...list.map((e) => h(
+    const list2 = saverEvents(ctx.agenda?.todayEvents(), now);
+    events.hidden = !list2.length;
+    events.replaceChildren(...list2.map((e) => h(
       "div",
       { class: "hp-saver-ev" },
       h("span", {}, e.allDay ? t("all_day") : formatTime(hass, e.start)),
@@ -25436,8 +26169,8 @@ function nightView(ctx, root) {
         return tile;
       }));
       if (alarmBox) {
-        alarmBox.replaceChildren(...ALARM_MODES2.map(([mode, ic, label]) => {
-          const b = h("button", { class: `hp-nv-mode ${alarmSt === mode ? "on" : ""}` }, icon(ic), h("span", {}, t(label)));
+        alarmBox.replaceChildren(...ALARM_MODES2.map(([mode, ic, label2]) => {
+          const b = h("button", { class: `hp-nv-mode ${alarmSt === mode ? "on" : ""}` }, icon(ic), h("span", {}, t(label2)));
           b.addEventListener("click", (e) => {
             e.stopPropagation();
             hide();
@@ -25555,9 +26288,9 @@ function phoneRoomsView(s) {
 function roomList2(ctx) {
   const mode = phoneRoomsView(ctx.settings.s);
   const grid = mode !== "list";
-  const list = h("div", { class: `hp-ph-rooms ${grid ? "grid" : ""} ${mode === "compact" ? "compact" : ""}` });
-  const view = (m, ic, label) => {
-    const b = h("button", { class: `hp-ph-view ${mode === m ? "active" : ""}`, "aria-label": label, title: label }, icon(ic));
+  const list2 = h("div", { class: `hp-ph-rooms ${grid ? "grid" : ""} ${mode === "compact" ? "compact" : ""}` });
+  const view = (m, ic, label2) => {
+    const b = h("button", { class: `hp-ph-view ${mode === m ? "active" : ""}`, "aria-label": label2, title: label2 }, icon(ic));
     b.addEventListener("click", () => mode !== m && ctx.settings.update((x) => {
       x.roomsView = m;
     }));
@@ -25574,17 +26307,17 @@ function roomList2(ctx) {
   for (const a of groups.flatMap((g) => [g, ...g.rooms])) {
     if (a.rooms) {
       const head = floorHeading(groups, a, "hp-ph-floor", ctx);
-      if (head) list.append(head);
+      if (head) list2.append(head);
       continue;
     }
     const sub = h("small", {});
     const power = h("button", { class: "hp-power", "aria-label": t("power") }, icon("mdi:power"));
     const ic = h("div", { class: "hp-tile-icon" }, icon(a.icon || "mdi:texture-box"));
     const nameEl = h("b", { lang: ctx.hass.locale?.language || ctx.hass.language || "de" }, a.name || t("other"));
-    const text = h("div", { class: "hp-ph-room-text" }, nameEl, sub);
+    const text2 = h("div", { class: "hp-ph-room-text" }, nameEl, sub);
     const pres = presenceBadge();
     fitName(nameEl);
-    const row3 = mode === "grid" ? h("div", { class: "hp-card hp-ph-room small", role: "button", tabindex: "0" }, h("div", { class: "hp-ph-room-top" }, ic, pres, power), text) : mode === "compact" ? h("div", { class: "hp-card hp-ph-room mini", role: "button", tabindex: "0" }, ic, text, pres, power) : h("div", { class: "hp-card hp-ph-room", role: "button", tabindex: "0" }, ic, text, pres, power, icon("mdi:chevron-right", "hp-ph-chev"));
+    const row3 = mode === "grid" ? h("div", { class: "hp-card hp-ph-room small", role: "button", tabindex: "0" }, h("div", { class: "hp-ph-room-top" }, ic, pres, power), text2) : mode === "compact" ? h("div", { class: "hp-card hp-ph-room mini", role: "button", tabindex: "0" }, ic, text2, pres, power) : h("div", { class: "hp-card hp-ph-room", role: "button", tabindex: "0" }, ic, text2, pres, power, icon("mdi:chevron-right", "hp-ph-chev"));
     const pic = mode !== "compact" && ctx.settings.s.roomPics ? cardPicture(a.picture) : null;
     if (pic) {
       row3.classList.add("pic");
@@ -25608,10 +26341,10 @@ function roomList2(ctx) {
     };
     row3.update();
     ctx.live.push(row3);
-    list.append(row3);
+    list2.append(row3);
   }
-  if (!list.children.length) return h("div", { class: "hp-empty" }, t("no_rooms"));
-  return h("div", {}, switcher, list);
+  if (!list2.children.length) return h("div", { class: "hp-empty" }, t("no_rooms"));
+  return h("div", {}, switcher, list2);
 }
 var bandMode = (dev = {}) => ["floors", "views", "off"].includes(dev.band) ? dev.band : "floors";
 function floorAt(tops, edge = 28) {
@@ -25624,14 +26357,14 @@ function floorAt(tops, edge = 28) {
 var litLights = (ctx, hass) => ctx.roomList().flatMap((a) => roomStats(ctx, a).lights).filter((id) => isOn(hass.states[id]));
 function roomsBand(ctx, view) {
   if (bandMode(ctx.settings?.device) !== "floors") return null;
-  const bar = h("div", { class: "hp-ph-floorbar" });
+  const bar2 = h("div", { class: "hp-ph-floorbar" });
   const groups = roomsByFloor(ctx);
   const heads = [...view.querySelectorAll(".hp-ph-floor")];
   if (heads.length === groups.length && groups.length > 1) {
     const chips = groups.map((g, i) => {
       const b = h("button", { class: "hp-ph-fchip" }, g.floor ? g.floor.name : t("no_floor"));
       b.addEventListener("click", () => heads[i].scrollIntoView({ behavior: "smooth", block: "start" }));
-      bar.append(b);
+      bar2.append(b);
       return b;
     });
     const spy = () => {
@@ -25650,14 +26383,14 @@ function roomsBand(ctx, view) {
     const n = litLights(ctx, hass).length;
     lit.hidden = !n;
     lit.lastChild.textContent = String(n);
-    const label = `${t("lights_on", { n })} \xB7 ${t("all_lights_off")}`;
-    lit.title = label;
-    lit.setAttribute("aria-label", label);
+    const label2 = `${t("lights_on", { n })} \xB7 ${t("all_lights_off")}`;
+    lit.title = label2;
+    lit.setAttribute("aria-label", label2);
   };
   lit.update();
   ctx.live.push(lit);
-  bar.append(lit);
-  return bar.children.length > 1 || !lit.hidden ? bar : null;
+  bar2.append(lit);
+  return bar2.children.length > 1 || !lit.hidden ? bar2 : null;
 }
 var fitRO = typeof ResizeObserver !== "undefined" ? new ResizeObserver((es) => es.forEach((e) => fitNow(e.target))) : null;
 function fitNow(el) {
@@ -25773,8 +26506,8 @@ function securityStatePill(ctx) {
   el.update = (hass) => {
     const { unlocked, open } = openSecurity(ctx, hass);
     const bad = unlocked.length + open.length;
-    const label = bad ? [unlocked.length ? t("unlocked_n", { n: unlocked.length }) : null, open.length ? t("open_n", { n: open.length }) : null].filter(Boolean).join(" \xB7 ") : t("everything_secure");
-    if (txt.textContent !== label) txt.textContent = label;
+    const label2 = bad ? [unlocked.length ? t("unlocked_n", { n: unlocked.length }) : null, open.length ? t("open_n", { n: open.length }) : null].filter(Boolean).join(" \xB7 ") : t("everything_secure");
+    if (txt.textContent !== label2) txt.textContent = label2;
     ic.icon = bad ? "mdi:shield-alert-outline" : "mdi:shield-check";
     el.classList.toggle("alert", bad > 0);
     el.classList.toggle("ok", !bad);
@@ -25831,11 +26564,11 @@ function openWelcome(ctx) {
   const done = () => hass.callWS({ type: "frontend/set_user_data", key: KEY, value: { seen: Date.now() } }).catch(() => {
   });
   const sheet = openSheet(ctx, { title: t("wel_title"), subtitle: t("wel_sub"), cls: "welcome", onClose: done });
-  const step = (n, ic, title, text, ...extra) => h(
+  const step = (n, ic, title, text2, ...extra) => h(
     "div",
     { class: "hp-wel-step" },
     h("span", { class: "hp-wel-n" }, String(n)),
-    h("div", { class: "hp-wel-body" }, h("b", {}, icon(ic), title), h("p", {}, text), ...extra)
+    h("div", { class: "hp-wel-body" }, h("b", {}, icon(ic), title), h("p", {}, text2), ...extra)
   );
   const rooms = ctx.roomList();
   const other = rooms.find((a) => a.id === "_other");
@@ -26005,9 +26738,9 @@ async function diagnosticsInfo(ctx) {
     unassigned: ctx.model?.unassigned?.all?.length ?? 0
   };
 }
-async function copy(text, field) {
+async function copy(text2, field) {
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(text2);
     return true;
   } catch {
   }
@@ -26020,13 +26753,13 @@ async function copy(text, field) {
   }
 }
 async function openDiagnostics(ctx) {
-  const text = diagnosticsText(await diagnosticsInfo(ctx));
+  const text2 = diagnosticsText(await diagnosticsInfo(ctx));
   const sheet = openSheet(ctx, { title: t("diag_title"), subtitle: t("diag_sub"), cls: "hp-diag" });
-  const field = h("textarea", { class: "hp-input hp-diag-text", readonly: true, rows: 8, spellcheck: false }, text);
+  const field = h("textarea", { class: "hp-input hp-diag-text", readonly: true, rows: 8, spellcheck: false }, text2);
   const status = h("small", { class: "hp-muted" });
   const copyBtn = h("button", { class: "hp-chip" }, icon("mdi:content-copy"), t("diag_copy"));
   copyBtn.addEventListener("click", async () => {
-    const ok = await copy(text, field);
+    const ok = await copy(text2, field);
     status.textContent = ok ? t("diag_copied") : t("diag_copy_failed");
   });
   const issue = h("a", { class: "hp-chip", href: ISSUE_URL, target: "_blank", rel: "noopener" }, icon("mdi:github"), t("diag_issue"));
@@ -26133,20 +26866,20 @@ function resetFolds() {
   unfolded.clear();
   frozenTop.clear();
 }
-function fold(list, key, label, { isOn: isOn2 = (r) => !r.classList.contains("off"), summary = pickedText, reorder = true } = {}) {
-  const rows = [...list.children];
+function fold(list2, key, label2, { isOn: isOn2 = (r) => !r.classList.contains("off"), summary = pickedText, reorder = true } = {}) {
+  const rows = [...list2.children];
   const on = rows.filter(isOn2);
   if (reorder) {
     if (!frozenTop.has(key)) frozenTop.set(key, rows.map(isOn2));
     const ordered = pickedFirst(rows, frozenTop.get(key));
-    if (ordered.length === rows.length) list.replaceChildren(...ordered);
+    if (ordered.length === rows.length) list2.replaceChildren(...ordered);
   }
-  if (rows.length < FOLD_AT) return list;
+  if (rows.length < FOLD_AT) return list2;
   const box = h("div", { class: "hp-foldbox" });
   const head = h(
     "div",
     { class: "hp-set-row hp-fold-head", role: "button", tabindex: "0" },
-    h("div", { class: "hp-set-label" }, h("span", {}, label || t("show_all")), h("small", {}, summary(on.length, rows.length))),
+    h("div", { class: "hp-set-label" }, h("span", {}, label2 || t("show_all")), h("small", {}, summary(on.length, rows.length))),
     icon("mdi:chevron-right")
   );
   const show = (open) => {
@@ -26154,7 +26887,7 @@ function fold(list, key, label, { isOn: isOn2 = (r) => !r.classList.contains("of
     else unfolded.delete(key);
     box.classList.toggle("open", open);
     head.setAttribute("aria-expanded", String(open));
-    box.replaceChildren(head, ...open ? [list] : []);
+    box.replaceChildren(head, ...open ? [list2] : []);
   };
   const toggle = () => show(!unfolded.has(key));
   head.addEventListener("click", toggle);
@@ -26167,8 +26900,8 @@ function fold(list, key, label, { isOn: isOn2 = (r) => !r.classList.contains("of
   show(unfolded.has(key));
   return box;
 }
-function row2(label, control, hint2) {
-  return h("div", { class: "hp-set-row" }, h("div", { class: "hp-set-label" }, h("span", {}, label), hint2 ? h("small", {}, hint2) : null), control);
+function row2(label2, control, hint2) {
+  return h("div", { class: "hp-set-row" }, h("div", { class: "hp-set-label" }, h("span", {}, label2), hint2 ? h("small", {}, hint2) : null), control);
 }
 function section(title, ...children) {
   const kids = children.filter(Boolean);
@@ -26380,7 +27113,7 @@ function openSettings(ctx) {
     const r = get(s);
     const inherited = level3 === "here" ? allRules(s) : null;
     const fromAll = () => h("span", { class: "hp-rules-tag" }, icon("mdi:view-dashboard-variant-outline"), t("rules_all"));
-    const list = h("div", { class: "hp-rules-list" });
+    const list2 = h("div", { class: "hp-rules-list" });
     const ids = inherited ? [.../* @__PURE__ */ new Set([...inherited.exclude, ...r.exclude])] : r.exclude;
     for (const id of ids) {
       const st = ctx.hass.states[id];
@@ -26392,7 +27125,7 @@ function openSettings(ctx) {
           c.exclude = c.exclude.filter((x) => x !== id);
         }));
       }
-      list.append(h(
+      list2.append(h(
         "div",
         { class: "hp-add-row" },
         h("div", { class: "hp-tile-icon" }, icon(entityIcon(ctx.hass, st))),
@@ -26400,7 +27133,7 @@ function openSettings(ctx) {
         end
       ));
     }
-    if (!ids.length) list.append(h("p", { class: "hp-muted small" }, t("rules_none")));
+    if (!ids.length) list2.append(h("p", { class: "hp-muted small" }, t("rules_none")));
     const addB = h("button", { class: "hp-chip" }, icon("mdi:plus"), t("add_devices"));
     addB.addEventListener("click", () => addDialog(ctx, {
       container: level3 === "all" ? "_rulesAll" : level3 === "here" ? "_rules" : "_rulesUser",
@@ -26413,21 +27146,21 @@ function openSettings(ctx) {
     }));
     let offN = 0;
     const feats = RULE_FEATURES.map(([k, ic]) => {
-      const label = h("span", {}, icon(ic), " ", t(`rules_f_${k}`));
+      const label2 = h("span", {}, icon(ic), " ", t(`rules_f_${k}`));
       if (inherited?.off.includes(k)) {
         offN++;
         const sw = toggleSwitch(false, () => {
         });
         sw.disabled = true;
-        return row2(label, h("div", { class: "hp-rules-set" }, fromAll(), sw));
+        return row2(label2, h("div", { class: "hp-rules-set" }, fromAll(), sw));
       }
       if (r.off.includes(k)) offN++;
-      return row2(label, toggleSwitch(!r.off.includes(k), () => setRules((c) => {
+      return row2(label2, toggleSwitch(!r.off.includes(k), () => setRules((c) => {
         c.off = c.off.includes(k) ? c.off.filter((x) => x !== k) : [...c.off, k];
       })));
     });
     if (person) out.push(h("div", { class: "hp-rules-for" }, icon("mdi:account-cog-outline"), h("span", {}, t("rules_user_hint", { name: person.name || "" }))));
-    out.push(section(`${t("rules_devices")} \xB7 ${ids.length}`, list, h("div", { class: "hp-set-row-end" }, addB)));
+    out.push(section(`${t("rules_devices")} \xB7 ${ids.length}`, list2, h("div", { class: "hp-set-row-end" }, addB)));
     out.push(section(`${t("rules_features")} \xB7 ${offN}`, h("p", { class: "hp-muted small" }, t("rules_features_hint")), ...feats));
     if (person) {
       const back = h("button", { class: "hp-chip" }, icon("mdi:backup-restore"), t("rules_back_default"));
@@ -26550,8 +27283,8 @@ function openSettings(ctx) {
       const dimRows = [];
       if (dev.saverDim !== false) {
         const when2 = dev.saverDimWhen || "sun";
-        dimRows.push(row2(t("nv_when"), h("div", { class: "hp-seg" }, [["sun", t("nv_sun")], ["time", t("nv_time")], ["entity", t("nv_entity")]].map(([v, label]) => {
-          const b = h("button", { class: when2 === v ? "active" : "" }, label);
+        dimRows.push(row2(t("nv_when"), h("div", { class: "hp-seg" }, [["sun", t("nv_sun")], ["time", t("nv_time")], ["entity", t("nv_entity")]].map(([v, label2]) => {
+          const b = h("button", { class: when2 === v ? "active" : "" }, label2);
           b.addEventListener("click", () => {
             S.setDevice("saverDimWhen", v === "sun" ? null : v);
             draw();
@@ -26575,8 +27308,8 @@ function openSettings(ctx) {
           dimRows.push(row2(t("nv_from_to"), h("div", { class: "hp-notice-ctl" }, from, h("span", { class: "hp-muted" }, "\u2013"), to)));
         }
         const look2 = dev.saverDimLook === "black" ? "black" : "clock";
-        dimRows.push(row2(t("saver_look"), h("div", { class: "hp-seg" }, [["clock", t("saver_look_clock")], ["black", t("saver_look_black")]].map(([v, label]) => {
-          const b = h("button", { class: look2 === v ? "active" : "" }, label);
+        dimRows.push(row2(t("saver_look"), h("div", { class: "hp-seg" }, [["clock", t("saver_look_clock")], ["black", t("saver_look_black")]].map(([v, label2]) => {
+          const b = h("button", { class: look2 === v ? "active" : "" }, label2);
           b.addEventListener("click", () => {
             S.setDevice("saverDimLook", v === "clock" ? null : v);
             draw();
@@ -26595,8 +27328,8 @@ function openSettings(ctx) {
       }), t("nv_hint"))];
       if (!on) return rows;
       const when2 = dev.nightWhen || "sun";
-      rows.push(row2(t("nv_when"), h("div", { class: "hp-seg" }, [["sun", t("nv_sun")], ["time", t("nv_time")], ["entity", t("nv_entity")]].map(([v, label]) => {
-        const b = h("button", { class: when2 === v ? "active" : "" }, label);
+      rows.push(row2(t("nv_when"), h("div", { class: "hp-seg" }, [["sun", t("nv_sun")], ["time", t("nv_time")], ["entity", t("nv_entity")]].map(([v, label2]) => {
+        const b = h("button", { class: when2 === v ? "active" : "" }, label2);
         b.addEventListener("click", () => {
           S.setDevice("nightWhen", v);
           draw();
@@ -26625,8 +27358,8 @@ function openSettings(ctx) {
         rows.push(row2(t("nv_from_to"), h("div", { class: "hp-notice-ctl" }, from, h("span", { class: "hp-muted" }, "\u2013"), to)));
       }
       const saver = dev.nightSaver || "replace";
-      rows.push(row2(t("nv_saver"), h("div", { class: "hp-seg" }, [["replace", t("nv_saver_replace")], ["both", t("nv_saver_both")]].map(([v, label]) => {
-        const b = h("button", { class: saver === v ? "active" : "" }, label);
+      rows.push(row2(t("nv_saver"), h("div", { class: "hp-seg" }, [["replace", t("nv_saver_replace")], ["both", t("nv_saver_both")]].map(([v, label2]) => {
+        const b = h("button", { class: saver === v ? "active" : "" }, label2);
         b.addEventListener("click", () => {
           S.setDevice("nightSaver", v);
           draw();
@@ -26660,10 +27393,10 @@ function openSettings(ctx) {
       return rows;
     };
     const homeBlocksSection = () => {
-      const label = { chips: t("hb_chips"), scenes: t("scenes"), notices: t("notices"), rooms: t("hb_rooms") };
-      const ic = { chips: "mdi:chip", scenes: "mdi:palette-outline", notices: "mdi:bell-outline", rooms: "mdi:view-grid-outline" };
+      const label2 = { greeting: "Begr\xFC\xDFung", chips: t("hb_chips"), scenes: t("scenes"), notices: t("notices"), rooms: t("hb_rooms") };
+      const ic = { greeting: "mdi:hand-wave-outline", chips: "mdi:chip", scenes: "mdi:palette-outline", notices: "mdi:bell-outline", rooms: "mdi:view-grid-outline" };
       const hidden = new Set(s.homeBlocks?.hidden || []);
-      const order = [.../* @__PURE__ */ new Set([...(s.homeBlocks?.order || []).filter((k) => HOME_BLOCKS.includes(k)), ...HOME_BLOCKS])];
+      const order = allHomeBlocks((s.homeBlocks?.order || []).filter((k) => HOME_BLOCKS.includes(k)));
       const save = (o, hid) => {
         S.update((x) => {
           x.homeBlocks = { order: o, hidden: [...hid] };
@@ -26671,10 +27404,10 @@ function openSettings(ctx) {
         ctx.rerender?.();
         draw();
       };
-      const list = h("div", { class: "hp-qlist" }, ...order.map((k, i) => {
-        const btn2 = (icn, label2, onTap, show = true) => {
+      const list2 = h("div", { class: "hp-qlist" }, ...order.map((k, i) => {
+        const btn2 = (icn, label22, onTap, show = true) => {
           if (!show) return h("span", { class: "hp-round small", style: "visibility:hidden" });
-          const b = h("button", { class: "hp-round small", "aria-label": label2, title: label2 }, icon(icn));
+          const b = h("button", { class: "hp-round small", "aria-label": label22, title: label22 }, icon(icn));
           b.addEventListener("click", onTap);
           return b;
         };
@@ -26694,7 +27427,7 @@ function openSettings(ctx) {
           "div",
           { class: `hp-qrow ${off ? "off" : ""}` },
           h("span", { class: "hp-qrow-ic" }, icon(ic[k])),
-          h("div", { class: "hp-qrow-text" }, h("b", {}, label[k])),
+          h("div", { class: "hp-qrow-text" }, h("b", {}, label2[k])),
           btn2("mdi:chevron-up", t("move_up"), move(-1), i > 0),
           btn2("mdi:chevron-down", t("move_down"), move(1), i < order.length - 1),
           eye
@@ -26709,13 +27442,13 @@ function openSettings(ctx) {
         ctx.rerender?.();
         draw();
       });
-      return section(t("home_blocks"), h("p", { class: "hp-muted small" }, t("home_blocks_hint")), list, reset);
+      return section(t("home_blocks"), h("p", { class: "hp-muted small" }, t("home_blocks_hint")), list2, reset);
     };
     const sideCamsPick = (side, setSide) => {
       const chosen2 = sideCameras(ctx.hass, side);
       const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
       const rest = Object.keys(ctx.hass.states).filter((id) => id.startsWith("camera.") && !chosen2.includes(id)).sort((a, b) => nameOf2(a).localeCompare(nameOf2(b)));
-      const list = h("div", { class: "hp-qlist hp-side-campick" }, ...[...chosen2, ...rest].map((id) => {
+      const list2 = h("div", { class: "hp-qlist hp-side-campick" }, ...[...chosen2, ...rest].map((id) => {
         const i = chosen2.indexOf(id);
         const on = i >= 0;
         const sw = toggleSwitch(on, () => setSide({ cameras: on ? chosen2.filter((x) => x !== id) : [...chosen2, id] }));
@@ -26738,7 +27471,7 @@ function openSettings(ctx) {
         "div",
         { class: "hp-side-camset" },
         h("p", { class: "hp-muted small" }, chosen2.length ? t("side_cams_hint") : t("set_cams_motion_none")),
-        rest.length || chosen2.length ? fold(list, "sidecams", t("set_cams")) : null
+        rest.length || chosen2.length ? fold(list2, "sidecams", t("set_cams")) : null
       );
     };
     const camerasSection = () => {
@@ -26747,7 +27480,7 @@ function openSettings(ctx) {
       if (!all.length && !frigateCams(ctx.hass).length) return null;
       const nameOf2 = (id) => ctx.hass.states[id]?.attributes.friendly_name || id;
       const devs = controlDevices(ctx.hass);
-      const list = h("div", { class: "hp-qlist" }, ...all.map((id) => {
+      const list2 = h("div", { class: "hp-qlist" }, ...all.map((id) => {
         const shown = items.includes(id);
         const sw = toggleSwitch(shown, () => {
           if (shown) ctx.hideItem(CAM_CONTAINER, id);
@@ -26824,7 +27557,7 @@ function openSettings(ctx) {
         t("set_cams"),
         h("p", { class: "hp-muted small" }, t("set_cams_hint")),
         all.length ? h("div", { class: "hp-set-sub" }, t("set_cams_page")) : null,
-        all.length ? fold(list, "cams", t("set_cams_page")) : null,
+        all.length ? fold(list2, "cams", t("set_cams_page")) : null,
         motion
       ), "cameras");
     };
@@ -26851,7 +27584,7 @@ function openSettings(ctx) {
     }
     if (kind === "main") {
       if (["grid", "sidebar"].includes(chosen)) {
-        const sizes = h("div", { class: "hp-seg" }, ["auto", "s", "c", "m", "l"].map((k) => {
+        const sizes2 = h("div", { class: "hp-seg" }, ["auto", "s", "c", "m", "l"].map((k) => {
           const b = h("button", { class: (dev.tileSize || "auto") === k ? "active" : "" }, t(`size_${k}`));
           b.addEventListener("click", () => {
             S.setDevice("tileSize", k);
@@ -26895,7 +27628,7 @@ function openSettings(ctx) {
         const colsRoom = colsPick("tileColsRoom");
         add("device", section(
           t("tile_size"),
-          sizes,
+          sizes2,
           h("p", { class: "hp-muted small" }, t("tile_size_hint")),
           heights ? row2(t("tile_height"), heights, t("tile_height_hint")) : null,
           row2(t("tile_cols_home"), cols, t("tile_cols_hint")),
@@ -26913,7 +27646,7 @@ function openSettings(ctx) {
           draw();
         };
         const rows = [];
-        for (const [k, ic, label] of [
+        for (const [k, ic, label2] of [
           ["weather", "mdi:weather-partly-cloudy", t("weather")],
           ["agenda", "mdi:calendar-blank-outline", t("upcoming")],
           ["alarm", "mdi:shield-home-outline", "Alarmanlage"],
@@ -26923,17 +27656,17 @@ function openSettings(ctx) {
           ["rooms", "mdi:format-list-bulleted", t("side_rooms")],
           ["camera", "mdi:cctv", t("cameras")]
         ]) {
-          rows.push(row2(h("span", {}, icon(ic), " ", label), toggleSwitch(!!side[k], () => setSide({ [k]: !side[k] }))));
+          rows.push(row2(h("span", {}, icon(ic), " ", label2), toggleSwitch(!!side[k], () => setSide({ [k]: !side[k] }))));
           if (k === "scenes" && side.scenes) {
-            rows.push(row2(t("side_scenes_size"), h("div", { class: "hp-seg" }, [[false, t("side_scenes_small")], [true, t("side_scenes_big")]].map(([v, label2]) => {
-              const b = h("button", { class: !!side.scenesBig === v ? "active" : "" }, label2);
+            rows.push(row2(t("side_scenes_size"), h("div", { class: "hp-seg" }, [[false, t("side_scenes_small")], [true, t("side_scenes_big")]].map(([v, label22]) => {
+              const b = h("button", { class: !!side.scenesBig === v ? "active" : "" }, label22);
               b.addEventListener("click", () => setSide({ scenesBig: v }));
               return b;
             }))));
           }
           if (k === "agenda" && side.agenda) {
-            const seg = (key, opts, label2) => h("div", { class: "hp-seg" }, opts.map((v) => {
-              const b = h("button", { class: (side[key] ?? SIDE_DEFAULTS[key]) === v ? "active" : "" }, label2(v));
+            const seg = (key, opts, label22) => h("div", { class: "hp-seg" }, opts.map((v) => {
+              const b = h("button", { class: (side[key] ?? SIDE_DEFAULTS[key]) === v ? "active" : "" }, label22(v));
               b.addEventListener("click", () => setSide({ [key]: v }));
               return b;
             }));
@@ -26977,16 +27710,16 @@ function openSettings(ctx) {
     const swatches = (map, key) => {
       const cards = key === "cardColor";
       const box = h("div", { class: cards ? "hp-cardpick" : "hp-accentpick" });
-      for (const [name, val] of Object.entries(map)) {
+      for (const [name, val2] of Object.entries(map)) {
         const active = look[key] === name;
         const b = cards ? h(
           "button",
-          { class: `hp-cardpick-opt ${active ? "active" : ""}`, title: name, "aria-label": name, style: { background: val } },
+          { class: `hp-cardpick-opt ${active ? "active" : ""}`, title: name, "aria-label": name, style: { background: val2 } },
           h("span", { class: "hp-cardpick-dot" }),
           h("span", { class: "hp-cardpick-line" })
         ) : h(
           "button",
-          { class: `hp-accentpick-opt ${active ? "active" : ""}`, title: name, "aria-label": name, style: { background: val } },
+          { class: `hp-accentpick-opt ${active ? "active" : ""}`, title: name, "aria-label": name, style: { background: val2 } },
           active ? icon("mdi:check") : null
         );
         b.addEventListener("click", () => {
@@ -27073,7 +27806,7 @@ function openSettings(ctx) {
       });
       return b;
     }));
-    const tog = (path, val) => toggleSwitch(val, () => {
+    const tog = (path, val2) => toggleSwitch(val2, () => {
       S.update((x) => {
         const [a, b] = path;
         if (b) x[a][b] = !x[a][b];
@@ -27103,8 +27836,8 @@ function openSettings(ctx) {
       return b;
     }));
     const glow = look.litStyle === "glow";
-    const litSeg = h("div", { class: "hp-seg" }, [["fill", t("lit_fill")], ["glow", t("lit_glow")]].map(([v, label]) => {
-      const b = h("button", { class: (glow ? "glow" : "fill") === v ? "active" : "" }, label);
+    const litSeg = h("div", { class: "hp-seg" }, [["fill", t("lit_fill")], ["glow", t("lit_glow")]].map(([v, label2]) => {
+      const b = h("button", { class: (glow ? "glow" : "fill") === v ? "active" : "" }, label2);
       b.addEventListener("click", () => {
         S.update((x) => {
           x.look.litStyle = v === "glow" ? "glow" : null;
@@ -27155,7 +27888,7 @@ function openSettings(ctx) {
       const all = Object.keys(ctx.hass.states).filter((id) => id.startsWith("person.") && !ctx.hass.entities?.[id]?.hidden).sort();
       if (all.length < 2) return null;
       const pick = Array.isArray(s.headerPersons) && s.headerPersons.length ? s.headerPersons : null;
-      const list = h("div", { class: "hp-qlist" }, ...all.map((id) => {
+      const list2 = h("div", { class: "hp-qlist" }, ...all.map((id) => {
         const on = !pick || pick.includes(id);
         return h(
           "div",
@@ -27175,7 +27908,7 @@ function openSettings(ctx) {
           })
         );
       }));
-      return h("div", { class: "hp-set-sub-block" }, h("p", { class: "hp-muted small" }, t("persons_pick_hint")), fold(list, "persons", t("header_persons")));
+      return h("div", { class: "hp-set-sub-block" }, h("p", { class: "hp-muted small" }, t("persons_pick_hint")), fold(list2, "persons", t("header_persons")));
     };
     const travelPick = () => {
       const sensors = travelSensors(ctx.hass);
@@ -27348,7 +28081,7 @@ function openSettings(ctx) {
               return b;
             }));
             const all = fuelStations(ctx.hass);
-            const list = h("div", { class: "hp-qlist" }, ...all.map((st) => {
+            const list2 = h("div", { class: "hp-qlist" }, ...all.map((st) => {
               const on = !fp.stations || fp.stations.includes(st.dev);
               return h(
                 "div",
@@ -27364,13 +28097,13 @@ function openSettings(ctx) {
                 }))
               );
             }));
-            return h("div", {}, row2(t("fuel_kind"), kinds), h("div", { class: "hp-set-sub" }, t("fuel_stations")), fold(list, "fuel", t("fuel_stations")));
+            return h("div", {}, row2(t("fuel_kind"), kinds), h("div", { class: "hp-set-sub" }, t("fuel_stations")), fold(list2, "fuel", t("fuel_stations")));
           })() : null
         ],
         energy: () => [
           // What the energy chip shows: the grid, or the whole house (grid, solar and battery together).
-          cats.energy ? row2(t("energy_chip_shows"), h("div", { class: "hp-seg" }, [["grid", t("grid")], ["house", t("ef_house")]].map(([v, label]) => {
-            const b = h("button", { class: (s.energyChip === "house" ? "house" : "grid") === v ? "active" : "" }, label);
+          cats.energy ? row2(t("energy_chip_shows"), h("div", { class: "hp-seg" }, [["grid", t("grid")], ["house", t("ef_house")]].map(([v, label2]) => {
+            const b = h("button", { class: (s.energyChip === "house" ? "house" : "grid") === v ? "active" : "" }, label2);
             b.addEventListener("click", () => {
               S.update((x) => {
                 x.energyChip = v;
@@ -27397,12 +28130,12 @@ function openSettings(ctx) {
           ["maint", "mdi:wrench-outline", t("maintenance")],
           ["leave", "mdi:home-export-outline", t("leave_chip")],
           ...fuelStations(ctx.hass).length ? [["fuel", "mdi:gas-station", t("fuel")]] : []
-        ].map(([k, ic, label]) => {
+        ].map(([k, ic, label2]) => {
           const o = cats[k] && chipOpts[k] ? chipOpts[k]().filter(Boolean) : [];
           return o.length ? ruled(h(
             "div",
             { class: "hp-chip-opts" },
-            h("div", { class: "hp-set-row hp-chip-opts-head" }, h("div", { class: "hp-set-label" }, h("span", {}, icon(ic), " ", label))),
+            h("div", { class: "hp-set-row hp-chip-opts-head" }, h("div", { class: "hp-set-label" }, h("span", {}, icon(ic), " ", label2))),
             ...o
           ), k) : null;
         }),
@@ -27424,7 +28157,7 @@ function openSettings(ctx) {
         })()
       );
       const xmOn = xmasEnabled(s);
-      const xmBtns = (list) => h("div", { class: "hp-seg hp-xm-setbtns" }, ...list.map(([k, fn]) => {
+      const xmBtns = (list2) => h("div", { class: "hp-seg hp-xm-setbtns" }, ...list2.map(([k, fn]) => {
         const b = h("button", {}, t(k));
         b.addEventListener("click", fn);
         return b;
@@ -27498,8 +28231,8 @@ function openSettings(ctx) {
         row2(t("xm_intro_again"), xmBtns([["wel_again", () => openXmasIntro(ctx)]]))
       );
       const style = s.homeStyle === "favorites" ? "favorites" : "rooms";
-      const pick = (v, ic, label, hint2) => {
-        const b = h("button", { class: `hp-home-style ${style === v ? "active" : ""}` }, icon(ic), h("b", {}, label), h("small", {}, hint2));
+      const pick = (v, ic, label2, hint2) => {
+        const b = h("button", { class: `hp-home-style ${style === v ? "active" : ""}` }, icon(ic), h("b", {}, label2), h("small", {}, hint2));
         b.addEventListener("click", () => {
           S.update((x) => {
             x.homeStyle = v;
@@ -27630,7 +28363,7 @@ function openSettings(ctx) {
         const ids = [.../* @__PURE__ */ new Set([...ctx.model.media, ...[...hiddenIds].filter((id) => id.startsWith("media_player.") && ctx.hass.states[id])])].sort((a, b) => (ctx.hass.states[a]?.attributes.friendly_name || a).localeCompare(ctx.hass.states[b]?.attributes.friendly_name || b));
         if (ids.length) {
           const where = (id) => ctx.model.areaById.get(ctx.model.areaOf[id])?.name || "";
-          const list = h("div", { class: "hp-qlist" }, ...ids.map((id) => {
+          const list2 = h("div", { class: "hp-qlist" }, ...ids.map((id) => {
             const shown = !hiddenIds.has(id);
             const sw = toggleSwitch(shown, () => {
               S.update((x) => {
@@ -27650,7 +28383,7 @@ function openSettings(ctx) {
               sw
             );
           }));
-          add("rooms", section(t("players"), h("p", { class: "hp-muted small" }, t("set_players_hint")), fold(list, "players", t("players"))));
+          add("rooms", section(t("players"), h("p", { class: "hp-muted small" }, t("set_players_hint")), fold(list2, "players", t("players"))));
         }
       }
       const poolDevs = poolDevices(ctx.hass);
@@ -27662,7 +28395,7 @@ function openSettings(ctx) {
           const own = s.poolPick?.[dev2] || {};
           const dn = ctx.hass.devices?.[dev2]?.name_by_user || ctx.hass.devices?.[dev2]?.name || t("pool_title");
           rows.push(h("div", { class: "hp-group-label" }, dn));
-          for (const [k, doms, label] of POOL_PICKS) {
+          for (const [k, doms, label2] of POOL_PICKS) {
             const autoText = auto[k] ? t("set_energy_auto", { name: nameOf2(auto[k]) }) : "\u2013";
             const sel = h(
               "button",
@@ -27681,7 +28414,7 @@ function openSettings(ctx) {
             });
             let mineNow = own[k] || null;
             sel.addEventListener("click", () => entityPickDialog(ctx, {
-              title: t(label),
+              title: t(label2),
               items: poolCandidates(ctx.hass, dev2, k),
               ic: "mdi:pool",
               heads: { device: dn, pool: t("pool_title"), other: t("other") },
@@ -27694,7 +28427,7 @@ function openSettings(ctx) {
                 r.dataset.picked = id ? "1" : "";
               }
             }));
-            const r = row2(t(label), sel);
+            const r = row2(t(label2), sel);
             r.classList.add("stack");
             r.dataset.picked = own[k] ? "1" : "";
             rows.push(r);
@@ -27780,13 +28513,13 @@ function openSettings(ctx) {
           });
           draw();
         };
-        const picker = (cur, auto, onPick, canHide = false, list = sensors) => {
+        const picker = (cur, auto, onPick, canHide = false, list2 = sensors) => {
           const sel = h(
             "select",
             { class: "hp-select" },
             h("option", { value: "" }, auto ? t("set_energy_auto", { name: nameOf2(auto) }) : t("set_energy_nothing")),
             ...canHide ? [h("option", { value: "none" }, t("set_energy_hide"))] : [],
-            ...list.map((id) => h("option", { value: id }, nameOf2(id)))
+            ...list2.map((id) => h("option", { value: id }, nameOf2(id)))
           );
           sel.value = cur || "";
           sel.addEventListener("change", () => onPick(sel.value || null));
@@ -27813,9 +28546,9 @@ function openSettings(ctx) {
           }), t("grid_merge_hint")));
         }
         suns.forEach((sun, i) => {
-          const label = suns.length > 1 ? `${t("set_energy_solar")} \xB7 ${solarName(ctx.hass, { energy: sun.stat_energy_from, rate: sun.stat_rate, name: sun.name }, true)}` : t("set_energy_solar");
+          const label2 = suns.length > 1 ? `${t("set_energy_solar")} \xB7 ${solarName(ctx.hass, { energy: sun.stat_energy_from, rate: sun.stat_rate, name: sun.name }, true)}` : t("set_energy_solar");
           const cur = pick2.solarBy?.[sun.stat_energy_from] || (i === 0 ? pick2.solar : null);
-          rows.push(stack(row2(label, picker(cur, sun.stat_rate, (v) => setPick((p) => {
+          rows.push(stack(row2(label2, picker(cur, sun.stat_rate, (v) => setPick((p) => {
             p.solarBy ||= {};
             if (v) p.solarBy[sun.stat_energy_from] = v;
             else delete p.solarBy[sun.stat_energy_from];
@@ -28171,8 +28904,8 @@ function openSettings(ctx) {
         x.editLock = m;
         if (pin !== void 0) x.editPin = pin;
       });
-      const seg = h("div", { class: "hp-seg" }, [["off", t("lock_off")], ["admins", t("lock_admins")], ["pin", t("lock_pin")]].map(([m, label]) => {
-        const b = h("button", { class: mode === m ? "active" : "" }, label);
+      const seg = h("div", { class: "hp-seg" }, [["off", t("lock_off")], ["admins", t("lock_admins")], ["pin", t("lock_pin")]].map(([m, label2]) => {
+        const b = h("button", { class: mode === m ? "active" : "" }, label2);
         if (m === "admins" && !isAdmin) b.disabled = true;
         b.addEventListener("click", () => {
           if (m === mode) return;
@@ -28360,25 +29093,25 @@ function openSettings(ctx) {
       const box = h("nav", { class: "hp-set-nav" });
       const field = h("input", { class: "hp-set-q", type: "search", value: query, placeholder: t("set_search"), "aria-label": t("set_search") });
       const clear = h("button", { class: "hp-set-qx", "aria-label": t("cancel"), hidden: !query }, icon("mdi:close-circle"));
-      const list = h("div", { class: "hp-set-navlist" });
-      box.append(h("div", { class: "hp-set-qbox" }, icon("mdi:magnify", "hp-set-qic"), field, clear), list);
+      const list2 = h("div", { class: "hp-set-navlist" });
+      box.append(h("div", { class: "hp-set-qbox" }, icon("mdi:magnify", "hp-set-qic"), field, clear), list2);
       const byGroup = () => {
         for (const g of SET_GROUPS) {
           const rows = g.keys.filter((k) => TAB_BY[k]);
           if (!rows.length) continue;
-          list.append(h("div", { class: "hp-set-ghdr" }, t(`set_grp_${g.key}`)));
+          list2.append(h("div", { class: "hp-set-ghdr" }, t(`set_grp_${g.key}`)));
           const card2 = h("div", { class: "hp-set-card" });
           rows.forEach((key, i) => {
-            const [, ic, label] = TAB_BY[key];
-            const val = SUMMARY[key] ? SUMMARY[key]() : "";
+            const [, ic, label2] = TAB_BY[key];
+            const val2 = SUMMARY[key] ? SUMMARY[key]() : "";
             const tile = h("span", { class: "hp-set-tile" }, icon(ic));
             tile.style.background = TAB_COLORS[key] || "#7f8ea3";
             const b = h(
               "button",
               { class: `hp-set-item ${tab === key ? "active" : ""}` },
               tile,
-              h("span", { class: "hp-set-item-lbl" }, label),
-              val ? h("span", { class: "hp-set-item-val" }, val) : null,
+              h("span", { class: "hp-set-item-lbl" }, label2),
+              val2 ? h("span", { class: "hp-set-item-val" }, val2) : null,
               icon("mdi:chevron-right", "hp-set-item-go")
             );
             b.addEventListener("click", () => {
@@ -28390,9 +29123,9 @@ function openSettings(ctx) {
             if (i) card2.append(h("div", { class: "hp-set-isep" }));
             card2.append(b);
           });
-          list.append(card2);
+          list2.append(card2);
           const hint2 = g.key === "screen" ? t("scope_device") : g.key === "rest" ? "" : t("scope_shared", { panel: panelTitle(panelId) });
-          if (hint2) list.append(h("p", { class: "hp-set-gft" }, hint2));
+          if (hint2) list2.append(h("p", { class: "hp-set-gft" }, hint2));
         }
       };
       const rowsOf = (key) => (groups[key] || []).flatMap((el) => [
@@ -28402,20 +29135,20 @@ function openSettings(ctx) {
       const found = () => {
         const q = query.trim().toLowerCase();
         const out = [];
-        for (const [key, , label] of TABS) {
+        for (const [key, , label2] of TABS) {
           for (const r of rowsOf(key)) {
             const lbl = (r.querySelector(".hp-set-label > span")?.textContent || "").trim();
             if (!lbl) continue;
             const hint2 = (r.querySelector(".hp-set-label small")?.textContent || "").trim();
             if (!lbl.toLowerCase().includes(q) && !hint2.toLowerCase().includes(q)) continue;
-            out.push({ key, label, lbl, hint: hint2, row: r });
+            out.push({ key, label: label2, lbl, hint: hint2, row: r });
             if (out.length >= 40) return out;
           }
         }
         return out;
       };
       const fill = () => {
-        list.replaceChildren();
+        list2.replaceChildren();
         clear.hidden = !query;
         if (query.trim().length < 2) {
           byGroup();
@@ -28423,7 +29156,7 @@ function openSettings(ctx) {
         }
         const hits = found();
         if (!hits.length) {
-          list.append(h("p", { class: "hp-set-gft" }, t("set_search_none")));
+          list2.append(h("p", { class: "hp-set-gft" }, t("set_search_none")));
           return;
         }
         const card2 = h("div", { class: "hp-set-card" });
@@ -28446,7 +29179,7 @@ function openSettings(ctx) {
           if (i) card2.append(h("div", { class: "hp-set-isep" }));
           card2.append(b);
         });
-        list.append(card2);
+        list2.append(card2);
       };
       field.addEventListener("input", () => {
         query = field.value;
@@ -28465,17 +29198,17 @@ function openSettings(ctx) {
     const guideUrl = (anchor) => `${GUIDES2}${de ? "guides.de.md" : "guides.md"}#${anchor}`;
     const hints = kind === "security" ? [] : setupHints(ctx);
     if (hints.length) {
-      const list = h("div", { class: "hp-qlist" }, ...hints.map((x) => h(
+      const list2 = h("div", { class: "hp-qlist" }, ...hints.map((x) => h(
         "a",
         { class: "hp-qrow hp-hint", href: guideUrl(x.guide), target: "_blank", rel: "noopener" },
         h("span", { class: "hp-qrow-ic" }, icon(x.icon)),
         h("div", { class: "hp-qrow-text" }, h("b", {}, t(`hint_${x.key}`, { n: x.n })), h("small", {}, t(`hint_${x.key}_fix`))),
         icon("mdi:open-in-new", "hp-hint-go")
       )));
-      (groups.system ||= []).push(section(t("hints_title"), h("p", { class: "hp-muted small" }, t("hints_hint")), list));
+      (groups.system ||= []).push(section(t("hints_title"), h("p", { class: "hp-muted small" }, t("hints_hint")), list2));
     }
-    const missing = kind === "security" ? [] : missingIntegrations(ctx.hass.config?.components, ctx.prefs?.intgHidden);
-    if (missing.length || asideIntegrations(ctx.hass.config?.components, ctx.prefs?.intgHidden).length) {
+    const missing2 = kind === "security" ? [] : missingIntegrations(ctx.hass.config?.components, ctx.prefs?.intgHidden);
+    if (missing2.length || asideIntegrations(ctx.hass.config?.components, ctx.prefs?.intgHidden).length) {
       const isAdmin2 = !!ctx.hass.user?.is_admin;
       const rows = [];
       const intgRow = (it, aside2) => {
@@ -28492,8 +29225,8 @@ function openSettings(ctx) {
           setPref(ctx, "intgHidden", aside2 ? was.filter((d) => d !== it.domain) : [.../* @__PURE__ */ new Set([...was, it.domain])]);
           setTimeout(draw, 80);
         });
-        const text = h("div", { class: "hp-qrow-text" }, h("b", {}, it.name), h("small", {}, `${t(`intg_${it.domain}`)} \xB7 ${it.repo ? "HACS" : "Home Assistant"}`));
-        const inner = [h("span", { class: "hp-qrow-ic" }, icon(it.repo ? "mdi:github" : "mdi:home-assistant")), text, href ? icon("mdi:open-in-new", "hp-hint-go") : null, eye];
+        const text2 = h("div", { class: "hp-qrow-text" }, h("b", {}, it.name), h("small", {}, `${t(`intg_${it.domain}`)} \xB7 ${it.repo ? "HACS" : "Home Assistant"}`));
+        const inner = [h("span", { class: "hp-qrow-ic" }, icon(it.repo ? "mdi:github" : "mdi:home-assistant")), text2, href ? icon("mdi:open-in-new", "hp-hint-go") : null, eye];
         if (!href) return h("div", { class: `hp-qrow ${aside2 ? "off" : ""}` }, ...inner);
         const a = h("a", { class: `hp-qrow hp-hint ${aside2 ? "off" : ""}`, href, target: it.repo ? "_blank" : "_self", rel: "noopener" }, ...inner);
         if (!it.repo) a.addEventListener("click", (e) => {
@@ -28503,12 +29236,12 @@ function openSettings(ctx) {
         });
         return a;
       };
-      const fold2 = (key, label, n, open, onTap) => {
+      const fold2 = (key, label2, n, open, onTap) => {
         const el = h(
           "div",
           { class: `hp-group-label hp-fold ${open ? "open" : ""}`, role: "button", tabindex: "0" },
           icon(open ? "mdi:chevron-down" : "mdi:chevron-right"),
-          h("span", {}, label),
+          h("span", {}, label2),
           h("span", { class: "hp-count" }, String(n))
         );
         el.addEventListener("click", onTap);
@@ -28521,7 +29254,7 @@ function openSettings(ctx) {
         return el;
       };
       for (const area of INTG_AREAS) {
-        const here = missing.filter((x) => x.area === area);
+        const here = missing2.filter((x) => x.area === area);
         if (!here.length) continue;
         const open = intgOpen[area] === true;
         rows.push(fold2(area, t(`intg_area_${area}`), here.length, open, () => {
@@ -28630,19 +29363,19 @@ function hidePane(ctx, S, draw, state) {
     }, "hide");
     draw();
   };
-  const toggleIn = (list, v) => (h2) => {
-    const set = new Set(h2[list]);
+  const toggleIn = (list2, v) => (h2) => {
+    const set = new Set(h2[list2]);
     if (set.has(v)) set.delete(v);
     else set.add(v);
-    h2[list] = [...set];
+    h2[list2] = [...set];
   };
-  const count = (pred) => all.filter(pred).length;
+  const count2 = (pred) => all.filter(pred).length;
   const domains = [...new Set(all.map((id) => id.split(".")[0]))].sort((a, b) => domainName(hass, a).localeCompare(domainName(hass, b)));
   const domBox = h("div", {});
   const nameCount = {};
   for (const d of domains) nameCount[domainName(hass, d)] = (nameCount[domainName(hass, d)] || 0) + 1;
   const domRows = domains.map((d) => {
-    const n = count((id) => id.startsWith(d + "."));
+    const n = count2((id) => id.startsWith(d + "."));
     const name = domainName(hass, d);
     const r = row2(nameCount[name] > 1 ? `${name} (${d})` : name, toggleSwitch(hide.domains.includes(d), () => change2(toggleIn("domains", d))), nEntities(n));
     if (hide.domains.includes(d)) r.dataset.hid = "1";
@@ -28659,8 +29392,8 @@ function hidePane(ctx, S, draw, state) {
   }
   if (!state.names) {
     state.names = {};
-    hass.callWS({ type: "manifest/list", integrations: Object.keys(plats) }).then((list) => {
-      for (const m of list) state.names[m.domain] = m.name;
+    hass.callWS({ type: "manifest/list", integrations: Object.keys(plats) }).then((list2) => {
+      for (const m of list2) state.names[m.domain] = m.name;
       draw();
     }).catch(() => {
     });
@@ -28679,7 +29412,7 @@ function hidePane(ctx, S, draw, state) {
     patBox.append(h(
       "div",
       { class: "hp-set-row" },
-      h("div", { class: "hp-set-label" }, h("span", {}, icon("mdi:text-search"), " ", p), h("small", {}, t("n_matches", { n: count((id) => one(id)) }))),
+      h("div", { class: "hp-set-label" }, h("span", {}, icon("mdi:text-search"), " ", p), h("small", {}, t("n_matches", { n: count2((id) => one(id)) }))),
       h("button", { class: "hp-round ghost danger", "aria-label": t("remove"), onclick: () => change2((x) => {
         x.patterns = x.patterns.filter((v) => v !== p);
       }) }, icon("mdi:delete-outline"))
@@ -28713,10 +29446,10 @@ function hidePane(ctx, S, draw, state) {
     const q = state.query.trim().toLowerCase();
     const cur = S.s.hide || hide;
     const curWhy = hideMatcher(hass, cur);
-    const list = q ? all.filter((id) => id.toLowerCase().includes(q) || nameOf(hass, id).toLowerCase().includes(q)) : (cur.entities || []).filter((id) => hass.states[id]);
-    list.sort((a, b) => nameOf(hass, a).localeCompare(nameOf(hass, b)));
+    const list2 = q ? all.filter((id) => id.toLowerCase().includes(q) || nameOf(hass, id).toLowerCase().includes(q)) : (cur.entities || []).filter((id) => hass.states[id]);
+    list2.sort((a, b) => nameOf(hass, a).localeCompare(nameOf(hass, b)));
     results.replaceChildren();
-    for (const id of list.slice(0, 60)) {
+    for (const id of list2.slice(0, 60)) {
       const reason = curWhy(id);
       const byRule = reason && reason !== "entity";
       const sw = toggleSwitch(!!reason, () => {
@@ -28730,8 +29463,8 @@ function hidePane(ctx, S, draw, state) {
       if (byRule) sw.classList.add("locked");
       results.append(row2(nameOf(hass, id), sw, byRule ? `${id} \xB7 ${t("hidden_by_" + reason)}` : id));
     }
-    if (!list.length) results.append(h("div", { class: "hp-muted small" }, q ? t("none_found") : t("no_single_hidden")));
-    else if (list.length > 60) results.append(h("div", { class: "hp-muted small" }, t("more_results", { n: list.length - 60 })));
+    if (!list2.length) results.append(h("div", { class: "hp-muted small" }, q ? t("none_found") : t("no_single_hidden")));
+    else if (list2.length > 60) results.append(h("div", { class: "hp-muted small" }, t("more_results", { n: list2.length - 60 })));
   };
   search.addEventListener("input", () => {
     state.query = search.value;
@@ -28744,8 +29477,8 @@ function hidePane(ctx, S, draw, state) {
   const unknown = Object.keys(used).filter((l) => !state.labels[l]).sort().join();
   if (unknown && state.labelsAsked !== unknown) {
     state.labelsAsked = unknown;
-    Promise.resolve().then(() => hass.callWS({ type: "config/label_registry/list" })).then((list) => {
-      for (const l of list || []) state.labels[l.label_id] = l;
+    Promise.resolve().then(() => hass.callWS({ type: "config/label_registry/list" })).then((list2) => {
+      for (const l of list2 || []) state.labels[l.label_id] = l;
       draw();
     }).catch(() => {
     });
@@ -28755,8 +29488,8 @@ function hidePane(ctx, S, draw, state) {
   for (const [id, n] of labelList) {
     const cur = hide.labels?.[id] || "off";
     const l = state.labels[id];
-    const seg = h("div", { class: "hp-seg" }, [["off", t("off")], ["all", t("hide_label_all")], ["security", t("hide_label_security")]].map(([v, label]) => {
-      const b = h("button", { class: cur === v ? "active" : "" }, label);
+    const seg = h("div", { class: "hp-seg" }, [["off", t("off")], ["all", t("hide_label_all")], ["security", t("hide_label_security")]].map(([v, label2]) => {
+      const b = h("button", { class: cur === v ? "active" : "" }, label2);
       b.addEventListener("click", () => change2((x) => {
         const m = { ...x.labels || {} };
         if (v === "off") delete m[id];
@@ -28786,14 +29519,14 @@ function entityPickDialog(ctx, { title, items, heads, current, autoText, onPick,
   const hass = ctx.hass;
   const sheet = openSheet(ctx, { title, cls: "small" });
   const search = h("input", { class: "hp-input", type: "search", placeholder: t("search") });
-  const list = h("div", { class: "hp-add-list" });
+  const list2 = h("div", { class: "hp-add-list" });
   const full = (id) => String(hass.states[id]?.attributes.friendly_name || entityName(hass, id));
-  const pickRow = (id, text, sub, rowIc, on) => {
+  const pickRow = (id, text2, sub, rowIc, on) => {
     const r = h(
       "button",
       { class: `hp-add-row ${on ? "there" : ""}` },
       h("div", { class: "hp-tile-icon" }, icon(rowIc)),
-      h("div", { class: "hp-add-text" }, h("div", {}, text), h("small", {}, sub)),
+      h("div", { class: "hp-add-text" }, h("div", {}, text2), h("small", {}, sub)),
       on ? icon("mdi:check") : null
     );
     r.addEventListener("click", () => {
@@ -28816,11 +29549,11 @@ function entityPickDialog(ctx, { title, items, heads, current, autoText, onPick,
       rows.push(pickRow(x.id, full(x.id), `${fmtState(hass, st) || st?.state || ""} \xB7 ${x.id}`, ic, current === x.id));
     }
     if (q && !hits.length) rows.push(h("div", { class: "hp-empty" }, t("nothing_found")));
-    list.replaceChildren(...rows);
+    list2.replaceChildren(...rows);
   };
   search.addEventListener("input", render);
   render();
-  sheet.body.append(search, list);
+  sheet.body.append(search, list2);
   setTimeout(() => search.focus(), 50);
 }
 
@@ -29601,6 +30334,62 @@ ha-icon.hp-ic { --mdc-icon-size: 20px; display: inline-flex; flex: none; }
 .hp-vacpage-bar i { display: block; height: 6px; border-radius: 99px; background: rgba(128,128,128,.25); overflow: hidden; }
 .hp-vacpage-bar u { display: block; height: 100%; border-radius: 99px; background: var(--hp-accent); }
 @media (max-width: 900px) { .hp-vacpage { grid-template-columns: minmax(0, 1fr); } }
+.hp-pboxes, .hp-pbox-col { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.hp-pbox-col:empty { display: none; }
+.hp-vacpage.solo { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 901px) { .hp-control .hp-vacpage:not(.solo) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hp-pbox { min-width: 0; }
+.hp-pbox-bare { display: grid; gap: 10px; min-width: 0; }
+.hp-pbox .sized { overflow: auto; align-content: start; }
+.hp-pbox .hp-handle { display: grid; place-items: center; cursor: grab; touch-action: none; }
+.hp-pbox-rows .hp-qrow { cursor: default; padding: 8px 0; gap: 4px; }
+.hp-pbox-rows .hp-input { margin: 0; height: 36px; }
+.hp-pbox-rows small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-vacpage-bar .hp-round.small { width: 30px; height: 30px; margin: -6px -4px -6px 0; }
+.hp-vacpage-bar > div > span { margin-right: auto; }
+.hp-vacpage-bar > small { display: block; margin-top: 4px; font-size: 12px; }
+.hp-vacpage-bar > small[hidden] { display: none; }
+.hp-vacpage-bar.low u { background: var(--hp-red); }
+.hp-ctl-part { display: grid; gap: 10px; }
+.hp-ctl-part p { margin: 0; }
+.hp-ctl-part > .hp-chip, .hp-ctl-part > .hp-clim-badge { justify-self: start; }
+.hp-ctl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hp-ctl-head b { font-size: 15px; font-weight: 600; }
+.hp-greet { position: relative; padding: 16px 20px; margin-bottom: 14px; }
+.hp-greet b { font-size: 21px; font-weight: 600; letter-spacing: -.2px; }
+.hp-greet p { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--hp-sub); }
+.hp-greet p:empty { display: none; }
+.hp-greet-edit { position: absolute; top: 10px; right: 10px; }
+.hp-tabcards { margin: 14px 0; }
+.hp-tabcards-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.hp-away-ids { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.hp-away-ids:empty { display: none; }
+.hp-away-ids ha-icon { --mdc-icon-size: 14px; opacity: .7; }
+.hp-set-row > .hp-nv-timein { flex: none; width: 130px; margin: 0; }
+.hp-away-warn { color: #ffb547; font-size: 13.5px; }
+.hp-zb { display: grid; gap: 12px; }
+.hp-zb > .hp-vacpage-btns { align-items: center; }
+.hp-zb .hp-select { width: auto; max-width: 220px; height: 36px; }
+.hp-zb-stage { position: relative; margin-bottom: 20px; width: 100%; max-width: 1100px; justify-self: center; border-radius: 16px; background: rgba(0,0,0,.18); }
+.hp-zb-stage.robot { max-width: 820px; }
+.hp-zb-stage > img { display: block; width: 100%; border-radius: 16px; opacity: .55; user-select: none; -webkit-user-drag: none; }
+.hp-zb-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hp-zb-room { position: absolute; box-sizing: border-box; border: 1px solid var(--hp-border); border-radius: 12px; background: rgba(255,255,255,.05); padding: 8px 12px; font-size: 13px; color: var(--hp-sub); }
+.hp-zb line { stroke-width: 2.5; stroke-linecap: round; }
+.hp-zb line.side { stroke-width: 1; opacity: .45; stroke-dasharray: 4 4; }
+.hp-zb line.good { stroke: #7bd88f; } .hp-zb line.fair { stroke: #ffb547; } .hp-zb line.weak { stroke: #ff5f57; }
+.hp-zb-node { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: #26313d; color: #fff; border: 2.5px solid #9aa5b1; z-index: 1; }
+.hp-zb-node.end { width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.hp-zb-node ha-icon { --mdc-icon-size: 15px; } .hp-zb-node.end ha-icon { --mdc-icon-size: 12px; }
+.hp-zb-node.good { border-color: #7bd88f; } .hp-zb-node.fair { border-color: #ffb547; } .hp-zb-node.weak { border-color: #ff5f57; }
+.hp-zb-node.coord { background: var(--hp-accent); color: #14202b; border-color: #fff; width: 38px; height: 38px; margin: -19px 0 0 -19px; z-index: 2; }
+.hp-zb-node > span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 3px; padding: 1px 6px; border-radius: 8px; background: rgba(16,22,30,.82); color: #fff; font-size: 10.5px; line-height: 1.35; white-space: nowrap; max-width: 104px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.editing .hp-zb-node { touch-action: none; cursor: grab; }
+.hp-zb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--hp-sub); }
+.hp-zb-legend span { display: inline-flex; align-items: center; gap: 6px; } .hp-zb-legend ha-icon { --mdc-icon-size: 15px; }
+.hp-zb-legend i { width: 16px; height: 3px; border-radius: 3px; background: currentColor; }
+.hp-zb-legend .good i { background: #7bd88f; } .hp-zb-legend .fair i { background: #ffb547; } .hp-zb-legend .weak i { background: #ff5f57; }
+.hp-qrow-ic.zb-good { color: #7bd88f; } .hp-qrow-ic.zb-fair { color: #ffb547; } .hp-qrow-ic.zb-weak, .hp-qrow-ic.zb-none { color: #ff7a72; }
 .hp-owncard { position: relative; min-width: 0; align-self: start; font-family: inherit; }
 .hp-owncard.span-2 { grid-column: span 2; }
 .hp-owncard.span-3 { grid-column: 1 / -1; }
@@ -33044,38 +33833,38 @@ var f1 = (n) => n.toFixed(1).replace(".", ",");
 function openRoomHistory(ctx, r) {
   const sheet = openSheet(ctx, { title: r.name, subtitle: "Verlauf der Sensoren", cls: "hp-clim-pop" });
   let hours = 24;
-  const list = h("div", { class: "hp-clim-pop-list" });
-  const tabs = [[24, "24 Std."], [168, "7 Tage"]].map(([hrs, label]) => {
+  const list2 = h("div", { class: "hp-clim-pop-list" });
+  const tabs = [[24, "24 Std."], [168, "7 Tage"]].map(([hrs, label2]) => {
     const b = h("button", { class: `hp-btn ghost${hrs === hours ? " lit" : ""}`, onclick: () => {
       hours = hrs;
       tabs.forEach((x) => x.el.classList.toggle("lit", x.hrs === hrs));
       draw();
-    } }, label);
+    } }, label2);
     return { hrs, el: b };
   });
   const draw = () => {
     const hs = ctx.hass;
     const sensors = r.sensors.map((x) => ({ ...x, value: num5(hs.states[x.id]) ?? x.value }));
-    list.replaceChildren();
+    list2.replaceChildren();
     if (!sensors.length) {
-      list.append(h("div", { class: "hp-muted" }, "Keine Temperatur- oder Feuchtesensoren in diesem Raum."));
+      list2.append(h("div", { class: "hp-muted" }, "Keine Temperatur- oder Feuchtesensoren in diesem Raum."));
       return;
     }
     for (const s of sensors) {
       const hum = s.kind === "humidity";
       const chart2 = historyChart(ctx, { label: "", hours, series: [{ id: s.id, cls: hum ? "hum" : "now", area: true }], unit: s.unit === "%" ? " %" : "\xB0", digits: hum ? 0 : 1, minSpan: hum ? 5 : 1 });
       const name = String(s.name).replace(new RegExp(r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "").replace(/\s+/g, " ").trim() || s.name;
-      const val = hum ? `${Math.round(s.value)} %` : `${f1(s.value)}\xB0`;
-      list.append(h(
+      const val2 = hum ? `${Math.round(s.value)} %` : `${f1(s.value)}\xB0`;
+      list2.append(h(
         "div",
         { class: `hp-clim-pop-item ${hum ? "hum" : ""}` },
-        h("div", { class: "hp-clim-pop-head" }, icon(hum ? "mdi:water-percent" : "mdi:thermometer"), h("span", {}, name), h("b", {}, val)),
+        h("div", { class: "hp-clim-pop-head" }, icon(hum ? "mdi:water-percent" : "mdi:thermometer"), h("span", {}, name), h("b", {}, val2)),
         chart2
       ));
       chart2.load(hs);
     }
   };
-  sheet.body.append(h("div", { class: "hp-clim-pop-tabs" }, ...tabs.map((x) => x.el)), list);
+  sheet.body.append(h("div", { class: "hp-clim-pop-tabs" }, ...tabs.map((x) => x.el)), list2);
   draw();
   return sheet;
 }
@@ -33200,10 +33989,10 @@ function playerForSource(hass, name) {
   return Object.keys(hass.states).find((id) => id.startsWith("media_player.") && !hass.entities?.[id]?.platform?.startsWith("spotify") && norm(hass.states[id].attributes.friendly_name) === n) || null;
 }
 function targetList(spotifyState) {
-  const list = Array.isArray(spotifyState?.attributes?.source_list) ? [...spotifyState.attributes.source_list] : [];
-  const i = list.findIndex((s) => /^(überall|everywhere)$/i.test(s));
-  if (i > 0) list.unshift(...list.splice(i, 1));
-  return list;
+  const list2 = Array.isArray(spotifyState?.attributes?.source_list) ? [...spotifyState.attributes.source_list] : [];
+  const i = list2.findIndex((s) => /^(überall|everywhere)$/i.test(s));
+  if (i > 0) list2.unshift(...list2.splice(i, 1));
+  return list2;
 }
 function musicPage(ctx) {
   const sp = ctx.model.spotify[0];
@@ -33232,10 +34021,10 @@ function musicPage(ctx) {
   let target = null;
   const current = (hass) => {
     const st = hass.states[sp];
-    const list = targetList(st);
-    if (target && list.includes(target)) return target;
+    const list2 = targetList(st);
+    if (target && list2.includes(target)) return target;
     const s = saved();
-    return (s && list.includes(s) ? s : st?.attributes?.source && list.includes(st.attributes.source) ? st.attributes.source : list[0]) || null;
+    return (s && list2.includes(s) ? s : st?.attributes?.source && list2.includes(st.attributes.source) ? st.attributes.source : list2[0]) || null;
   };
   const targetPlayer = () => target ? playerForSource(hass0(), target) : null;
   vol.addEventListener("change", () => {
@@ -33267,9 +34056,9 @@ function musicPage(ctx) {
   const pins = () => ctx.settings.s.musicPins || [];
   const isPinned = (c) => pins().some((x) => x.id === c.media_content_id);
   function drawPins() {
-    const list = pins();
-    pinsBox.hidden = !list.length;
-    pinsBox.replaceChildren(h("div", { class: "hp-label" }, "Favoriten"), h("div", { class: "hp-browse-grid" }, ...list.map((x) => {
+    const list2 = pins();
+    pinsBox.hidden = !list2.length;
+    pinsBox.replaceChildren(h("div", { class: "hp-label" }, "Favoriten"), h("div", { class: "hp-browse-grid" }, ...list2.map((x) => {
       const item = h(
         "button",
         { class: "hp-browse-item" },
@@ -33389,6 +34178,601 @@ function musicPage(ctx) {
   return root;
 }
 
+// custom_components/hauspanel/frontend/lib/controlpage.js
+init_util();
+init_popkit();
+
+// custom_components/hauspanel/frontend/lib/zigbeemap.js
+init_util();
+init_popkit();
+init_dialogs();
+var COORD = "Coordinator";
+var lqiClass = (v) => v == null ? "none" : v >= 100 ? "good" : v >= 50 ? "fair" : "weak";
+var LQI_WORD = { good: "gut", fair: "mittel", weak: "schwach", none: "unbekannt" };
+function packMap(raw, at = Date.now()) {
+  const nodes = (raw?.nodes || []).map((n) => [n.ieeeAddr, n.friendlyName || n.ieeeAddr, n.type || ""]);
+  const known = new Set(nodes.map((n) => n[0]));
+  const links3 = (raw?.links || []).map((l) => [l.source?.ieeeAddr ?? l.sourceIeeeAddr, l.target?.ieeeAddr ?? l.targetIeeeAddr, l.lqi ?? l.linkquality ?? 0, l.relationship ?? 3]).filter(([a, b]) => known.has(a) && known.has(b) && a !== b);
+  const failed = (raw?.nodes || []).filter((n) => n.failed?.length).map((n) => n.ieeeAddr);
+  return { at, nodes, links: links3, failed };
+}
+function pairs(map) {
+  const out = /* @__PURE__ */ new Map();
+  for (const [a, b, lqi] of map.links) {
+    const k = [a, b].sort().join("|");
+    const o = out.get(k);
+    if (!o) out.set(k, { a, b, lqi });
+    else o.lqi = Math.min(o.lqi, lqi);
+  }
+  return [...out.values()];
+}
+function parents(map) {
+  const type = new Map(map.nodes.map((n) => [n[0], n[2]]));
+  const out = {};
+  const put = (child, parent, lqi) => {
+    if (type.get(child) === "EndDevice" && (!out[child] || out[child].lqi < lqi)) out[child] = { parent, lqi, sure: true };
+  };
+  for (const [a, b, lqi, rel] of map.links) {
+    if (rel === 1) put(a, b, lqi);
+    else if (rel === 0) put(b, a, lqi);
+  }
+  const all = pairs(map);
+  const root = map.nodes.find((n) => n[2] === COORD)?.[0];
+  const best = new Map(root ? [[root, Infinity]] : []);
+  const todo = new Set(map.nodes.filter((n) => n[2] !== "EndDevice").map((n) => n[0]));
+  while (todo.size) {
+    const u = [...todo].reduce((x, y) => (best.get(y) || 0) > (best.get(x) || 0) ? y : x);
+    todo.delete(u);
+    if (!best.get(u)) break;
+    for (const { a, b, lqi } of all) {
+      const v = a === u ? b : b === u ? a : null;
+      if (!v || !todo.has(v)) continue;
+      const w = Math.min(best.get(u), lqi);
+      if (w > (best.get(v) || 0)) {
+        best.set(v, w);
+        out[v] = { parent: u, lqi, sure: false };
+      }
+    }
+  }
+  for (const [id, , ty] of map.nodes) {
+    if (ty !== "EndDevice" || out[id]) continue;
+    const l = all.filter((x) => x.a === id || x.b === id).sort((x, y) => y.lqi - x.lqi)[0];
+    if (l) out[id] = { parent: l.a === id ? l.b : l.a, lqi: l.lqi, sure: false };
+  }
+  return out;
+}
+function affine(points) {
+  if (!Array.isArray(points) || points.length < 3) return null;
+  const [p, q, r] = points;
+  const [x0, y0, x1, y1, x2, y2] = [p.vacuum.x, p.vacuum.y, q.vacuum.x, q.vacuum.y, r.vacuum.x, r.vacuum.y];
+  const det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+  if (!det) return null;
+  const solve = (u0, u1, u2) => {
+    const a = ((u1 - u0) * (y2 - y0) - (u2 - u0) * (y1 - y0)) / det;
+    const b = ((u2 - u0) * (x1 - x0) - (u1 - u0) * (x2 - x0)) / det;
+    return [a, b, u0 - a * x0 - b * y0];
+  };
+  const X = solve(p.map.x, q.map.x, r.map.x), Y = solve(p.map.y, q.map.y, r.map.y);
+  const d = X[0] * Y[1] - X[1] * Y[0];
+  if (!d) return null;
+  return {
+    to: (x, y) => [X[0] * x + X[1] * y + X[2], Y[0] * x + Y[1] * y + Y[2]],
+    from: (u, v) => {
+      const a = u - X[2], b = v - Y[2];
+      return [(a * Y[1] - b * X[1]) / d, (b * X[0] - a * Y[0]) / d];
+    }
+  };
+}
+var norm2 = (s) => String(s || "").toLowerCase().replace(/[^a-zäöüß0-9]/g, "");
+function mapCameras(hass) {
+  const score = (id) => /saved|map_\d|gespeichert/i.test(`${id} ${hass.states[id].attributes.friendly_name}`) ? 1 : 0;
+  return Object.keys(hass.states).filter((id) => /^(camera|image)\./.test(id) && affine(hass.states[id].attributes.calibration_points) && Object.keys(hass.states[id].attributes.rooms || {}).length).sort((a, b) => score(b) - score(a) || a.localeCompare(b));
+}
+function mapRooms(attrs) {
+  const f = affine(attrs?.calibration_points);
+  const out = {};
+  if (!f) return out;
+  for (const r of Object.values(attrs.rooms || {})) {
+    if (!r?.name || [r.x0, r.y0, r.x1, r.y1].some((v) => !Number.isFinite(v))) continue;
+    const [a, b] = f.to(r.x0, r.y0), [c, d] = f.to(r.x1, r.y1);
+    out[norm2(r.name)] = [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+  }
+  return out;
+}
+function spread([x0, y0, x1, y1], n) {
+  const w = x1 - x0, hgt = y1 - y0;
+  const cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * w / Math.max(1, hgt)))));
+  const rows = Math.ceil(n / cols);
+  return Array.from({ length: n }, (_, i) => {
+    const r = Math.floor(i / cols);
+    const inRow = r === rows - 1 ? n - r * cols : cols;
+    return [x0 + w * (i % cols + 0.5) / inRow, y0 + hgt * (r + 0.5) / rows];
+  });
+}
+function roomGrid(names) {
+  const cols = Math.max(1, Math.ceil(Math.sqrt(names.length * 1.4)));
+  const rows = Math.max(1, Math.ceil(names.length / cols));
+  const w = 1e3 / cols, hgt = 210;
+  return { size: [1e3, rows * hgt], rooms: Object.fromEntries(names.map((n, i) => [n, [i % cols * w + 8, Math.floor(i / cols) * hgt + 8, (i % cols + 1) * w - 8, (Math.floor(i / cols) + 1) * hgt - 8]])) };
+}
+function zigbeeDevices(hass) {
+  const out = {};
+  for (const d of Object.values(hass.devices || {})) {
+    for (const [dom, id] of d.identifiers || []) {
+      const m = dom === "mqtt" && !/_bridge_/.test(id) && /_(0x[0-9a-f]{16})$/i.exec(String(id));
+      if (m) out[m[1].toLowerCase()] = d;
+    }
+  }
+  return out;
+}
+var topicOf = (s) => (s.zigbeeTopic || "zigbee2mqtt").replace(/\/+$/, "");
+async function scan(ctx, timeout = 3e5) {
+  const base = topicOf(ctx.settings.s);
+  let unsub, timer;
+  try {
+    return await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("Keine Antwort von Zigbee2MQTT")), timeout);
+      ctx.hass.connection.subscribeMessage((m) => {
+        let r;
+        try {
+          r = JSON.parse(m.payload);
+        } catch {
+          return;
+        }
+        if (r.status !== "ok") return reject(new Error(r.error || "Zigbee2MQTT meldet einen Fehler"));
+        if (r.data?.type === "raw") resolve(packMap(r.data.value));
+      }, { type: "mqtt/subscribe", topic: `${base}/bridge/response/networkmap` }).then((u) => {
+        unsub = u;
+        return ctx.hass.callService("mqtt", "publish", { topic: `${base}/bridge/request/networkmap`, payload: JSON.stringify({ type: "raw", routes: false }) });
+      }).catch(reject);
+    });
+  } finally {
+    clearTimeout(timer);
+    unsub?.();
+  }
+}
+var running = null;
+var sizes = /* @__PURE__ */ new Map();
+function zigbeeMapBox(ctx) {
+  const S = ctx.settings;
+  const map = S.s.zigbeeMap || null;
+  const el = h("div", { class: "hp-zb" });
+  const patch2 = (fn) => S.update((x) => {
+    const o = { ...x.zigbeePlan || {} };
+    fn(o);
+    x.zigbeePlan = o;
+  });
+  const plan = S.s.zigbeePlan || {};
+  const cams = mapCameras(ctx.hass);
+  const kind = plan.kind || (cams.length ? "robot" : "rooms");
+  const cam = cams.includes(plan.camera) ? plan.camera : cams[0];
+  const devs = zigbeeDevices(ctx.hass);
+  const admin = !!ctx.hass.user?.is_admin;
+  const go = h("button", { class: "hp-chip", disabled: !!running || !admin }, icon(running ? "mdi:progress-clock" : "mdi:radar"), running ? "Misst gerade \u2026" : map ? "Neu messen" : "Netz messen");
+  go.addEventListener("click", () => ctx.confirm({
+    title: "Zigbee-Netz messen?",
+    text: "Das dauert je nach Gr\xF6\xDFe etwa 10 Sekunden bis 2 Minuten. Solange reagieren Zigbee-Ger\xE4te tr\xE4ger.",
+    ok: "Messen",
+    onOk: async () => {
+      running = scan(ctx);
+      ctx.rerender();
+      try {
+        const m = await running;
+        running = null;
+        S.update((x) => {
+          x.zigbeeMap = m;
+        });
+        ctx.toast(`${m.nodes.length} Ger\xE4te gemessen`);
+      } catch (e) {
+        running = null;
+        ctx.toast(`Messen nicht m\xF6glich: ${e.message || e}`);
+        ctx.rerender();
+      }
+    }
+  }));
+  const head = h("div", { class: "hp-vacpage-btns" }, go);
+  if (!admin) head.append(h("small", { class: "hp-muted" }, "Messen kann nur ein Admin."));
+  if (map) {
+    const all = h("button", { class: `hp-chip ${plan.all ? "lit" : ""}`, onclick: () => patch2((o) => {
+      o.all = !o.all;
+    }) }, icon("mdi:vector-polyline"), plan.all ? "Nur Hauptwege" : "Alle Verbindungen");
+    head.append(all, h("small", { class: "hp-muted" }, `Gemessen ${new Date(map.at).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}`));
+  }
+  if (ctx.editing) {
+    const opts = [["robot", "Roboterkarte", cams.length], ["image", "Eigenes Bild", true], ["rooms", "Nur R\xE4ume", true]].filter((o) => o[2]);
+    head.append(h("div", { class: "hp-seg" }, opts.map(([k, l]) => h("button", { class: kind === k ? "active" : "", onclick: async () => {
+      if (k === "image") {
+        const url = await ctx.prompt("Adresse des Bildes, z. B. /local/grundriss.png", plan.image || "/local/grundriss.png");
+        if (!url) return;
+        patch2((o) => {
+          o.kind = k;
+          o.image = url;
+        });
+      } else patch2((o) => {
+        o.kind = k;
+      });
+    } }, l))));
+    if (kind === "robot" && cams.length > 1) {
+      const sel = h("select", { class: "hp-select", "aria-label": "Karte" }, cams.map((c) => h("option", { value: c, selected: c === cam }, ctx.hass.states[c].attributes.friendly_name || c)));
+      sel.addEventListener("change", () => patch2((o) => {
+        o.camera = sel.value;
+      }));
+      head.append(sel);
+    }
+    if (plan.pos?.[kind]) head.append(h("button", { class: "hp-chip", onclick: () => patch2((o) => {
+      const p = { ...o.pos };
+      delete p[kind];
+      o.pos = p;
+    }) }, icon("mdi:restore"), "Ger\xE4te neu verteilen"));
+    if (map) head.append(h("small", { class: "hp-muted" }, "Ger\xE4te lassen sich jetzt an ihren Platz ziehen."));
+  }
+  el.append(head);
+  if (!map) {
+    el.append(h("p", { class: "hp-muted" }, "Noch keine Messung. Tippe auf \u201ENetz messen\u201C, dann siehst du hier, welches Ger\xE4t an welchem h\xE4ngt und wo der Empfang schwach ist."));
+    return el;
+  }
+  const up2 = parents(map);
+  const info = new Map(map.nodes.map(([id, name, type]) => {
+    const d = devs[String(id).toLowerCase()];
+    const area = ctx.hass.areas?.[d?.area_id];
+    return [id, { id, type, name: type === COORD ? "Zigbee-Stick" : d?.name_by_user || d?.name || name, room: area?.name || "", up: up2[id] }];
+  }));
+  const stage = h("div", { class: `hp-zb-stage ${kind}` });
+  el.append(stage);
+  const draw = ([W, H], rooms, f) => {
+    stage.style.aspectRatio = `${W} / ${H}`;
+    const pos = {};
+    const own = plan.pos?.[kind] || {};
+    const byRoom = /* @__PURE__ */ new Map();
+    for (const n of info.values()) {
+      const p = own[n.id];
+      if (p) {
+        pos[n.id] = f ? f.to(p[0], p[1]) : [p[0] * W, p[1] * H];
+        continue;
+      }
+      const k = rooms[norm2(n.room)] ? norm2(n.room) : "";
+      byRoom.set(k, [...byRoom.get(k) || [], n]);
+    }
+    for (const [k, list2] of byRoom) spread(k ? rooms[k] : [0, H * 0.93, W, H], list2.length).forEach((p, i) => {
+      pos[list2[i].id] = p;
+    });
+    const svg2 = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none" });
+    const lines = [];
+    const line2 = (a, b, lqi, cls) => {
+      const l = svgEl("line", { class: `${lqiClass(lqi)} ${cls}`, "vector-effect": "non-scaling-stroke" });
+      lines.push([l, a, b]);
+      svg2.append(l);
+    };
+    const main = /* @__PURE__ */ new Set();
+    for (const n of info.values()) if (n.up) main.add([n.id, n.up.parent].sort().join("|"));
+    if (plan.all) {
+      for (const p of pairs(map)) if (!main.has([p.a, p.b].sort().join("|"))) line2(p.a, p.b, p.lqi, "side");
+    }
+    for (const n of info.values()) if (n.up) line2(n.id, n.up.parent, n.up.lqi, "main");
+    const place = () => {
+      for (const [l, a, b] of lines) {
+        l.setAttribute("x1", pos[a][0]);
+        l.setAttribute("y1", pos[a][1]);
+        l.setAttribute("x2", pos[b][0]);
+        l.setAttribute("y2", pos[b][1]);
+      }
+    };
+    place();
+    stage.append(svg2);
+    for (const n of info.values()) {
+      const q = n.type === COORD ? "coord" : lqiClass(n.up?.lqi);
+      const b = h("button", { class: `hp-zb-node ${q} ${n.type === "EndDevice" ? "end" : "router"}`, "aria-label": n.name }, icon(n.type === COORD ? "mdi:zigbee" : n.type === "Router" ? "mdi:power-plug" : "mdi:battery"), h("span", {}, n.name));
+      const at = () => {
+        b.style.left = `${Math.min(W, Math.max(0, pos[n.id][0])) / W * 100}%`;
+        b.style.top = `${Math.min(H, Math.max(0, pos[n.id][1])) / H * 100}%`;
+      };
+      at();
+      if (ctx.editing) {
+        b.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          b.setPointerCapture(e.pointerId);
+          const box = stage.getBoundingClientRect();
+          let did = false;
+          const mv = (ev) => {
+            did = true;
+            pos[n.id] = [Math.min(1, Math.max(0, (ev.clientX - box.left) / box.width)) * W, Math.min(1, Math.max(0, (ev.clientY - box.top) / box.height)) * H];
+            at();
+            place();
+          };
+          const done = () => {
+            b.removeEventListener("pointermove", mv);
+            if (!did) return;
+            const p = f ? f.from(...pos[n.id]) : [pos[n.id][0] / W, pos[n.id][1] / H];
+            patch2((o) => {
+              o.pos = { ...o.pos || {}, [kind]: { ...o.pos?.[kind] || {}, [n.id]: p.map((v) => Math.round(v * 1e4) / 1e4) } };
+            });
+          };
+          b.addEventListener("pointermove", mv);
+          b.addEventListener("pointerup", done, { once: true });
+          b.addEventListener("pointercancel", done, { once: true });
+        });
+      } else b.addEventListener("click", () => nodeSheet(ctx, n, info, map));
+      stage.append(b);
+    }
+  };
+  if (kind === "rooms") {
+    const names = [...new Set([...info.values()].map((n) => n.room).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const g = roomGrid(names);
+    for (const n of names) {
+      const [x0, y0, x1, y1] = g.rooms[n];
+      const [W, H] = [g.size[0], g.size[1] / 0.92];
+      stage.append(h("div", { class: "hp-zb-room", style: `left:${x0 / W * 100}%;top:${y0 / H * 100}%;width:${(x1 - x0) / W * 100}%;height:${(y1 - y0) / H * 100}%` }, n));
+    }
+    draw([g.size[0], g.size[1] / 0.92], Object.fromEntries(Object.entries(g.rooms).map(([k, v]) => [norm2(k), v])), null);
+  } else {
+    const st = kind === "robot" ? ctx.hass.states[cam] : null;
+    const img = h("img", { alt: "Grundriss", draggable: "false" });
+    const src = kind === "robot" ? cam : plan.image;
+    const plot = () => {
+      if (stage.querySelector("svg")) return;
+      draw(sizes.get(src), st ? mapRooms(st.attributes) : {}, st ? affine(st.attributes.calibration_points) : null);
+    };
+    img.addEventListener("load", () => {
+      sizes.set(src, [img.naturalWidth, img.naturalHeight]);
+      plot();
+    });
+    img.addEventListener("error", () => stage.replaceChildren(h("p", { class: "hp-muted" }, "Der Grundriss l\xE4sst sich gerade nicht laden.")));
+    img.src = st ? st.attributes.entity_picture || `/api/camera_proxy/${cam}?token=${st.attributes.access_token}` : plan.image;
+    stage.append(img);
+    if (sizes.has(src)) plot();
+  }
+  const poor = [...info.values()].filter((n) => n.type !== COORD && (!n.up || lqiClass(n.up.lqi) !== "good")).sort((a, b) => (a.up?.lqi ?? -1) - (b.up?.lqi ?? -1));
+  el.append(h("div", { class: "hp-zb-legend" }, ["good", "fair", "weak"].map((k) => h("span", { class: k }, h("i"), `Empfang ${LQI_WORD[k]}`)), h("span", {}, icon("mdi:power-plug"), "leitet weiter"), h("span", {}, icon("mdi:battery"), "mit Batterie")));
+  el.append(h("div", { class: "hp-label" }, poor.length ? "Hier ist der Empfang nicht gut" : "\xDCberall guter Empfang"));
+  if (poor.length) {
+    el.append(h("div", { class: "hp-qlist" }, poor.map((n) => {
+      const r = h(
+        "div",
+        { class: "hp-qrow", role: "button", tabindex: "0" },
+        h("span", { class: `hp-qrow-ic zb-${lqiClass(n.up?.lqi)}` }, icon("mdi:signal")),
+        h("div", { class: "hp-qrow-text" }, h("b", {}, n.name), h("small", {}, [n.room, n.up ? `${n.up.sure ? "h\xE4ngt an" : "bester Weg \xFCber"} ${info.get(n.up.parent)?.name}` : "keine Verbindung gemessen"].filter(Boolean).join(" \xB7 "))),
+        h("span", { class: "hp-qrow-val" }, n.up ? `${n.up.lqi}` : "\u2013")
+      );
+      r.addEventListener("click", () => nodeSheet(ctx, n, info, map));
+      return r;
+    })));
+  }
+  return el;
+}
+function nodeSheet(ctx, n, info, map) {
+  const sheet = openSheet(ctx, { title: n.name, subtitle: [n.room, { Coordinator: "Zentrale", Router: "Steckdose oder Lampe, leitet weiter", EndDevice: "Batterieger\xE4t" }[n.type]].filter(Boolean).join(" \xB7 "), cls: "qsheet" });
+  const kids = [...info.values()].filter((x) => x.up?.parent === n.id);
+  const near = pairs(map).filter((p) => p.a === n.id || p.b === n.id).map((p) => ({ n: info.get(p.a === n.id ? p.b : p.a), lqi: p.lqi })).sort((a, b) => b.lqi - a.lqi);
+  const row3 = (x, lqi, sub) => h("div", { class: "hp-qrow" }, h("span", { class: `hp-qrow-ic zb-${lqiClass(lqi)}` }, icon("mdi:signal")), h("div", { class: "hp-qrow-text" }, h("b", {}, x.name), h("small", {}, sub || x.room)), h("span", { class: "hp-qrow-val" }, `${lqi} \xB7 ${LQI_WORD[lqiClass(lqi)]}`));
+  sheet.body.append(...[
+    n.up ? h("div", { class: "hp-label" }, n.up.sure ? "H\xE4ngt an" : "Bester Weg \xFCber") : null,
+    n.up ? h("div", { class: "hp-qlist" }, row3(info.get(n.up.parent), n.up.lqi)) : null,
+    kids.length ? h("div", { class: "hp-label" }, `Daran h\xE4ngen ${kids.length}`) : null,
+    kids.length ? h("div", { class: "hp-qlist" }, kids.map((k) => row3(k, k.up.lqi))) : null,
+    near.length ? h("div", { class: "hp-label" }, "Alle Nachbarn") : null,
+    near.length ? h("div", { class: "hp-qlist" }, near.map((x) => row3(x.n, x.lqi))) : null,
+    n.type !== COORD && lqiClass(n.up?.lqi) !== "good" ? h("p", { class: "hp-muted small" }, "Tipp: Eine Zigbee-Steckdose auf halbem Weg verbessert den Empfang. Danach neu messen.") : null
+  ].filter(Boolean));
+}
+
+// custom_components/hauspanel/frontend/lib/controlpage.js
+var DAY2 = 864e5;
+var tk = (e) => e?.translation_key || "";
+var val = (hass, id) => hass.formatEntityState ? hass.formatEntityState(hass.states[id]) : `${hass.states[id].state} ${hass.states[id].attributes.unit_of_measurement || ""}`.trim();
+function devicesOf(hass, platform, want = () => true) {
+  const out = /* @__PURE__ */ new Map();
+  for (const e of Object.values(hass.entities || {})) {
+    if (e.platform !== platform || !hass.states[e.entity_id]) continue;
+    const d = hass.devices?.[e.device_id];
+    if (!d || !want(d)) continue;
+    if (!out.has(d.id || e.device_id)) out.set(d.id || e.device_id, { dev: e.device_id, name: d.name_by_user || d.name || "", model: d.model || "", by: {}, ids: [] });
+    const o = out.get(d.id || e.device_id);
+    o.ids.push(e.entity_id);
+    if (tk(e)) o.by[tk(e)] ??= e.entity_id;
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+function proxmox(hass) {
+  const out = { nodes: [], guests: [], storages: [] };
+  for (const d of devicesOf(hass, "proxmoxve")) {
+    const keys = Object.keys(d.by);
+    const has = (p) => keys.some((k) => k.startsWith(p));
+    if (d.model === "Storage" || has("storage_")) out.storages.push(d);
+    else if (d.model === "VM" || d.model === "Container" || has("vm_") || has("container_")) out.guests.push({ ...d, kind: d.model === "Container" || has("container_") ? "container" : "vm" });
+    else out.nodes.push(d);
+  }
+  return out;
+}
+var UNIT = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12, KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3, TiB: 1024 ** 4 };
+function share(hass, used, total) {
+  const v = (id) => {
+    const n = num(hass, id);
+    return n == null ? null : n * (UNIT[hass.states[id]?.attributes.unit_of_measurement] || 1);
+  };
+  const u = v(used), t2 = v(total);
+  return u == null || !t2 ? null : u / t2 * 100;
+}
+function backupState(hass, now = Date.now()) {
+  const by = {};
+  for (const e of Object.values(hass.entities || {})) if (e.platform === "backup" && tk(e) && hass.states[e.entity_id]) by[tk(e)] = e.entity_id;
+  const at = (k) => {
+    const t2 = Date.parse(hass.states[by[k]]?.state || "");
+    return Number.isFinite(t2) ? t2 : null;
+  };
+  if (!Object.keys(by).length) return null;
+  const last = at("last_successful_automatic_backup"), tried = at("last_attempted_automatic_backup"), next = at("next_scheduled_automatic_backup");
+  const failed = tried != null && (last == null || tried - last > 6 * 36e5);
+  return { by, last, tried, next, failed, level: last == null ? "none" : failed || now - last > 3 * DAY2 ? "bad" : "ok" };
+}
+function wearSensors(hass) {
+  return Object.keys(hass.states).filter((id) => id.startsWith("sensor.") && !/vacuum|brush|filter/i.test(id) && (tk(hass.entities?.[id]) === "disk_life_time" || /(ssd|disk|nvme|drive|platte|smart).*(wear|life_?time|lifetime|percentage_used|verschlei)|wearout/i.test(id) && hass.states[id].attributes.unit_of_measurement === "%"));
+}
+var dateTime = (t2) => new Date(t2).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+var goto = (path) => {
+  history.pushState(null, "", path);
+  window.dispatchEvent(new CustomEvent("location-changed"));
+};
+var badge = (txt, level3 = "") => h("span", { class: `hp-clim-badge ${level3 === "bad" ? "warn" : level3 === "warn" ? "heat" : ""}` }, txt);
+var line = (l, v) => h("div", { class: "hp-vacpage-row" }, h("span", {}, l), typeof v === "string" ? h("b", {}, v) : v);
+var bar = (l, pct, sub = "") => h(
+  "div",
+  { class: `hp-vacpage-bar ${pct != null && pct >= 90 ? "low" : ""}` },
+  h("div", {}, h("span", {}, l), h("b", {}, pct == null ? "\u2013" : `${Math.round(pct)} %`)),
+  h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, pct || 0))}%` })),
+  sub ? h("small", { class: "hp-muted" }, sub) : null
+);
+var missing = (ctx, txt, label2, path) => [h("p", { class: "hp-muted" }, txt), ctx.hass.user?.is_admin ? h("button", { class: "hp-chip", onclick: () => goto(path) }, icon("mdi:open-in-new"), label2) : null];
+function part(ctx, draw) {
+  const el = h("div", { class: "hp-ctl-part" });
+  let sig = null;
+  el.update = (hass) => {
+    const parts = draw(hass).flat().filter(Boolean);
+    const next = parts.map((p) => p.outerHTML).join("");
+    if (next === sig) return;
+    sig = next;
+    el.replaceChildren(...parts);
+  };
+  el.update(ctx.hass);
+  return el;
+}
+var RUN2 = /^(on|running|online|active)$/i;
+function proxmoxPart(ctx) {
+  return part(ctx, (hass) => {
+    const p = proxmox(hass);
+    if (!p.nodes.length && !p.guests.length) return missing(ctx, "Proxmox ist noch nicht verbunden. Mit der Integration \u201EProxmox VE\u201C siehst du hier Auslastung, VMs, Speicher und die letzte Sicherung.", "Proxmox einrichten", "/config/integrations/dashboard/add?domain=proxmoxve");
+    const state = (d) => ["status", "node_status", "vm_status", "container_status"].map((k) => d.by[k]).filter(Boolean).map((id) => hass.states[id].state).find((s) => s !== "unknown");
+    const out = [];
+    for (const n of p.nodes) {
+      const on = RUN2.test(state(n) || "");
+      out.push(h("div", { class: "hp-ctl-head" }, h("b", {}, n.name), badge(on ? "l\xE4uft" : "nicht erreichbar", on ? "" : "bad")));
+      if (n.by.node_cpu) out.push(bar("Prozessor", num(hass, n.by.node_cpu)));
+      const mem = num(hass, n.by.node_memory_percentage) ?? share(hass, n.by.node_memory, n.by.node_max_memory);
+      if (mem != null) out.push(bar("Arbeitsspeicher", mem));
+      const disk = share(hass, n.by.node_disk, n.by.node_max_disk);
+      if (disk != null) out.push(bar("Systemplatte", disk));
+      const b = n.by.node_backup_last_backup;
+      if (live2(hass, b)) out.push(line("Letzte Proxmox-Sicherung", dateTime(hass.states[b].state)));
+      if (hass.states[n.by.node_backup_status]?.state === "on") out.push(badge("Proxmox-Sicherung meldet ein Problem", "bad"));
+    }
+    for (const s of p.storages) {
+      const pct = num(hass, s.by.storage_used_percentage) ?? share(hass, s.by.storage_used, s.by.storage_total);
+      if (pct != null) out.push(bar(`Speicher ${s.name.replace(/^storage\s*/i, "")}`, pct));
+    }
+    for (const g of p.guests) {
+      const on = RUN2.test(state(g) || "");
+      const cpu = num(hass, g.by.vm_cpu ?? g.by.container_cpu), mem = num(hass, g.by.vm_memory_percentage ?? g.by.container_memory_percentage);
+      out.push(line(g.name, on ? [cpu != null ? `CPU ${Math.round(cpu)} %` : null, mem != null ? `RAM ${Math.round(mem)} %` : null].filter(Boolean).join(" \xB7 ") || "l\xE4uft" : "aus"));
+    }
+    return out;
+  });
+}
+function systemPart(ctx) {
+  return part(ctx, (hass) => {
+    const by = {};
+    for (const e of Object.values(hass.entities || {})) {
+      if (e.platform !== "hassio" || !hass.states[e.entity_id]) continue;
+      const id = (hass.devices?.[e.device_id]?.identifiers || []).map((x) => x[1])[0];
+      by[`${id}.${tk(e)}`] = e.entity_id;
+    }
+    const out = [line("Home Assistant", hass.config?.version || "\u2013")];
+    const disk = share(hass, by["host.disk_used"], by["host.disk_total"]);
+    if (by["core.cpu_percent"]) out.push(bar("Prozessor (Home Assistant)", num(hass, by["core.cpu_percent"])));
+    if (by["core.memory_percent"]) out.push(bar("Arbeitsspeicher (Home Assistant)", num(hass, by["core.memory_percent"])));
+    if (disk != null) out.push(bar("Speicherplatz", disk, live2(hass, by["host.disk_free"]) ? `${val(hass, by["host.disk_free"])} frei` : ""));
+    const wear = wearSensors(hass).filter((id) => live2(hass, id));
+    for (const id of wear) out.push(bar(tk(hass.entities?.[id]) === "disk_life_time" ? "SSD-Verschlei\xDF" : hass.states[id].attributes.friendly_name || id, num(hass, id), "0 % = neu, 100 % = geplante Lebensdauer erreicht"));
+    const ups = Object.keys(hass.states).filter((id) => id.startsWith("update.") && hass.states[id].state === "on");
+    out.push(line("Updates", ups.length ? badge(`${ups.length} verf\xFCgbar`, "warn") : "alles aktuell"));
+    for (const id of ups.slice(0, 5)) out.push(line(" ", String(hass.states[id].attributes.title || hass.states[id].attributes.friendly_name || id)));
+    if (!wear.length) out.push(h("p", { class: "hp-muted small" }, "SSD-Verschlei\xDF: kein Wert. In einer virtuellen Maschine sieht Home Assistant die echte SSD meist nicht. Ein eigener SMART-Sensor vom Server erscheint hier von selbst oder l\xE4sst sich mit dem Stift als Zeile hinzuf\xFCgen."));
+    if (disk == null && hass.user?.is_admin) out.push(h("p", { class: "hp-muted small" }, "Speicherplatz und Auslastung sind in Home Assistant ab Werk ausgeschaltet. Einschalten: Einstellungen \u2192 Ger\xE4te & Dienste \u2192 Home Assistant Supervisor \u2192 Ger\xE4t \u201EHome Assistant Host\u201C \u2192 deaktivierte Entit\xE4ten."));
+    return out;
+  });
+}
+var unifiGear = (hass) => devicesOf(hass, "unifi", (d) => /ubiquiti/i.test(d.manufacturer || "")).filter((d) => d.by.device_state || d.ids.some((id) => /^(button|update)\./.test(id)));
+function unifiPart(ctx) {
+  return part(ctx, (hass) => {
+    const gear = unifiGear(hass);
+    if (!gear.length) return missing(ctx, "Keine UniFi-Ger\xE4te gefunden.", "UniFi einrichten", "/config/integrations/dashboard/add?domain=unifi");
+    const out = [];
+    for (const d of gear) {
+      const st = d.by.device_state || d.ids.find((id) => /^sensor\..*_state$/.test(id));
+      const track2 = d.ids.find((id) => id.startsWith("device_tracker."));
+      const up2 = st ? /^connected$/i.test(hass.states[st].state) : hass.states[track2]?.state === "home";
+      const boot = d.ids.find((id) => hass.states[id].attributes.device_class === "timestamp" || hass.states[id].attributes.device_class === "uptime");
+      const t2 = Date.parse(hass.states[boot]?.state || "");
+      const cpu = num(hass, d.by.device_cpu_utilization), mem = num(hass, d.by.device_memory_utilization), cl = num(hass, d.by.device_clients);
+      out.push(h("div", { class: "hp-ctl-head" }, h("b", {}, d.name), badge(up2 ? "verbunden" : "getrennt", up2 ? "" : "bad")));
+      const facts = [cl != null ? `${cl} Ger\xE4te` : null, cpu != null ? `CPU ${Math.round(cpu)} %` : null, mem != null ? `RAM ${Math.round(mem)} %` : null, Number.isFinite(t2) ? `l\xE4uft seit ${Math.floor((Date.now() - t2) / DAY2)} Tagen` : null].filter(Boolean);
+      if (facts.length) out.push(h("small", { class: "hp-muted" }, facts.join(" \xB7 ")));
+    }
+    const wlan = Object.values(hass.entities).filter((e) => e.platform === "unifi" && tk(e) === "wlan_clients" && live2(hass, e.entity_id));
+    for (const e of wlan) out.push(line(`WLAN ${(hass.states[e.entity_id].attributes.friendly_name || "").replace(/\s*(clients|geräte)$/i, "")}`, `${hass.states[e.entity_id].state} Ger\xE4te`));
+    return out;
+  });
+}
+function zigbeePart(ctx) {
+  return part(ctx, (hass) => {
+    const devs = Object.values(zigbeeDevices(hass));
+    if (!devs.length) return missing(ctx, "Keine Ger\xE4te von Zigbee2MQTT gefunden.", "MQTT einrichten", "/config/integrations/dashboard/add?domain=mqtt");
+    const ids = Object.keys(hass.states).filter((id) => /zigbee2mqtt_bridge_/.test(id));
+    const conn = ids.find((id) => /^binary_sensor\..*connection_state$/.test(id)), ver = ids.find((id) => /^sensor\..*_version$/.test(id)), join = ids.find((id) => /^switch\..*permit_join$/.test(id));
+    const byDev = /* @__PURE__ */ new Map();
+    for (const e of Object.values(hass.entities)) if (e.device_id && e.platform === "mqtt" && hass.states[e.entity_id] && !e.entity_id.startsWith("update.")) byDev.set(e.device_id, [...byDev.get(e.device_id) || [], hass.states[e.entity_id].state]);
+    const gone = devs.filter((d) => {
+      const s = byDev.get(d.id);
+      return s?.length && s.every((x) => x === "unavailable");
+    });
+    const map = ctx.settings.s.zigbeeMap;
+    const poor = map ? Object.values(parents(map)).filter((p) => lqiClass(p.lqi) === "weak").length : null;
+    return [
+      conn ? h("div", { class: "hp-ctl-head" }, h("b", {}, "Zigbee2MQTT"), badge(hass.states[conn].state === "on" ? "verbunden" : "getrennt", hass.states[conn].state === "on" ? "" : "bad")) : null,
+      ver ? line("Version", hass.states[ver].state) : null,
+      line("Ger\xE4te", String(devs.length)),
+      line("Nicht erreichbar", gone.length ? badge(gone.map((d) => d.name_by_user || d.name).join(", "), "bad") : "keins"),
+      poor != null ? line("Schwacher Empfang", poor ? badge(`${poor}`, "warn") : "keins") : null,
+      join && hass.states[join].state === "on" ? badge("Anlernen ist offen: neue Ger\xE4te k\xF6nnen beitreten", "warn") : null
+    ];
+  });
+}
+function backupPart(ctx) {
+  return part(ctx, (hass) => {
+    const b = backupState(hass);
+    if (!b) return missing(ctx, "Home Assistant liefert keine Werte zu Sicherungen.", "Sicherungen \xF6ffnen", "/config/backup");
+    const size = b.by.last_successful_automatic_backup_size;
+    return [
+      h("div", { class: "hp-ctl-head" }, h("b", {}, "Automatische Sicherung"), badge(b.level === "ok" ? "in Ordnung" : b.level === "none" ? "noch keine" : b.failed ? "fehlgeschlagen" : "veraltet", b.level === "ok" ? "" : "bad")),
+      b.last ? line("Letzte erfolgreiche", dateTime(b.last)) : null,
+      b.failed ? line("Letzter Versuch", dateTime(b.tried)) : null,
+      line("N\xE4chste geplant", b.next ? dateTime(b.next) : badge("keine geplant", "warn")),
+      live2(hass, size) ? line("Gr\xF6\xDFe", val(hass, size)) : null,
+      hass.user?.is_admin ? h("button", { class: "hp-chip", dataset: { act: "backup" } }, icon("mdi:open-in-new"), "Sicherungen \xF6ffnen") : null
+    ];
+  });
+}
+function hasControl(hass) {
+  return Object.values(hass.entities || {}).some((e) => e.platform === "proxmoxve" || e.platform === "hassio") || unifiGear(hass).length > 0 || Object.keys(zigbeeDevices(hass)).length > 0;
+}
+function controlPage(ctx) {
+  const backup = backupPart(ctx);
+  backup.addEventListener("click", (e) => {
+    if (e.target.closest("[data-act]")) goto("/config/backup");
+  });
+  return boxPage(ctx, {
+    store: "controlBoxes",
+    cls: "hp-control",
+    defs: [
+      { id: "proxmox", title: "Server (Proxmox)", col: "left", bar: true, lead: proxmoxPart(ctx) },
+      { id: "system", title: "Home Assistant", col: "left", bar: true, lead: systemPart(ctx) },
+      { id: "backup", title: "Sicherungen", col: "right", lead: backup },
+      { id: "network", title: "Netzwerk (UniFi)", col: "right", lead: unifiPart(ctx) },
+      { id: "zigbee", title: "Zigbee", col: "right", lead: zigbeePart(ctx) },
+      { id: "zigbeemap", title: "Zigbee-Netz auf dem Grundriss", col: "wide", fixed: true, lead: zigbeeMapBox(ctx) }
+    ]
+  });
+}
+
 // custom_components/hauspanel/frontend/hauspanel.js
 var BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
@@ -33402,8 +34786,10 @@ var BUILT_IN_TABS = {
   light: { icon: "mdi:lightbulb-outline", label: "cat_light" },
   climate: { icon: "mdi:thermostat", label: "climate" },
   cover: { icon: "mdi:blinds", label: "shades" },
-  camera: { icon: "mdi:cctv", label: "cameras" }
+  camera: { icon: "mdi:cctv", label: "cameras" },
+  control: { icon: "mdi:server-network", name: "ControlRoom" }
 };
+var CARD_TABS = /* @__PURE__ */ new Set(["light", "climate", "cover", "music", "media", "security", "camera", "energy", "planner", "control"]);
 var KIND_TABS = { light: "light", climate: "climate", cover: "cover" };
 var PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
 setLangBase(new URL("./lib/lang/", import.meta.url).href);
@@ -33545,6 +34931,8 @@ var HausPanelElement = class extends HTMLElement {
     this.weather = new Weather(this, () => this._weatherChanged());
     this.timers = new TimerClient(this, () => this._timersChanged());
     this.timers.start();
+    this.away = new AwayClient(this, () => this._timersChanged());
+    this.away.start();
     this._ready = true;
     watchRestart(this._hass.connection, this._urlPath);
     this._applyDevice(true);
@@ -33717,8 +35105,8 @@ var HausPanelElement = class extends HTMLElement {
   openAdd(container, autoItems, domains) {
     addDialog(this, { container, autoItems, domains, onPick: (id) => this.settings.add(container, id, autoItems) });
   }
-  openHidden(container, hidden, label, after) {
-    hiddenDialog(this, container, hidden, label, after);
+  openHidden(container, hidden, label2, after) {
+    hiddenDialog(this, container, hidden, label2, after);
   }
   prompt(title, value) {
     return promptDialog(this, title, value);
@@ -33797,8 +35185,8 @@ var HausPanelElement = class extends HTMLElement {
   openSettings() {
     guarded(this, () => openSettings(this));
   }
-  toast(text) {
-    toast(this, text);
+  toast(text2) {
+    toast(this, text2);
   }
   /** A tab from the bar or the sidebar list: a link opens its target, everything else switches. */
   openTab(key) {
@@ -33904,17 +35292,17 @@ var HausPanelElement = class extends HTMLElement {
     const over = this.agenda?.overdue().length || 0;
     for (const row3 of this._agendaBtns) {
       for (const b of row3.children) {
-        const badge = b.querySelector(".hp-badge");
-        if (b.dataset.kind === "cal") badge.textContent = ev ? String(ev) : "";
+        const badge2 = b.querySelector(".hp-badge");
+        if (b.dataset.kind === "cal") badge2.textContent = ev ? String(ev) : "";
         if (b.dataset.kind === "rem") {
-          badge.textContent = items ? String(items) : "";
-          badge.classList.toggle("red", over > 0);
+          badge2.textContent = items ? String(items) : "";
+          badge2.classList.toggle("red", over > 0);
         }
       }
     }
   }
   tabLabel(key) {
-    if (BUILT_IN_TABS[key]) return t(BUILT_IN_TABS[key].label);
+    if (BUILT_IN_TABS[key]) return BUILT_IN_TABS[key].name || t(BUILT_IN_TABS[key].label);
     if (isLinkKey(key)) return linkOf(this.settings.s, key)?.name || t("link");
     const p = this.settings.s.pages.find((x) => `page:${x.id}` === key);
     return p?.title || key;
@@ -33941,6 +35329,7 @@ var HausPanelElement = class extends HTMLElement {
       if (m.all.some(ok)) avail.push(tab);
     }
     if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
+    if (hasControl(this._hass)) avail.push("control");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
     return this.settings.arrange("dock", avail);
@@ -33959,7 +35348,17 @@ var HausPanelElement = class extends HTMLElement {
     }));
     return groups.filter((g) => this.editing ? g.items.length || this.settings.cont(g.container).added?.length : this.settings.arrange(g.container, g.items).items.length);
   }
+  /** The page of the open tab, with the own cards put on it (all built-in pages that have none of their own). */
   _page() {
+    const page = this._pageBody();
+    if (!page || !CARD_TABS.has(this.tab)) return page;
+    const container = `tab:${this.tab}`;
+    if (this.editing || this.settings.cont(container).added?.length) {
+      page.cards = { tab: this.tab, top: !!this.settings.s.tabCardsTop?.[this.tab], group: { container, title: "Eigene Karten", items: [], emptyText: " " } };
+    }
+    return page;
+  }
+  _pageBody() {
     const m = this.model;
     const tab = this.tab;
     if (tab === "media") {
@@ -34004,6 +35403,9 @@ var HausPanelElement = class extends HTMLElement {
     if (tab === "music") {
       return { groups: [], top: musicPage(this), title: t("tab_music"), label: "" };
     }
+    if (tab === "control") {
+      return { groups: [], top: controlPage(this), title: this.tabLabel(tab), label: "" };
+    }
     if (tab === "planner") {
       const lists = this.agenda.todoLists().map((id) => `todo:${id}`);
       return { groups: lists.length ? [{ container: "planner", title: t("reminders"), items: lists, emptyText: " " }] : [], top: plannerCalendar(this), title: t("tab_planner"), label: "" };
@@ -34046,8 +35448,8 @@ var HausPanelElement = class extends HTMLElement {
   securityItems() {
     const m = this.model;
     const byLabel = securityLabelHidden(this._hass, this.settings.s.hide);
-    const list = m.security.filter((id) => !byLabel(id) && !(this.settings.cont(`security:${m.areaOf[id] || "_other"}`).hidden || []).includes(id));
-    return dedupeSensorGroups(this._hass, list);
+    const list2 = m.security.filter((id) => !byLabel(id) && !(this.settings.cont(`security:${m.areaOf[id] || "_other"}`).hidden || []).includes(id));
+    return dedupeSensorGroups(this._hass, list2);
   }
   _securitySummary() {
     const box = h("div", { class: "hp-card hp-sec-summary" });
@@ -34149,7 +35551,7 @@ var HausPanelElement = class extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this.tab === "music" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this.tab === "music" || this.tab === "control" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return;
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, {
       editing: this.editing,
       size: this.settings.device.tileSize,
@@ -34278,7 +35680,7 @@ var HausPanelElement = class extends HTMLElement {
       onclick: () => this.toggleEdit()
     }, icon(this.editing ? "mdi:check" : "mdi:pencil-outline"));
     const gear = h("button", { class: "hp-icon-btn settings", "aria-label": t("settings"), onclick: () => this.openSettings() }, icon("mdi:cog-outline"));
-    const bar = h("div", { class: "hp-ph-bar" }, left, h("div", { class: "hp-ph-right" }, this._weatherPill, this.agendaButtons(), ...showChangeButtons(this) ? [edit, gear] : []));
+    const bar2 = h("div", { class: "hp-ph-bar" }, left, h("div", { class: "hp-ph-right" }, this._weatherPill, this.agendaButtons(), ...showChangeButtons(this) ? [edit, gear] : []));
     this._clock = h("div", { class: "hp-clock" });
     if (s.header.clock === false) this._clock.style.display = "none";
     this._date = h("div", { class: "hp-date" });
@@ -34288,7 +35690,7 @@ var HausPanelElement = class extends HTMLElement {
     else if (this.tab === "home") {
       title = h("div", { class: "hp-ph-title" }, h("div", { class: "hp-ph-home" }, s.header.date ? this._date : null, this._clock), this._persons);
     } else {
-      bar.insertBefore(h("h1", { class: "hp-ph-h1" }, this.tabLabel(this.tab)), bar.lastChild);
+      bar2.insertBefore(h("h1", { class: "hp-ph-h1" }, this.tabLabel(this.tab)), bar2.lastChild);
       title = null;
     }
     if (!room && this.tab === "security" && this.railSide && !this.editing) {
@@ -34300,22 +35702,22 @@ var HausPanelElement = class extends HTMLElement {
       }
       if (sum2) title = h("div", { class: "hp-ph-band" }, sum2);
     }
-    hdr.append(bar, ...title ? [title] : []);
+    hdr.append(bar2, ...title ? [title] : []);
     if (this.editing) hdr.append(h("div", { class: "hp-edit-hint" }, t("edit_hint")));
     this._tick(true);
   }
   _weatherEl() {
     const ic = icon("mdi:weather-partly-cloudy");
     const temp = h("b", {});
-    const label = h("small", {});
-    const el = h("button", { class: "hp-pill", "aria-label": t("weather"), onclick: () => openWeather(this) }, ic, temp, label);
+    const label2 = h("small", {});
+    const el = h("button", { class: "hp-pill", "aria-label": t("weather"), onclick: () => openWeather(this) }, ic, temp, label2);
     el.update = () => {
       const c = this.weather?.current();
       el.hidden = !c;
       if (!c) return;
       ic.icon = WEATHER_ICONS[c.condition] || "mdi:weather-partly-cloudy";
       temp.textContent = c.temperature != null ? `${formatNumber(this._hass, c.temperature, 0)}\xB0` : "";
-      label.textContent = c.label || "";
+      label2.textContent = c.label || "";
     };
     el.update();
     return el;

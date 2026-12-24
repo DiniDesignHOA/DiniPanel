@@ -45,6 +45,8 @@ import { xmasPrefs, xmasDevices, xmasChipShown, xmasEnabled, openChristmas, xmas
 import { hasParcels, incomingParcels, deliveredParcels, parcelChipText, openParcels, shownParcels } from "./parcels.js";
 import { switchLights } from "./switching.js";
 import { gridRate } from "./energy.js";
+import { openAway, awayText } from "./away.js";
+import { greetingBlock } from "./greeting.js";
 import { modeIds, modesSummary, modesText, openModes } from "./modes.js";
 
 export const LAYOUTS = [
@@ -176,9 +178,9 @@ export function statusBlock(ctx, { compact = false } = {}) {
  * The home at a glance: round category chips (light, climate, security, energy, today) and "All lights off".
  * Each chip leads to its page where there is one.
  */
-export const CAT_DEFAULTS = { light: true, climate: true, shades: true, security: true, energy: true, today: true, waste: true, parcels: true, fuel: true, maint: true, leave: true, modes: true, xmas: true, appliances: true, media: true };
+export const CAT_DEFAULTS = { light: true, climate: true, shades: true, security: true, energy: true, today: true, waste: true, parcels: true, fuel: true, maint: true, leave: true, modes: true, xmas: true, appliances: true, media: true, motion: true, away: true };
 
-export const CAT_ORDER = ["light", "climate", "shades", "security", "energy", "today", "waste", "parcels", "appliances", "media", "fuel", "maint", "leave", "modes", "xmas"];
+export const CAT_ORDER = ["light", "climate", "shades", "security", "energy", "today", "waste", "parcels", "appliances", "media", "motion", "fuel", "maint", "leave", "away", "modes", "xmas"];
 
 export function homeCats(ctx) {
   const box = h("div", { class: "hp-cats" });
@@ -229,6 +231,12 @@ export function homeCats(ctx) {
   const players = () => playerLeads(ctx.hass, m.media.filter((id) => id.startsWith("media_player.")));
   const mediaRoom = (id) => m.areaById.get(m.areaOf[id])?.name || null;
   const media = players().length ? chip("media", "mdi:music-note-outline", t("tab_media"), () => openMediaOverview(ctx, players)) : null;
+  // In how many rooms someone is right now.
+  const motionRooms = (hs) => motionList(m.areas.filter((a) => a.id !== "_other" && !roomHidden(ctx.settings.s, a.id)).map((a) => ({
+    id: a.id, name: a.name, icon: a.icon, p: roomPresence(hs, a, trackedOf(ctx), camerasOf(ctx), presenceSkip(ctx, a.id)) })));
+  const motion = (show.motion || editing) && motionRooms(ctx.hass).length ? chip("motion", "mdi:motion-sensor", t("motion"), () => openMotion(ctx, motionRooms)) : null;
+  // Holiday mode and "forgotten on leaving" (DiniPanel): Home Assistant runs both, see away.py.
+  const away = ctx.away ? chip("away", "mdi:palm-tree", "Urlaub", () => openAway(ctx)) : null;
   // Maintenance only shows up when something needs looking after.
   const maint = chip("maint", "mdi:wrench-outline", t("maintenance"), () => openMaintenanceSheet(ctx));
   // Christmas: only when switched on (Settings → Home), and on Home only in Christmas time or while one of its devices is on.
@@ -318,6 +326,15 @@ export function homeCats(ctx) {
       const c = mediaChipText(hass, players(), mediaRoom);
       media.val.textContent = c.text;
       media.classList.toggle("active", c.on > 0);
+    }
+    if (motion) {
+      const k = motionRooms(hass).filter((r) => r.here).length;
+      motion.val.textContent = k ? t(k === 1 ? "one_room" : "n_rooms", { n: k }) : t("motion_quiet");
+      motion.classList.toggle("active", k > 0);
+    }
+    if (away) {
+      away.val.textContent = awayText(ctx.away.data);
+      away.classList.toggle("active", !!ctx.away.data?.config?.vacation?.on);
     }
     if (appliances) {
       const list = machines().map((a) => ({ name: a.name, ...readAppliance(hass, sensorsOf(hass, a.dev)) }));
@@ -446,6 +463,41 @@ export const PRESENCE_LOOK = {
   car: ["mdi:car", "rp_motion_car"],
   animal: ["mdi:paw", "rp_motion_pet"],
 };
+
+/**
+ * The rooms with a presence or motion sensor for the Motion chip (#183): where someone is first, then where a car or
+ * an animal is seen, then the quiet ones, the most recently quiet on top. [{ id, name, icon, p }] → with `here`.
+ */
+export function motionList(rooms) {
+  const rank = (r) => (r.here ? 0 : r.p.on ? 1 : 2);
+  return rooms.filter((r) => r.p).map((r) => ({ ...r, here: r.p.on && (r.p.kind || "person") === "person" }))
+    .sort((a, b) => rank(a) - rank(b) || (b.p.on ? 0 : b.p.since - a.p.since) || a.name.localeCompare(b.name));
+}
+
+/** The Motion chip's popup: every such room, live; a tap opens the room. */
+function openMotion(ctx, roomsNow) {
+  const sheet = openSheet(ctx, { title: t("motion"), cls: "qsheet" });
+  const list = h("div", { class: "hp-qlist" });
+  sheet.body.append(list);
+  let sig = "";
+  const draw = (hass) => {
+    const rooms = roomsNow(hass);
+    // Redrawn when something changes or a minute has passed, not with every state in the house.
+    const next = `${Math.floor(Date.now() / 60000)}|${rooms.map((r) => `${r.id}${r.p.on}${r.p.kind}${r.p.since}`).join()}`;
+    if (next === sig) return;
+    sig = next;
+    list.replaceChildren(...rooms.map((r) => {
+      const row = h("div", { class: `hp-qrow ${r.here ? "on" : ""}`, role: "button", tabindex: "0" },
+        h("span", { class: "hp-qrow-ic" }, icon(r.p.on ? PRESENCE_LOOK[r.p.kind]?.[0] || "mdi:account" : r.icon || "mdi:texture-box")),
+        h("div", { class: "hp-qrow-text" }, h("b", {}, r.name),
+          h("small", {}, r.p.on ? t(PRESENCE_LOOK[r.p.kind]?.[1] || "rp_motion_now") : r.p.since ? t("motion_quiet_for", { d: since(r.p.since) }) : t("motion_quiet"))));
+      row.addEventListener("click", () => openRoomPopup(ctx, r.id));
+      return row;
+    }));
+  };
+  draw(ctx.hass);
+  sheet.updaters.push(draw);
+}
 
 /** The little badge on a room card, in the room list and on the phone. */
 export const presenceBadge = () => h("span", { class: "hp-presence", hidden: true, title: t("rp_motion_now") }, icon("mdi:account"));
@@ -1434,7 +1486,7 @@ export function itemsBox(ctx, g, variant) {
   const wrap = h("div", { class: "hp-items-wrap" }, box);
   if (!items.length && !ctx.editing) wrap.append(h("div", { class: "hp-empty small" }, g.emptyText || t("empty_group")));
   wrap.append(h("div", { class: "hp-edit-tools" },
-    g.container === "vacuum" || g.container.startsWith("page:") ? addCardButton(ctx, g.container) : null,
+    g.container === "vacuum" || /^(page|tab):/.test(g.container) ? addCardButton(ctx, g.container) : null,
     variant === "list" ? h("button", { class: "hp-chip", onclick: () => ctx.openAdd(g.container, g.items, g.addDomains) }, icon("mdi:plus"), t("add")) : null,
     h("button", { class: "hp-chip", onclick: async () => {
       const title = await ctx.prompt(t("separator_title"), "");
@@ -1835,19 +1887,23 @@ function focusRooms(ctx, selected) {
 const sideScenes = (ctx) => ({ ...SIDE_DEFAULTS, ...(ctx.settings.s.side || {}) }).scenes;
 
 /** The blocks of Home, in their default order (A210). */
-export const HOME_BLOCKS = ["chips", "scenes", "notices", "rooms"];
+export const HOME_BLOCKS = ["greeting", "chips", "scenes", "notices", "rooms"];
+
+/** Every block: the own order, then what it doesn't name. The greeting came later and starts on top of an older order. */
+export const allHomeBlocks = (own) => [...new Set([...(own.length && !own.includes("greeting") ? ["greeting"] : []), ...own, ...HOME_BLOCKS])];
 
 /** The blocks of Home to draw, in order (A210): the own order first, the rest in the default order, hidden ones left out. */
 export function homeBlockOrder(s) {
   const own = Array.isArray(s?.homeBlocks?.order) ? s.homeBlocks.order.filter((k) => HOME_BLOCKS.includes(k)) : [];
   const hidden = new Set(Array.isArray(s?.homeBlocks?.hidden) ? s.homeBlocks.hidden : []);
-  return [...new Set([...own, ...HOME_BLOCKS])].filter((k) => !hidden.has(k));
+  return allHomeBlocks(own).filter((k) => !hidden.has(k));
 }
 
 export function renderHome(ctx, layout) {
   if (layout === "focus") return h("div", { class: "hp-layout hp-layout-focus" }, h("div", { class: "hp-focus-slide" }, focusHome(ctx)));
   const side = layout === "sidebar" && !ctx.narrow;
   const block = {
+    greeting: () => greetingBlock(ctx),
     chips: () => homeCats(ctx),
     scenes: () => (side && sideScenes(ctx) ? null : scenesBlock(ctx, "scenes:home", ctx.allScenes(), t("scenes"))),
     notices: () => noticesBlock(ctx),
@@ -1941,6 +1997,18 @@ export function renderRooms(ctx, layout) {
   return h("div", { class: "hp-layout hp-layout-rooms" }, h("div", { class: "hp-rooms" }, roomNav(ctx, sel.id, { allRooms: overviewOk }), roomView(ctx, sel, layout === "list" ? "list" : "grid")));
 }
 
+/** Own cards on a built-in page (DiniPanel), above or below what the page shows by itself. */
+function tabCards(ctx, { tab, group, top }) {
+  const box = h("div", { class: "hp-tabcards" });
+  if (ctx.editing) {
+    box.append(h("div", { class: "hp-tabcards-head" }, h("div", { class: "hp-label" }, "Eigene Karten"),
+      h("button", { class: "hp-chip small", onclick: () => ctx.settings.update((x) => { x.tabCardsTop = { ...(x.tabCardsTop || {}), [tab]: !top }; }) },
+        icon(top ? "mdi:arrow-down" : "mdi:arrow-up"), top ? "Nach unten" : "Nach oben")));
+  }
+  box.append(groupsBox(ctx, [group], "grid", {}));
+  return box;
+}
+
 /** Media, Security, Scenes and own pages. */
 export function renderPage(ctx, layout, page) {
   if (page.embed) {
@@ -1949,7 +2017,7 @@ export function renderPage(ctx, layout, page) {
   }
   const variant = layout === "list" ? "list" : layout === "focus" ? "focus" : "grid";
   const body = h("div", {}, page.title ? h("div", { class: "hp-room-head hp-page-head" }, h("div", {}, h("div", { class: "hp-label" }, page.label || ""), h("div", { class: "hp-room-title" }, page.title))) : null,
-    page.top, groupsBox(ctx, page.groups, variant, page));
+    page.cards?.top ? tabCards(ctx, page.cards) : null, page.top, groupsBox(ctx, page.groups, variant, page), page.cards && !page.cards.top ? tabCards(ctx, page.cards) : null);
   if (layout === "sidebar" && !ctx.narrow) {
     return sideLayout(ctx, null, h("div", { class: "hp-side-main" }, body));
   }

@@ -1,5 +1,6 @@
 // Dutch texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Beweging", motion_quiet: "Rustig", motion_quiet_for: "Rustig sinds {d}", motion_hint: "In hoeveel kamers nu iemand is.", one_room: "1 kamer", n_rooms: "{n} kamers",
   vacuum_tab: "Stofzuiger",
   cal_month: "Maand",
   cal_week: "Week",

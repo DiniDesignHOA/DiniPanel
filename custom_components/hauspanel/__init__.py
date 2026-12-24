@@ -28,7 +28,7 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from . import timers
+from . import away, timers
 from .config_flow import ADMIN_ONLY
 from .const import (
     DOMAIN,
@@ -153,6 +153,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, ws_version)
     websocket_api.async_register_command(hass, ws_registers)
     timers.register(hass)
+    away.register(hass)
     return True
 
 
@@ -169,6 +170,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN] = PanelSettings(stores, rules)
     # "Off in 30 minutes": runs here in Home Assistant, so it also fires with the tablet off.
     await timers.async_start(hass)
+    # Holiday mode and the push for what was forgotten on leaving.
+    await away.async_start(hass)
 
     # Home Assistant serves the panel's files itself, so loading a dashboard never looks at the disk on the event loop.
     # Once per start: the build id stays in the path until the next restart, and reloading the entry adds no second route.
@@ -251,6 +254,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     frontend.async_remove_panel(hass, SECURITY_PANEL_URL)
     hass.data.pop(DOMAIN, None)
     timers.stop(hass)
+    away.stop(hass)
     return True
 
 

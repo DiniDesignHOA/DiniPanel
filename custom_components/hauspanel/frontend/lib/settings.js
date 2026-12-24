@@ -3,7 +3,7 @@ import { h, icon, toggleSwitch, domainOf, entityName, fmtState } from "./util.js
 import { isStartPanel, panelPathOf } from "./defaultpanel.js";
 import { carDevices, carName, carSlots, carImageUrl, carFuelCandidates } from "./car.js";
 import { openSheet, confirmDialog, addDialog } from "./dialogs.js";
-import { LAYOUTS, CAT_DEFAULTS, ONNOW_MAX, HOME_BLOCKS } from "./layouts.js";
+import { LAYOUTS, CAT_DEFAULTS, ONNOW_MAX, HOME_BLOCKS, allHomeBlocks } from "./layouts.js";
 import { poolDevices, poolSlots, POOL_PICKS, poolCandidates } from "./pool.js";
 import { SIDE_DEFAULTS, AGENDA_MAX, TODO_MAX, AGENDA_DAYS, sideCameras } from "./sidepanel.js";
 import { CAMS_PER_PAGE } from "./securitypanel.js";
@@ -567,10 +567,10 @@ export function openSettings(ctx) {
     };
     // The blocks of Home: their order, and an eye to hide one (A210).
     const homeBlocksSection = () => {
-      const label = { chips: t("hb_chips"), scenes: t("scenes"), notices: t("notices"), rooms: t("hb_rooms") };
-      const ic = { chips: "mdi:chip", scenes: "mdi:palette-outline", notices: "mdi:bell-outline", rooms: "mdi:view-grid-outline" };
+      const label = { greeting: "Begrüßung", chips: t("hb_chips"), scenes: t("scenes"), notices: t("notices"), rooms: t("hb_rooms") };
+      const ic = { greeting: "mdi:hand-wave-outline", chips: "mdi:chip", scenes: "mdi:palette-outline", notices: "mdi:bell-outline", rooms: "mdi:view-grid-outline" };
       const hidden = new Set(s.homeBlocks?.hidden || []);
-      const order = [...new Set([...(s.homeBlocks?.order || []).filter((k) => HOME_BLOCKS.includes(k)), ...HOME_BLOCKS])];
+      const order = allHomeBlocks((s.homeBlocks?.order || []).filter((k) => HOME_BLOCKS.includes(k)));
       const save = (o, hid) => { S.update((x) => { x.homeBlocks = { order: o, hidden: [...hid] }; }); ctx.rerender?.(); draw(); };
       const list = h("div", { class: "hp-qlist" }, ...order.map((k, i) => {
         const btn = (icn, label2, onTap, show = true) => {

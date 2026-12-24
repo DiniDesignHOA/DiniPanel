@@ -60,9 +60,10 @@ test("A260: the count choice for events and reminders, old values stay usable (#
 test("A210: the blocks of Home in their own order, a hidden one left out, unknown keys ignored", async () => {
   const { homeBlockOrder, HOME_BLOCKS } = await import(LIB + "layouts.js");
   assert.deepEqual(homeBlockOrder({}), HOME_BLOCKS);
-  assert.deepEqual(homeBlockOrder({}), ["chips", "scenes", "notices", "rooms"]);
-  assert.deepEqual(homeBlockOrder({ homeBlocks: { order: ["notices", "chips"] } }), ["notices", "chips", "scenes", "rooms"]);
-  assert.deepEqual(homeBlockOrder({ homeBlocks: { order: ["rooms", "nonsense", "chips"], hidden: ["scenes"] } }), ["rooms", "chips", "notices"]);
+  assert.deepEqual(homeBlockOrder({}), ["greeting", "chips", "scenes", "notices", "rooms"]);
+  assert.deepEqual(homeBlockOrder({ homeBlocks: { order: ["notices", "chips"] } }), ["greeting", "notices", "chips", "scenes", "rooms"]);
+  assert.deepEqual(homeBlockOrder({ homeBlocks: { order: ["chips", "greeting"] } }), ["chips", "greeting", "scenes", "notices", "rooms"]);
+  assert.deepEqual(homeBlockOrder({ homeBlocks: { order: ["rooms", "nonsense", "chips"], hidden: ["scenes"] } }), ["greeting", "rooms", "chips", "notices"]);
   assert.deepEqual(homeBlockOrder({ homeBlocks: null }), HOME_BLOCKS);
   assert.deepEqual(homeBlockOrder(undefined), HOME_BLOCKS);
 });

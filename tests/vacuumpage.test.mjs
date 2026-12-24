@@ -17,3 +17,11 @@ test("reads battery and wear from the robot's own device", () => {
   assert.equal(s.battery, 88);
   assert.deepEqual(s.wear.map((w) => w.value), [53]);
 });
+
+test("wear parts are found by the integration's key, whatever the entity is called, with German names", () => {
+  const e = (id, k) => ({ entity_id: id, device_id: "a", translation_key: k });
+  const st = (v) => ({ state: v, attributes: { unit_of_measurement: "%" } });
+  const hass = { entities: { "vacuum.m": e("vacuum.m"), "sensor.m_sensor_cleaning": e("sensor.m_sensor_cleaning", "sensor_dirty_left"), "sensor.m_walze": e("sensor.m_walze", "fluffing_roller_dirty_left"), "sensor.m_dry": e("sensor.m_dry", "drying_left") },
+    states: { "vacuum.m": { state: "docked", attributes: {} }, "sensor.m_sensor_cleaning": st("82"), "sensor.m_walze": st("20"), "sensor.m_dry": st("50") } };
+  assert.deepEqual(vacuumStats(hass, "vacuum.m").wear.map((w) => w.name), ["Auflockerungswalze", "Sensoren"]);
+});

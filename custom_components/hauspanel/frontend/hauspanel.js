@@ -58,6 +58,8 @@ import { climateView } from "./lib/climateview.js";
 import { miniPlayer } from "./lib/miniplayer.js";
 import { alarmOverlay } from "./lib/alarm.js";
 import { musicPage } from "./lib/musicpage.js";
+import { controlPage, hasControl } from "./lib/controlpage.js";
+import { AwayClient } from "./lib/away.js";
 
 const BUILT_IN_TABS = {
   home: { icon: "mdi:home-outline", label: "tab_home" },
@@ -72,8 +74,11 @@ const BUILT_IN_TABS = {
   climate: { icon: "mdi:thermostat", label: "climate" },
   cover: { icon: "mdi:blinds", label: "shades" },
   camera: { icon: "mdi:cctv", label: "cameras" },
+  control: { icon: "mdi:server-network", name: "ControlRoom" },
 };
 // Pages for one kind of device across the whole house, room by room (bottom bar: Light, Climate, Shades, Cameras).
+// Built-in pages that take own cards (DiniPanel), kept in the container "tab:<page>".
+const CARD_TABS = new Set(["light", "climate", "cover", "music", "media", "security", "camera", "energy", "planner", "control"]);
 const KIND_TABS = { light: "light", climate: "climate", cover: "cover" };
 
 const PERSON_COLORS = ["#f3b37a", "#f4d27a", "#c9c6d6", "#9fd3c7", "#f2a7b5", "#b9c8f0"];
@@ -249,6 +254,9 @@ class HausPanelElement extends HTMLElement {
     // "Off in 30 min": Home Assistant keeps the timers; tiles and popups show them.
     this.timers = new TimerClient(this, () => this._timersChanged());
     this.timers.start();
+    // Holiday mode and what was forgotten on leaving: also run by Home Assistant.
+    this.away = new AwayClient(this, () => this._timersChanged());
+    this.away.start();
     this._ready = true;
     // After a restart of Home Assistant, bring this dashboard back once it is registered again (A166).
     watchRestart(this._hass.connection, this._urlPath);
@@ -662,7 +670,7 @@ class HausPanelElement extends HTMLElement {
   }
 
   tabLabel(key) {
-    if (BUILT_IN_TABS[key]) return t(BUILT_IN_TABS[key].label);
+    if (BUILT_IN_TABS[key]) return BUILT_IN_TABS[key].name || t(BUILT_IN_TABS[key].label);
     if (isLinkKey(key)) return linkOf(this.settings.s, key)?.name || t("link");
     const p = this.settings.s.pages.find((x) => `page:${x.id}` === key);
     return p?.title || key;
@@ -692,6 +700,7 @@ class HausPanelElement extends HTMLElement {
       if (m.all.some(ok)) avail.push(tab);
     }
     if (m.security.some((id) => domainOf(id) === "camera")) avail.push("camera");
+    if (hasControl(this._hass)) avail.push("control");
     for (const p of this.settings.s.pages) avail.push(`page:${p.id}`);
     // Links picked as a tab (Settings → Navigation) open their target instead of a page.
     for (const l of linkList(this.settings.s)) if (l.tab) avail.push(l.key);
@@ -717,7 +726,18 @@ class HausPanelElement extends HTMLElement {
       : this.settings.arrange(g.container, g.items).items.length);
   }
 
+  /** The page of the open tab, with the own cards put on it (all built-in pages that have none of their own). */
   _page() {
+    const page = this._pageBody();
+    if (!page || !CARD_TABS.has(this.tab)) return page;
+    const container = `tab:${this.tab}`;
+    if (this.editing || this.settings.cont(container).added?.length) {
+      page.cards = { tab: this.tab, top: !!this.settings.s.tabCardsTop?.[this.tab], group: { container, title: "Eigene Karten", items: [], emptyText: " " } };
+    }
+    return page;
+  }
+
+  _pageBody() {
     const m = this.model;
     const tab = this.tab;
     if (tab === "media") {
@@ -764,6 +784,9 @@ class HausPanelElement extends HTMLElement {
     }
     if (tab === "music") {
       return { groups: [], top: musicPage(this), title: t("tab_music"), label: "" };
+    }
+    if (tab === "control") {
+      return { groups: [], top: controlPage(this), title: this.tabLabel(tab), label: "" };
     }
     if (tab === "planner") {
       const lists = this.agenda.todoLists().map((id) => `todo:${id}`);
@@ -925,7 +948,7 @@ class HausPanelElement extends HTMLElement {
   /** Wall tablets: Home and rooms on one screen, without scrolling. */
   _fit() {
     cancelAnimationFrame(this._fitFrame);
-    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this.tab === "music" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
+    if (this.isPhone || this.layout === "security" || this.tab === "vacuum" || this.tab === "planner" || this.tab === "music" || this.tab === "control" || this._main.querySelector(".hp-owncard") || this._main.querySelector(".hp-embed")) return; // phones scroll; the security layout sizes itself
     this._fitFrame = requestAnimationFrame(() => fitToScreen(this._main, { editing: this.editing, size: this.settings.device.tileSize, height: this.settings.device.tileHeight, cols: colsFor(this.settings.device, "home"), colsRoom: colsFor(this.settings.device, "room"),
       colsRooms: colsFor(this.settings.device, "rooms"), roomRows: this.isPhone ? 0 : this.settings.device.roomRows || 0 }));
   }
