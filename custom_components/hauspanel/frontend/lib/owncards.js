@@ -47,7 +47,7 @@ function patch(ctx, key, change) {
 
 function create(ctx, container, data) {
   const id = Math.random().toString(36).slice(2, 10);
-  ctx.settings.update((x) => { x.ownCards = { ...(x.ownCards || {}), [id]: { style: "panel", css: "", span: 1, ...data } }; });
+  ctx.settings.update((x) => { x.ownCards = { ...(x.ownCards || {}), [id]: { style: "panel", css: "", span: 1, ...(container.startsWith("tab:") ? { width: 2 } : {}), ...data } }; });
   ctx.settings.add(container, CARD_PREFIX + id, []);
 }
 

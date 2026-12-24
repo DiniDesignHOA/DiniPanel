@@ -1,5 +1,6 @@
 // Swedish texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Rörelse", motion_quiet: "Lugnt", motion_quiet_for: "Lugnt i {d}", motion_hint: "I hur många rum någon är just nu.", one_room: "1 rum", n_rooms: "{n} rum",
   vacuum_tab: "Dammsugare",
   cal_month: "Månad",
   cal_week: "Vecka",

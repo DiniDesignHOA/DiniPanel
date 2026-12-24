@@ -1,5 +1,6 @@
 // Russian texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Движение", motion_quiet: "Тихо", motion_quiet_for: "Тихо уже {d}", motion_hint: "В скольких комнатах сейчас кто-то есть.", one_room: "1 комната", n_rooms: "Комнат: {n}",
   vacuum_tab: "Пылесос",
   cal_month: "Месяц",
   cal_week: "Неделя",

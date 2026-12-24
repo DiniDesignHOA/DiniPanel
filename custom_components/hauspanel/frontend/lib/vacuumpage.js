@@ -1,6 +1,7 @@
 // DiniPanel: a built-in page for the robot vacuum, with a Lovelace card (e.g. the Xiaomi Vacuum Map Card) drawn right in it.
 import { roomsBox } from "./vacuumrooms.js";
 import { h, icon } from "./util.js";
+import { boxPage } from "./pagebox.js";
 
 export const vacuumIds = (hass) => Object.keys(hass?.states || {}).filter((id) => id.startsWith("vacuum.")).sort();
 
@@ -20,6 +21,12 @@ export function findVacuumCards(config) {
 
 const WEAR = /filter|brush|bürste|mop|wisch|scale_inhibitor|dirty_water_tank|sensor.*(left|dirty)|detergent/i;
 
+const PARTS = {
+  main_brush: "Hauptbürste", side_brush: "Seitenbürste", filter: "Filter", sensor: "Sensoren", tank_filter: "Tankfilter", mop_pad: "Wischpad", silver_ion: "Silberionen",
+  detergent: "Reinigungsmittel", squeegee: "Abzieher", onboard_dirty_water_tank: "Schmutzwassertank im Roboter", dirty_water_channel: "Schmutzwasserkanal", deodorizer: "Deodorant",
+  wheel: "Räder", scale_inhibitor: "Entkalker", fluffing_roller: "Auflockerungswalze", roller_mop_filter: "Filter der Wischwalze", water_outlet_filter: "Wasserauslassfilter", washboard: "Waschbrett",
+};
+
 /** Battery and wear values (percent sensors) of the robot's device. */
 export function vacuumStats(hass, vac) {
   const dev = hass.entities?.[vac]?.device_id;
@@ -30,10 +37,13 @@ export function vacuumStats(hass, vac) {
     const st = hass.states[e.entity_id];
     if (!st || st.attributes.unit_of_measurement !== "%" || isNaN(Number(st.state))) continue;
     if (st.attributes.device_class === "battery" || /battery/.test(e.entity_id)) { out.battery ??= Number(st.state); continue; }
-    if (WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
+    // By the integration's own key first ("sensor_dirty_left"): the entity id follows the name and the language.
+    const key = e.translation_key || "";
+    if (/drying/.test(key)) continue;
+    if (/_left$/.test(key) || WEAR.test(e.entity_id)) out.wear.push({ id: e.entity_id, name: PARTS[key.replace(/_(dirty_|cleaning_)?left$/, "")] || e.name || e.original_name || st.attributes.friendly_name || e.entity_id, value: Number(st.state) });
   }
   out.wear.sort((a, b) => a.value - b.value);
-  out.wear = out.wear.slice(0, 8);
+  out.wear = out.wear.slice(0, 12);
   return out;
 }
 
@@ -56,46 +66,27 @@ export function findEntity(hass, vac, names) {
   return null;
 }
 
-function groupBoxes(ctx, vac) {
-  const rows = [];
-  const show = (hass, id) => {
-    const st = hass.states[id];
-    if (hass.formatEntityState) return hass.formatEntityState(st);
-    return [st.state, st.attributes.unit_of_measurement].filter(Boolean).join(" ");
+/** The rows a group starts with: only what this robot has. */
+export const groupRows = (hass, vac, g) => g.items.map(([l, ...names]) => ({ e: findEntity(hass, vac, names), l })).filter((r) => r.e);
+
+/** Tanks, dust bag and detergent: shown in one line, in colour when something is missing. */
+const TANKS = [["Frischwasser", "clean_water_tank_status"], ["Schmutzwasser", "dirty_water_tank_status"], ["Staubbeutel", "dust_bag_status"], ["Reinigungsmittel", "detergent_status"]];
+const TANK_OK = new Set(["installed", "enabled", "available", "no_warning"]);
+function tanksLine(ctx, vac) {
+  const list = TANKS.map(([l, n]) => ({ l, e: findEntity(ctx.hass, vac, [n]) })).filter((x) => x.e);
+  if (!list.length) return null;
+  const el = h("div", { class: "hp-vacpage-btns" });
+  el.update = (hass) => {
+    el.replaceChildren(...list.map(({ l, e }) => {
+      const st = hass.states[e];
+      const off = !st || ["unavailable", "unknown"].includes(st.state);
+      const ok = TANK_OK.has(st?.state);
+      const word = off ? "–" : ok ? "ok" : hass.formatEntityState ? hass.formatEntityState(st) : st.state;
+      return h("span", { class: `hp-clim-badge ${off || ok ? "" : "warn"}` }, icon(off || ok ? "mdi:check" : "mdi:alert-outline"), `${l}: ${word}`);
+    }));
   };
-  const boxes = GROUPS.map((g) => {
-    const list = g.items.map(([label, ...names]) => {
-      const id = findEntity(ctx.hass, vac, names);
-      if (!id) return null;
-      const st = ctx.hass.states[id];
-      let ctl;
-      if (id.startsWith("select.")) {
-        ctl = h("select", { "aria-label": label });
-        ctl.addEventListener("change", () => ctx.hass.callService("select", "select_option", { entity_id: id, option: ctl.value }));
-      } else if (id.startsWith("number.")) {
-        ctl = h("input", { type: "number", "aria-label": label, min: st.attributes.min, max: st.attributes.max, step: st.attributes.step });
-        ctl.addEventListener("change", () => ctx.hass.callService("number", "set_value", { entity_id: id, value: Number(ctl.value) }));
-      } else ctl = h("b", {});
-      rows.push((hass) => {
-        const now = hass.states[id];
-        if (!now) return;
-        if (ctl.localName === "select") {
-          const opts = [...new Set([...(now.attributes.options || []), now.state])];
-          if (ctl.dataset.opts !== opts.join("|")) {
-            ctl.dataset.opts = opts.join("|");
-            ctl.replaceChildren(...opts.map((o) => h("option", { value: o }, hass.formatEntityState ? hass.formatEntityState(now, o) : o)));
-          }
-          ctl.value = now.state;
-          ctl.disabled = now.state === "unavailable";
-        } else if (ctl.localName === "input") {
-          if (ctl.getRootNode().activeElement !== ctl) ctl.value = now.state;
-        } else ctl.textContent = show(hass, id);
-      });
-      return h("label", { class: "hp-vacpage-row" }, h("span", {}, label), ctl);
-    }).filter(Boolean);
-    return list.length ? h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, g.title), ...list) : null;
-  }).filter(Boolean);
-  return { boxes, update: (hass) => rows.forEach((f) => f(hass)) };
+  el.update(ctx.hass);
+  return el;
 }
 
 const STATES = { docked: "In der Station", cleaning: "Putzt gerade", paused: "Pausiert", returning: "Fährt zur Station", idle: "Bereit", error: "Fehler", unavailable: "Nicht erreichbar" };
@@ -156,7 +147,6 @@ export function vacuumPage(ctx, cards) {
   const ids = vacuumIds(ctx.hass);
   const saved = ctx.settings.s.vacuumCard || null;
   const vac = ids.includes(saved?.entity) ? saved.entity : ids[0];
-  const root = h("div", { class: "hp-vacpage" });
   const mapBox = h("div", { class: "hp-card hp-vacpage-map" });
   // Size of the map card (percent of the column), set in edit mode.
   const pct = Math.min(100, Math.max(30, Number(ctx.settings.s.vacuumMapSize) || 100));
@@ -168,17 +158,35 @@ export function vacuumPage(ctx, cards) {
     h("button", { class: "hp-round ghost small", "aria-label": "Größer", onclick: () => resize(10) }, icon("mdi:plus")));
   const status = h("div", { class: "hp-vacpage-status" });
   const battery = h("div", { class: "hp-vacpage-battery" });
-  const wear = h("div", { class: "hp-vacpage-wear" });
   const call = (service) => ctx.hass.callService("vacuum", service, { entity_id: vac });
   const btn = (ic, label, service) => h("button", { class: "hp-chip", onclick: () => call(service) }, icon(ic), label);
-  const groups = groupBoxes(ctx, vac);
-  const info = h("div", { class: "hp-vacpage-info" },
-    h("div", { class: "hp-card hp-vacpage-box" },
-      h("div", { class: "hp-label" }, ctx.hass.states[vac]?.attributes.friendly_name || vac), status, battery,
-      h("div", { class: "hp-vacpage-btns" }, btn("mdi:play", "Start", "start"), btn("mdi:pause", "Pause", "pause"), btn("mdi:home-import-outline", "Zur Station", "return_to_base"))),
-    ...groups.boxes,
-    h("div", { class: "hp-card hp-vacpage-box" }, h("div", { class: "hp-label" }, "Station und Pflege"), wear));
-  root.append(h("div", { class: "hp-vacpage-left" }, ctx.editing ? sizeBar : null, mapBox, roomsBox(ctx, vac), cards || null), info);
+  status.update = (hass) => {
+    const state = hass.states[vac]?.state;
+    status.textContent = STATES[state] || state || "–";
+    const b = vacuumStats(hass, vac).battery;
+    battery.textContent = b != null ? `Akku ${b} %` : "";
+  };
+  status.update(ctx.hass);
+  // Every part of the page is a box of its own: moved, hidden, renamed and given other rows in edit mode.
+  const [functions, run, total] = GROUPS.map((g) => ({ title: g.title, rows: groupRows(ctx.hass, vac, g) }));
+  const root = boxPage(ctx, {
+    store: "vacuumBoxes",
+    candidates: () => {
+      const dev = ctx.hass.entities?.[vac]?.device_id;
+      return dev ? Object.values(ctx.hass.entities).filter((e) => e.device_id === dev && e.entity_id !== vac && !/^(camera|image|update)\./.test(e.entity_id) && ctx.hass.states[e.entity_id]).map((e) => e.entity_id).sort() : [];
+    },
+    defs: [
+      { id: "map", title: "Karte", col: "left", fixed: true, bare: true, lead: [ctx.editing ? sizeBar : null, mapBox] },
+      { id: "rooms", title: "Putzen", col: "left", fixed: true, bare: true, lead: roomsBox(ctx, vac) },
+      { id: "cards", title: "Eigene Karten", col: "left", fixed: true, bare: true, lead: cards || null },
+      { id: "status", title: ctx.hass.states[vac]?.attributes.friendly_name || vac, col: "right", rows: [], lead: [status, battery,
+        h("div", { class: "hp-vacpage-btns" }, btn("mdi:play", "Start", "start"), btn("mdi:pause", "Pause", "pause"), btn("mdi:home-import-outline", "Zur Station", "return_to_base"))] },
+      { id: "functions", col: "right", ...functions },
+      { id: "run", col: "right", ...run },
+      { id: "total", col: "right", ...total },
+      { id: "care", title: "Station und Pflege", col: "right", bar: true, lead: tanksLine(ctx, vac), rows: vacuumStats(ctx.hass, vac).wear.map((w) => ({ e: w.id, l: w.name })) },
+    ],
+  });
 
   let card = null;
   const pick = async () => {
@@ -211,23 +219,7 @@ export function vacuumPage(ctx, cards) {
   };
   draw();
 
-  let sig = null;
-  root.update = (hass) => {
-    if (card) card.hass = hass;
-    groups.update(hass);
-    const s = vacuumStats(hass, vac);
-    const state = hass.states[vac]?.state;
-    const next = JSON.stringify([state, s]);
-    if (next === sig) return;
-    sig = next;
-    status.textContent = STATES[state] || state || "–";
-    battery.textContent = s.battery != null ? `Akku ${s.battery} %` : "";
-    wear.parentElement.hidden = !s.wear.length;
-    wear.replaceChildren(...(s.wear.length ? s.wear.map((w) => h("div", { class: "hp-vacpage-bar" },
-      h("div", {}, h("span", {}, w.name), h("b", {}, `${w.value} %`)),
-      h("i", {}, h("u", { style: `width:${Math.max(0, Math.min(100, w.value))}%` })))) : [h("small", { class: "hp-muted" }, "Keine Werte gefunden")]));
-  };
-  root.update(ctx.hass);
-  ctx.live.push(root);
+  const boxes = root.update;
+  root.update = (hass) => { if (card) card.hass = hass; boxes(hass); };
   return root;
 }

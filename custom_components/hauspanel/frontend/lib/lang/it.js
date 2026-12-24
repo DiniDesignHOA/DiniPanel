@@ -1,5 +1,6 @@
 // Italian texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Movimento", motion_quiet: "Tranquillo", motion_quiet_for: "Tranquillo da {d}", motion_hint: "In quante stanze c'è qualcuno ora.", one_room: "1 stanza", n_rooms: "{n} stanze",
   vacuum_tab: "Aspirapolvere",
   cal_month: "Mese",
   cal_week: "Settimana",

@@ -1,5 +1,6 @@
 // French texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Mouvement", motion_quiet: "Calme", motion_quiet_for: "Calme depuis {d}", motion_hint: "Dans combien de pièces il y a quelqu'un.", one_room: "1 pièce", n_rooms: "{n} pièces",
   vacuum_tab: "Aspirateur",
   cal_month: "Mois",
   cal_week: "Semaine",

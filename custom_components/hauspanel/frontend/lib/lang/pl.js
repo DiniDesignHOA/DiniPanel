@@ -1,5 +1,6 @@
 // Polish texts. Keys and {placeholders} as in English.
 export default {
+  motion: "Ruch", motion_quiet: "Spokój", motion_quiet_for: "Spokój od {d}", motion_hint: "W ilu pokojach ktoś teraz jest.", one_room: "1 pokój", n_rooms: "Pokoje: {n}",
   vacuum_tab: "Odkurzacz",
   cal_month: "Miesiąc",
   cal_week: "Tydzień",
