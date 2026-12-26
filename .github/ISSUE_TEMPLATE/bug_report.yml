@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time! Many questions are answered in the [step-by-step guides](https://github.com/alpacalabs-de/hauspanel/blob/main/docs/guides.md). Please leave out anything private (names, addresses, camera pictures).
+        Thanks for taking the time! Many questions are answered in the [step-by-step guides](https://github.com/DiniDesignHOA/dinipanel/blob/main/docs/guides.md). Please leave out anything private (names, addresses, camera pictures).
   - type: textarea
     id: what
     attributes:
@@ -17,13 +17,13 @@ body:
   - type: textarea
     id: diag
     attributes:
-      label: Info from HausPanel
+      label: Info from DiniPanel
       description: "Settings (gear) → System → Info for a bug report → Copy, then paste it here. It fills in most of the questions below."
       render: text
   - type: input
     id: version
     attributes:
-      label: HausPanel version
+      label: DiniPanel version
       description: Settings (gear) → System, at the bottom.
       placeholder: "1.2.0"
     validations:
