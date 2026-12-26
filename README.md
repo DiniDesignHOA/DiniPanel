@@ -6,7 +6,6 @@
 Für das Tablet an der Wand, den PC und das Handy.</p>
 
 <p align="center">
-  <a href="https://github.com/DiniDesignHOA/dinipanel/actions"><img src="https://github.com/DiniDesignHOA/dinipanel/actions/workflows/validate.yml/badge.svg" alt="Tests"></a>
   <a href="https://github.com/DiniDesignHOA/dinipanel/releases"><img src="https://img.shields.io/github/v/release/DiniDesignHOA/dinipanel" alt="Release"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.7%2B-41BDF5" alt="Home Assistant 2024.7+">
   <img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS Custom">
