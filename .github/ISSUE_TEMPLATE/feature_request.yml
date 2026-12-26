@@ -1,5 +1,5 @@
 name: Idea or wish
-description: Something HausPanel could do, or do better.
+description: Something DiniPanel could do, or do better.
 labels: ["idea"]
 body:
   - type: textarea

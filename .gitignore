@@ -16,3 +16,7 @@ CLAUDE.local.md
 custom_components/hauspanel/frontend/bundle.js
 custom_components/hauspanel/frontend/bundle.js.gz
 custom_components/hauspanel/frontend/bundle.js.map
+
+# Exported panel settings: they hold names, entity ids and when a door may be open
+hauspanel-*.json
+dinipanel-*.json

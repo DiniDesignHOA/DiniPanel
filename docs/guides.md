@@ -240,4 +240,4 @@ It is not real protection: Home Assistant has no rights per device, so these dev
 
 ---
 
-Something missing or unclear? Open an [issue](https://github.com/alpacalabs-de/hauspanel/issues).
+Something missing or unclear? Open an [issue](https://github.com/DiniDesignHOA/dinipanel/issues).

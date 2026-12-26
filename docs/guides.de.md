@@ -240,4 +240,4 @@ Ein echter Schutz ist das nicht: Home Assistant kennt keine Rechte pro Gerät, d
 
 ---
 
-Fehlt etwas oder ist etwas unklar? Schreib ein [Issue](https://github.com/alpacalabs-de/hauspanel/issues).
+Fehlt etwas oder ist etwas unklar? Schreib ein [Issue](https://github.com/DiniDesignHOA/dinipanel/issues).
